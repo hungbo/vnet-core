@@ -169,6 +169,9 @@ func (a *App) LaunchGame(key string) error {
 
 	// Các bước chuẩn bị chạy xong (hoặc quá hạn) rồi mới mở game; một bước lỗi không chặn game.
 	a.runFirstBeforeGame(root, g)
+	// Riot Client: vùng của gói (VN2…) phải nằm trong cài đặt Riot Client của người dùng, không thì màn đăng nhập đòi
+	// tải bản vùng khác (riotregion.go).
+	prepareRiotRegion(exe)
 
 	if err := startGame(exe, dir, g.LaunchArgs); err != nil {
 		log.Printf("[game] không mở được %q (%s): %v", g.Name, exe, err)
