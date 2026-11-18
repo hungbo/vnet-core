@@ -1889,6 +1889,9 @@ func (s *GameService) install(ctx context.Context, g model.Game) error {
 		OnWebseedFallback: func() {
 			log.Printf("[game] %s: P2P không có thêm dữ liệu nào sau %s, dùng webseed", g.Name, s.conf().WebseedDelay)
 		},
+		OnLANWebseed: func(host string) {
+			log.Printf("[game] %s: webseed trong LAN (%s) trả lời, tải từ webseed cùng P2P ngay từ đầu", g.Name, host)
+		},
 	}
 	if err := os.MkdirAll(job.Dest, 0o755); err != nil {
 		return err

@@ -89,10 +89,14 @@ type Job struct {
 	Peers    []torrent.PeerInfo // known peers to dial straight away
 	// WebseedDelay turns Webseeds into a fallback. With Trackers and Webseeds both set and WebseedDelay > 0, Install
 	// first relies on the peers the trackers introduce (WebRTC) and attaches the webseeds only once no new piece has
-	// verified for this long; they then stay. 0 attaches them from the start.
+	// verified for this long; they then stay. 0 attaches them from the start. A webseed on the cafe's LAN that serves this
+	// version is attached from the start anyway (lanwebseed.go).
 	WebseedDelay time.Duration
 	// OnWebseedFallback runs once, when WebseedDelay expires and the webseeds get attached.
 	OnWebseedFallback func()
+	// OnLANWebseed runs once, before the transfer, when a LAN webseed answered for this version and is attached from the
+	// start instead of after WebseedDelay. host is "ip:port", never the URL: the URL carries the seed token.
+	OnLANWebseed func(host string)
 	// Relays are the Hub's relay URLs (HTTP through the master's tunnel): the last resort, for a master nobody can reach
 	// directly. Install attaches them only once no new piece has verified for RelayDelay (counted from the last
 	// verified piece, so set it longer than WebseedDelay). RelayDelay 0 never uses them.
@@ -221,6 +225,14 @@ func (e *Engine) Install(ctx context.Context, job Job) (err error) {
 	}
 	if err := trimOversizedFiles(info, job.Dest); err != nil {
 		return err
+	}
+	if job.webseedsAreFallback() {
+		if host := lanWebseedHost(ctx, job.Webseeds, info); host != "" {
+			job.WebseedDelay = 0
+			if job.OnLANWebseed != nil {
+				job.OnLANWebseed(host)
+			}
+		}
 	}
 	t, err := e.add(ctx, job)
 	if err != nil {
