@@ -65,6 +65,9 @@ type game struct {
 	// stopped touching it: Remove waits for both before dropping the torrent.
 	stop  context.CancelFunc
 	added chan struct{}
+	// snap là tiến độ mới nhất do watchProgress đọc từ thư viện; Progress chỉ đọc nó. quit đóng khi game bị Remove.
+	snap atomic.Pointer[Progress]
+	quit chan struct{}
 }
 
 var (
@@ -139,6 +142,7 @@ func NewEngine(cfg EngineConfig) (*Engine, error) {
 	}
 	e := &Engine{games: map[string]*game{}, down: down, up: up}
 	tc.WebTransport = countingTransport{inner: http.DefaultTransport, rules: &e.rules}
+	tuneClientConfig(tc)
 	cl, err := torrent.NewClient(tc)
 	if err != nil {
 		return nil, err
@@ -146,6 +150,9 @@ func NewEngine(cfg EngineConfig) (*Engine, error) {
 	e.client = cl
 	return e, nil
 }
+
+// tuneClientConfig: biến chỉ để test chạm vào cấu hình thư viện (ví dụ làm thư viện kẹt trong khoá client của nó).
+var tuneClientConfig = func(*torrent.ClientConfig) {}
 
 // newLimiter dựng bộ giới hạn băng thông. Luôn có một bộ (kể cả không giới hạn): thư viện không cho đổi bộ giới hạn
 // nil lúc đang chạy.
@@ -251,6 +258,12 @@ func (e *Engine) Install(ctx context.Context, job Job) (err error) {
 	}
 	if err = waitComplete(ctx, t, job.StallTimeout); err != nil {
 		return err
+	}
+	e.mu.Lock()
+	gm := e.games[job.Name]
+	e.mu.Unlock()
+	if gm != nil {
+		e.refreshProgress(gm) // số cuối đúng ngay khi Install trả về, không đợi nhịp kế của watchProgress
 	}
 	if job.OnTransfer != nil {
 		job.OnTransfer(transferOf(t, ws, rl))
@@ -388,8 +401,10 @@ func (e *Engine) add(ctx context.Context, job Job) (*torrent.Torrent, error) {
 		_ = store.Close()
 		return nil, err
 	}
-	e.games[job.Name] = &game{t: t, dest: job.Dest, stop: stop, added: added}
+	gm := &game{t: t, dest: job.Dest, stop: stop, added: added, quit: make(chan struct{})}
+	e.games[job.Name] = gm
 	e.mu.Unlock()
+	go e.watchProgress(gm)
 
 	select {
 	case <-t.GotInfo():
@@ -414,6 +429,7 @@ func (e *Engine) Remove(name string) {
 	if gm == nil {
 		return
 	}
+	close(gm.quit)
 	// A verification still running on this torrent has to stop first: the library returns from a
 	// piece check on a dropped torrent with its client lock still held, which wedges the whole engine.
 	gm.stop()
@@ -436,23 +452,61 @@ type Progress struct {
 	Received int64
 }
 
+// Progress trả ảnh chụp tiến độ mới nhất của game, không bao giờ chờ thư viện: nó được gọi từ request HTTP (menu game
+// của máy trạm, trang Game). Ảnh chụp cũ nhất là progressEvery, hoặc lâu hơn khi thư viện đang giữ khoá. false khi
+// game không có trong engine hay chưa có ảnh chụp nào.
 func (e *Engine) Progress(name string) (Progress, bool) {
 	e.mu.Lock()
 	gm := e.games[name]
 	e.mu.Unlock()
-	if gm == nil || gm.t.Info() == nil {
+	if gm == nil {
 		return Progress{}, false
 	}
+	p := gm.snap.Load()
+	if p == nil {
+		return Progress{}, false
+	}
+	return *p, true
+}
+
+// progressEvery: watchProgress đọc lại tiến độ từ thư viện sau mỗi khoảng này.
+const progressEvery = time.Second
+
+// watchProgress giữ gm.snap mới cho tới khi game bị Remove. Đọc tiến độ phải lấy khoá client của thư viện, mà thư viện
+// có thể giữ khoá đó nhiều phút liền (tải qua webseed một game nhiều tệp nhỏ như Dota 2): menu game của máy trạm từng
+// treo tới 8 phút vì request HTTP đứng chờ khoá này. Giờ chỉ goroutine này chờ.
+func (e *Engine) watchProgress(gm *game) {
+	tick := time.NewTicker(progressEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-gm.quit:
+			return
+		case <-tick.C:
+			e.refreshProgress(gm)
+		}
+	}
+}
+
+// refreshProgress đọc tiến độ của gm từ thư viện (có thể chờ khoá của thư viện) và lưu vào gm.snap.
+func (e *Engine) refreshProgress(gm *game) {
+	if gm.t.Info() == nil {
+		return
+	}
+	e.mu.Lock()
+	ws, rl := gm.ws, gm.rl
+	e.mu.Unlock()
+	st := gm.t.Stats()
 	p := Progress{
 		BytesCompleted: gm.t.BytesCompleted(),
 		Length:         gm.t.Length(),
 		Complete:       gm.t.Complete().Bool(),
-		Peers:          gm.t.Stats().ActivePeers,
+		Peers:          st.ActivePeers,
 	}
-	if gm.ws != nil {
-		p.Received = transferOf(gm.t, gm.ws, gm.rl).Total()
+	if ws != nil {
+		p.Received = transferFrom(st, ws, rl).Total()
 	}
-	return p, true
+	gm.snap.Store(&p)
 }
 
 // ListenAddrs lets a peer on the same machine (tests, or the master seeding to itself) dial in.
