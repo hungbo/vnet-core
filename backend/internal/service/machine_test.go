@@ -908,11 +908,14 @@ func TestAnhChupHopLe(t *testing.T) {
 	}
 }
 
-// Nguồn metadata Riot trong nhịp tim: giá trị hợp lệ admin đặt thắng; để trống (hoặc sai) thì máy
-// chủ tự điền; "off" tắt hẳn. Chỉ một câu đọc cài đặt, như trước.
+// Nguồn metadata Riot trong nhịp tim: quán đã tải game Riot thì luôn dùng đường dẫn tự điền theo nơi tải,
+// kể cả khi admin ghi tay một giá trị (quán thật để sót D:\Games của phòng thử, máy trạm thấy ổ game là E:,
+// LMHT/VALORANT đòi cài lại). Giá trị ghi tay chỉ dùng khi chưa tải game Riot nào; "off" tắt hẳn. Chỉ một
+// câu đọc cài đặt, như trước.
 func TestMachineService_ClientPolicy_RiotSource(t *testing.T) {
 	const auto = `E:\Games\Riot Games\_vnet\ProgramData\Riot Games`
 	derived := func() string { return auto }
+	none := func() string { return "" }
 	never := func() string {
 		t.Fatal("cài đặt đã quyết định, không được hỏi nguồn tự điền")
 		return ""
@@ -933,7 +936,11 @@ func TestMachineService_ClientPolicy_RiotSource(t *testing.T) {
 		return got
 	}
 
-	assert.Equal(t, `D:\X\meta`, policy(`"D:\\X\\meta"`, never), "giá trị hợp lệ thắng")
+	assert.Equal(t, auto, policy(`"D:\\Games\\Riot Games\\_vnet\\ProgramData\\Riot Games"`, derived),
+		"game Riot đã tải thắng giá trị ghi tay")
+	assert.Equal(t, `D:\X\meta`, policy(`"D:\\X\\meta"`, none), "chưa tải game Riot nào: dùng giá trị ghi tay")
+	assert.Equal(t, `D:\X\meta`, policy(`"D:\\X\\meta"`, nil), "không nối nguồn tự điền: giá trị ghi tay như trước")
+	assert.Equal(t, "", policy("", none), "chưa tải, chưa đặt: không có nguồn")
 	assert.Equal(t, auto, policy("", derived), "chưa đặt")
 	assert.Equal(t, auto, policy(`""`, derived), "để trống")
 	assert.Equal(t, auto, policy(`"..\\x"`, derived), "giá trị sai coi như để trống")
