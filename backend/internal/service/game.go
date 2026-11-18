@@ -1900,6 +1900,11 @@ func (s *GameService) install(ctx context.Context, g model.Game) error {
 	// launcher, phần mềm diệt virus hay chính quản trị viên mở tệp game để đọc
 	// đều bị "đang được dùng". Quán chưa có tracker nên seed tiếp cũng không ai nhận.
 	e.Remove(g.Name)
+	// Giờ sửa từng tệp như trên master (sau Remove: tệp đã đóng). Thiếu nó thì Riot đòi Repair LMHT/VALORANT; lỗi ở đây
+	// không làm hỏng bản đã tải, chỉ ghi log.
+	if n, err := gameupdate.SetFileTimes(mi, dest); err != nil {
+		log.Printf("[game] %s: đặt lại giờ sửa được %d tệp, còn lỗi: %v", g.Name, n, err)
+	}
 	now := time.Now()
 	log.Printf("[game] %s bản %d đã sẵn sàng", g.Name, g.RemoteVersion)
 	if err := s.db.Model(&model.Game{}).Where("id = ?", g.ID).Updates(map[string]interface{}{
