@@ -164,6 +164,9 @@ func (e *Engine) countJob(job Job) (ws, rl *atomic.Int64, done func()) {
 
 // transferOf reads what t received from peers; webseed and relay bytes come from the HTTP counters.
 func transferOf(t *torrent.Torrent, ws, rl *atomic.Int64) Transfer {
-	st := t.Stats()
+	return transferFrom(t.Stats(), ws, rl)
+}
+
+func transferFrom(st torrent.TorrentStats, ws, rl *atomic.Int64) Transfer {
 	return Transfer{P2P: st.AllConnStats.PeerConns.BytesReadData.Int64(), Webseed: ws.Load(), Relay: rl.Load()}
 }

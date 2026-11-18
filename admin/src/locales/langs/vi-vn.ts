@@ -2066,9 +2066,9 @@ const local: App.I18n.Schema = {
       closeExcludeHint: 'Tên tiến trình, mỗi dòng một tên. Tiến trình của Windows, thanh tác vụ và chính máy trạm VNET luôn được giữ lại.',
       riotMetadataTitle: 'Metadata Riot (Liên Minh Huyền Thoại)',
       riotMetadataSource: 'Thư mục metadata Riot trên Game Disk',
-      riotMetadataPlaceholder: 'Ví dụ: D:\\Games\\Riot Games\\_metadata',
+      riotMetadataPlaceholder: 'Để trống: tự theo game Riot quán đã tải',
       riotMetadataHint:
-        'Dành cho máy diskless. Ghi đường dẫn ổ đĩa (đường dẫn máy trạm nhìn thấy) tới thư mục chứa bản sao của C:\\ProgramData\\Riot Games, đã sửa đường dẫn bên trong. Máy trạm tự chép thư mục này vào C:\\ProgramData\\Riot Games lúc bật và mỗi phút, nên sau bản vá Riot chỉ cần cập nhật bản sao này, không phải lưu lại image và Riot không đòi Repair. Bỏ qua thư mục vanguard và tệp machine.cfg, không xoá tệp có sẵn. Để trống là tắt tính năng.',
+        'Máy trạm tự lấy bản metadata Riot (C:\\ProgramData\\Riot Games) đi kèm game Riot quán đã tải qua VNET, đúng thư mục nơi game được tải, và chép vào C:\\ProgramData\\Riot Games lúc bật và mỗi phút: LMHT, VALORANT mở được ngay sau mỗi bản vá, không phải lưu lại image, Riot không đòi cài lại hay Repair. Ô này chỉ dùng khi quán KHÔNG tải game Riot qua VNET: ghi đường dẫn (máy trạm nhìn thấy) tới thư mục chứa bản sao của C:\\ProgramData\\Riot Games đã sửa đường dẫn bên trong. Ghi off để tắt hẳn. Bỏ qua thư mục vanguard và tệp machine.cfg, không xoá tệp có sẵn.',
       localAdminTitle: 'Tài khoản quản trị máy trạm',
       localAdminHint:
         'Nhân viên kỹ thuật gõ tài khoản này vào ô đăng nhập trên màn hình khoá để mở máy ở chế độ bảo trì: không mở phiên, không tính tiền, mở được cả khi mất mạng. Lưu xong, mọi máy nhận tài khoản mới ở nhịp tim kế tiếp và bỏ tài khoản đặt lúc cài. Xoá tên để các máy quay về tài khoản đặt lúc cài.',

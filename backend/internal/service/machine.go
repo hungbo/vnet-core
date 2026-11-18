@@ -795,14 +795,19 @@ func (s *MachineService) Heartbeat(id string, req HeartbeatRequest) error {
 }
 
 // ClientPolicy là chính sách bảo vệ mà máy trạm nhận về trong phản hồi nhịp tim. Đọc từ cài đặt
-// và ép về khoảng hợp lệ: giá trị sai khoá oan hoặc khởi động lại oan cả phòng máy. Nguồn metadata
-// Riot để trống thì máy chủ tự điền (GameService.RiotMetadataSource); "off" là tắt hẳn.
+// và ép về khoảng hợp lệ: giá trị sai khoá oan hoặc khởi động lại oan cả phòng máy.
+//
+// Nguồn metadata Riot đi theo nơi quán đã tải game Riot (GameService.RiotMetadataSource), kể cả khi ô
+// cài đặt có giá trị: một đường dẫn ghi tay cũ (ổ D: của phòng máy khác) làm máy trạm không chép được
+// metadata và Riot đòi cài lại LMHT/VALORANT dù game đã tải xong. Ô cài đặt chỉ dùng khi quán chưa tải
+// game Riot nào qua VNET; "off" là tắt hẳn.
 func (s *MachineService) ClientPolicy() ClientPolicy {
 	m := settingsGroup(s.db, ClientGroup)
 	p := clientPolicyFrom(m)
-	if p.RiotMetadataSource == "" && s.riotSource != nil &&
-		!strings.EqualFold(strings.TrimSpace(m[RiotMetadataSourceKey]), RiotMetadataOff) {
-		p.RiotMetadataSource = s.riotSource()
+	if s.riotSource != nil && !strings.EqualFold(strings.TrimSpace(m[RiotMetadataSourceKey]), RiotMetadataOff) {
+		if auto := s.riotSource(); auto != "" {
+			p.RiotMetadataSource = auto
+		}
 	}
 	return p
 }

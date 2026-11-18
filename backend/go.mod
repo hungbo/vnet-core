@@ -142,3 +142,7 @@ require (
 	modernc.org/sqlite v1.21.1 // indirect
 	zombiezen.com/go/sqlite v0.13.1 // indirect
 )
+
+// Bản vá của anacrolix/torrent v1.61.0: webseed dựng danh sách tệp một lần thay vì cho từng request (lỗi upstream,
+// v1.62.0 vẫn còn). Lý do và cách vá lại khi nâng bản: third_party/anacrolix-torrent/VNET-PATCH.md.
+replace github.com/anacrolix/torrent => ./third_party/anacrolix-torrent

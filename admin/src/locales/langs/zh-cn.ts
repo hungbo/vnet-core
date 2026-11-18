@@ -2039,9 +2039,9 @@ const local: App.I18n.Schema = {
       closeExcludeHint: '进程名，每行一个。Windows 进程、任务栏和 VNET 客户端本身始终保留。',
       riotMetadataTitle: 'Riot 元数据（英雄联盟）',
       riotMetadataSource: '游戏盘上的 Riot 元数据文件夹',
-      riotMetadataPlaceholder: '例如：D:\\Games\\Riot Games\\_metadata',
+      riotMetadataPlaceholder: '留空：自动使用网吧已下载的 Riot 游戏',
       riotMetadataHint:
-        '适用于无盘客户机。填写文件夹的盘符路径（客户机看到的路径），其中应是已改好内部路径的 C:\\ProgramData\\Riot Games 副本。客户机在启动时及此后每分钟将其复制到 C:\\ProgramData\\Riot Games，因此 Riot 更新后只需更新这份副本，无需重新保存镜像，Riot 也不会再要求修复。会跳过 vanguard 文件夹和 machine.cfg，且不会删除已有文件。留空即关闭此功能。',
+        '客户机自动使用网吧通过 VNET 下载的 Riot 游戏自带的 Riot 元数据（C:\\ProgramData\\Riot Games），取自游戏实际下载到的文件夹，并在启动时及此后每分钟复制到 C:\\ProgramData\\Riot Games：每次更新后英雄联盟、VALORANT 都能直接打开，无需重新保存镜像，Riot 也不会要求安装或修复。仅当网吧不通过 VNET 下载 Riot 时才使用此项：填写文件夹路径（客户机看到的路径），其中应是已改好内部路径的 C:\\ProgramData\\Riot Games 副本。填写 off 即关闭。会跳过 vanguard 文件夹和 machine.cfg，且不会删除已有文件。',
       localAdminTitle: '客户机管理员账号',
       localAdminHint:
         '技术人员在锁屏登录框输入此账号即可进入维护模式：不开会话、不计费，断网也能使用。保存后，各客户机在下一次心跳时接收新账号，并替换安装时设置的账号。清空名称则恢复为安装时的账号。',

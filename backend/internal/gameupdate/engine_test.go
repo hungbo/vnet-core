@@ -10,10 +10,12 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
 	"github.com/anacrolix/torrent/storage"
@@ -480,4 +482,66 @@ func TestInstall_DownloadLimitSlowsWebseed(t *testing.T) {
 	assert.GreaterOrEqual(t, transfer.Webseed, int64(2<<20))
 	// 2 MiB với trần 1 MiB/s và burst 1 MiB: ít nhất ~1 giây. Không giới hạn thì chỉ vài chục mili giây trên máy này.
 	assert.GreaterOrEqual(t, took, time.Second, "trần tải xuống phải có tác dụng với webseed")
+}
+
+// Downloading Dota 2 over the webseed, the library held its client lock for minutes and the workstations' game menu
+// (which shows download progress) hung for up to 8 minutes. Progress must answer from its snapshot instead of waiting.
+// The library calls ReceivedUsefulData for a webseed chunk while holding its client lock, so blocking there freezes
+// the library the same way.
+func TestProgress_AnswersWhileTheLibraryIsStuck(t *testing.T) {
+	var stuck atomic.Bool
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	orig := tuneClientConfig
+	tuneClientConfig = func(c *torrent.ClientConfig) {
+		c.Callbacks.ReceivedUsefulData = append(c.Callbacks.ReceivedUsefulData, func(torrent.ReceivedUsefulDataEvent) {
+			if stuck.Load() {
+				select {
+				case entered <- struct{}{}:
+				default:
+				}
+				<-release
+			}
+		})
+	}
+	t.Cleanup(func() { tuneClientConfig = orig })
+
+	masterRoot := t.TempDir()
+	src := filepath.Join(masterRoot, "Game")
+	writeFile(t, filepath.Join(src, "a.bin"), randomBytes(t, 4<<20))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.FileServer(http.Dir(masterRoot)).ServeHTTP(slowWriter{w, 20 * time.Millisecond}, r)
+	}))
+	defer srv.Close()
+	job := publish(t, src)
+	job.Dest, job.Webseeds = filepath.Join(t.TempDir(), "Game"), []string{srv.URL + "/"}
+
+	e := newTestEngine(t)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- e.Install(ctx, job) }()
+
+	unfreeze := sync.OnceFunc(func() { stuck.Store(false); close(release) })
+	defer unfreeze()
+	require.Eventually(t, func() bool { _, ok := e.Progress("Game"); return ok }, 20*time.Second, 50*time.Millisecond)
+	stuck.Store(true)
+	select {
+	case <-entered:
+	case <-time.After(40 * time.Second):
+		t.Fatal("the webseed never delivered a chunk")
+	}
+	for range 5 {
+		got := make(chan bool, 1)
+		go func() { _, ok := e.Progress("Game"); got <- ok }()
+		select {
+		case ok := <-got:
+			assert.True(t, ok)
+		case <-time.After(time.Second):
+			t.Fatal("Progress waited for the library")
+		}
+		time.Sleep(progressEvery / 2)
+	}
+	unfreeze()
+	require.NoError(t, <-done)
+	assertSameTree(t, src, job.Dest)
 }

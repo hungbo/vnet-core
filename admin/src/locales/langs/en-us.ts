@@ -2069,9 +2069,9 @@ const local: App.I18n.Schema = {
       closeExcludeHint: 'Process names, one per line. Windows processes, the taskbar and the VNET client itself are always kept.',
       riotMetadataTitle: 'Riot metadata (League of Legends)',
       riotMetadataSource: 'Riot metadata folder on the Game Disk',
-      riotMetadataPlaceholder: 'e.g. D:\\Games\\Riot Games\\_metadata',
+      riotMetadataPlaceholder: 'Leave empty: follows the Riot game the cafe downloaded',
       riotMetadataHint:
-        'For diskless machines. Enter the drive path (as the workstation sees it) of a folder holding a copy of C:\\ProgramData\\Riot Games, with the paths inside already adjusted. Workstations copy it into C:\\ProgramData\\Riot Games at startup and every minute, so after a Riot patch you only update this copy: no image re-save, and Riot stops asking to Repair. The vanguard folder and machine.cfg are skipped and existing files are never deleted. Leave empty to turn this off.',
+        'Workstations take the Riot metadata (C:\\ProgramData\\Riot Games) that comes with the Riot game the cafe downloaded through VNET, from the folder the game was downloaded to, and copy it into C:\\ProgramData\\Riot Games at startup and every minute: League of Legends and VALORANT open right away after every patch, with no image re-save and no install or Repair prompt. Use this box only if the cafe does NOT download Riot through VNET: enter the path (as the workstation sees it) of a folder holding a copy of C:\\ProgramData\\Riot Games with the paths inside already adjusted. Enter off to turn this off. The vanguard folder and machine.cfg are skipped and existing files are never deleted.',
       localAdminTitle: 'Workstation admin account',
       localAdminHint:
         'Technicians type this account into the lock screen login to open the machine in maintenance mode: no session, no billing, works even offline. After saving, every machine picks it up on its next heartbeat and drops the account set by the installer. Clear the name to fall back to the installer account.',
