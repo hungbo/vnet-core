@@ -2530,7 +2530,8 @@ const local: App.I18n.Schema = {
         slot_ended: 'the booked slot is over',
         minutes_exhausted: 'prepaid minutes ran out',
         curfew_window: 'inside curfew hours',
-        max_minor_hours: 'daily hour cap reached'
+        max_minor_hours: 'daily hour cap reached',
+        out_of_balance: 'account balance ran out'
       }
     },
     notifications: {

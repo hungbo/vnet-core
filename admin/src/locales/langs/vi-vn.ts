@@ -2525,7 +2525,8 @@ const local: App.I18n.Schema = {
         slot_ended: 'hết khung giờ đã đặt',
         minutes_exhausted: 'hết số phút trả trước',
         curfew_window: 'trong khung giờ cấm',
-        max_minor_hours: 'quá trần giờ chơi trong ngày'
+        max_minor_hours: 'quá trần giờ chơi trong ngày',
+        out_of_balance: 'tài khoản hết tiền'
       }
     },
     notifications: {

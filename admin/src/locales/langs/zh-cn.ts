@@ -2493,7 +2493,8 @@ const local: App.I18n.Schema = {
         slot_ended: '预约时段已结束',
         minutes_exhausted: '预付分钟已用完',
         curfew_window: '处于宵禁时段',
-        max_minor_hours: '已达当日游戏时长上限'
+        max_minor_hours: '已达当日游戏时长上限',
+        out_of_balance: '账户余额已用完'
       }
     },
     notifications: {

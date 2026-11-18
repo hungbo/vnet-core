@@ -1597,6 +1597,7 @@ declare namespace App {
             minutes_exhausted: string;
             curfew_window: string;
             max_minor_hours: string;
+            out_of_balance: string;
           };
         };
       };
