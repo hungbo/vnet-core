@@ -1476,6 +1476,7 @@ declare namespace App {
           topupBonusFixed: string;
           topupBonusPercent: string;
           addTopupBonus: string;
+          topupBonusMethods: string;
           invoiceHint: string;
           printerMoved: string;
           invoiceTitle: string;

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/vnet/core/internal/model"
 	"gorm.io/gorm"
@@ -19,15 +21,19 @@ import (
 //
 // Tiền tặng ghi thành một dòng topup_bonus riêng với phương thức bonus_balance,
 // nên báo cáo doanh thu và két cuối ca (lọc đúng chuỗi "cash") không đếm nó.
+//
+// Khoá bonus_methods (mảng mã phương thức) giới hạn nạp bằng cách nào mới được
+// tặng. Chưa lưu khoá này thì mọi phương thức đều được tặng như trước.
 
 const (
-	TopupGroup          = "topup"
-	TopupBonusTiersKey  = "bonus_tiers"
-	TopupBonusFixed     = "fixed"   // tặng đúng Value đồng
-	TopupBonusPercent   = "percent" // tặng Value% số tiền nạp
-	maxTopupBonusTiers  = 20
-	maxTopupBonusPct    = 1000
-	minTopupBonusAmount = 1000
+	TopupGroup           = "topup"
+	TopupBonusTiersKey   = "bonus_tiers"
+	TopupBonusMethodsKey = "bonus_methods"
+	TopupBonusFixed      = "fixed"   // tặng đúng Value đồng
+	TopupBonusPercent    = "percent" // tặng Value% số tiền nạp
+	maxTopupBonusTiers   = 20
+	maxTopupBonusPct     = 1000
+	minTopupBonusAmount  = 1000
 )
 
 // TopupBonusTier là một mốc: nạp từ Min đồng trở lên thì tặng theo Type/Value.
@@ -82,12 +88,44 @@ func chuanHoaMocNapTang(raw interface{}) ([]TopupBonusTier, error) {
 	return tiers, nil
 }
 
-// docMocNapTang đọc bảng mốc đã lưu. Lỗi đọc hay dữ liệu hỏng đều coi như không
-// có mốc: thiếu tiền tặng còn hơn chặn luôn việc nạp tiền.
-func docMocNapTang(db *gorm.DB) []TopupBonusTier {
-	raw := settingsGroup(db, TopupGroup)[TopupBonusTiersKey]
+// chuanHoaPhuongThucNapTang kiểm danh sách phương thức được tặng trước khi lưu.
+func chuanHoaPhuongThucNapTang(raw interface{}) ([]string, error) {
+	list, ok := raw.([]interface{})
+	if !ok {
+		return nil, errors.New("danh sách phương thức nạp tặng không đúng dạng")
+	}
+	out := []string{}
+	seen := map[string]bool{}
+	for _, v := range list {
+		code, ok := v.(string)
+		if !ok {
+			return nil, errors.New("danh sách phương thức nạp tặng không đúng dạng")
+		}
+		if code = strings.TrimSpace(code); code != "" && !seen[code] {
+			seen[code] = true
+			out = append(out, code)
+		}
+	}
+	if len(out) == 0 {
+		return nil, errors.New("chọn ít nhất một phương thức nạp được tặng")
+	}
+	return out, nil
+}
+
+// docMocNapTang đọc bảng mốc áp cho lần nạp bằng phương thức method. Phương thức
+// không được tặng thì trả nil. Lỗi đọc hay dữ liệu hỏng đều coi như không có
+// mốc: thiếu tiền tặng còn hơn chặn luôn việc nạp tiền.
+func docMocNapTang(db *gorm.DB, method string) []TopupBonusTier {
+	nhom := settingsGroup(db, TopupGroup)
+	raw := nhom[TopupBonusTiersKey]
 	if raw == "" {
 		return nil
+	}
+	if rawPT, ok := nhom[TopupBonusMethodsKey]; ok {
+		var codes []string
+		if json.Unmarshal([]byte(rawPT), &codes) != nil || !slices.Contains(codes, method) {
+			return nil
+		}
 	}
 	var tiers []TopupBonusTier
 	if err := json.Unmarshal([]byte(raw), &tiers); err != nil {

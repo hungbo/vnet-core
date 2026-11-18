@@ -10,7 +10,7 @@ import { moneyInput } from '@/utils/money';
 import ImageUpload from '@/components/common/ImageUpload.vue';
 
 const { t: $t } = useI18n();
-const { reload: reloadPaymentMethods } = usePaymentMethods();
+const { reload: reloadPaymentMethods, enabledMethods } = usePaymentMethods();
 const { hasAuth } = useAuth();
 
 const loading = ref(false);
@@ -31,6 +31,20 @@ interface BonusTier {
 }
 const bonusTiers = ref<BonusTier[]>([]);
 
+// Phương thức nạp được tặng (khoá `bonus_methods`). null là quán chưa từng chọn:
+// máy chủ tặng cho mọi phương thức, nên hiện tích hết và không gửi khoá này.
+const bonusMethods = ref<string[] | null>(null);
+const bonusMethodOptions = computed(() => [
+  ...enabledMethods.value.map(m => ({ code: m.code, name: m.name })),
+  { code: 'qr', name: $t('vnetPages.qrPay.methodQr') }
+]);
+const bonusMethodsModel = computed({
+  get: () => bonusMethods.value ?? bonusMethodOptions.value.map(o => o.code),
+  set: (v: string[]) => {
+    bonusMethods.value = v;
+  }
+});
+
 // Tab "Thanh toán" đọc qua GET /payment-methods thay vì /settings/payment: API
 // đó đã điền sẵn danh sách mặc định khi quán chưa lưu lần nào.
 const paymentMethods = ref<PaymentMethod[]>([]);
@@ -40,7 +54,7 @@ const paymentMethods = ref<PaymentMethod[]>([]);
 let savedForm = '';
 
 function formSnapshot() {
-  return JSON.stringify([settings, presets.value, bonusTiers.value, paymentMethods.value]);
+  return JSON.stringify([settings, presets.value, bonusTiers.value, bonusMethods.value, paymentMethods.value]);
 }
 
 async function markSaved() {
@@ -102,6 +116,18 @@ function parseBonusTiers(raw: unknown): BonusTier[] {
   }));
 }
 
+function parseBonusMethods(raw: unknown): string[] | null {
+  let list: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  return Array.isArray(list) ? list.map(String) : null;
+}
+
 function addBonusTier() {
   const last = bonusTiers.value.at(-1);
   bonusTiers.value.push({ min: last ? last.min + 50000 : 50000, type: 'fixed', value: 10000 });
@@ -124,6 +150,7 @@ async function fetchSettings() {
   Object.keys(settings).forEach(k => Reflect.deleteProperty(settings, k));
   presets.value = [];
   bonusTiers.value = [];
+  bonusMethods.value = null;
   try {
     // The API returns a list of {key, value} rows, not an object. Assigning the
     // list straight onto a reactive object produced numeric indices and left
@@ -136,6 +163,7 @@ async function fetchSettings() {
     if (activeTab.value === 'topup') {
       presets.value = parsePresets(settings.presets);
       bonusTiers.value = parseBonusTiers(settings.bonus_tiers);
+      bonusMethods.value = parseBonusMethods(settings.bonus_methods);
     }
     if (activeTab.value === 'limits') coerceNumbers();
     if (activeTab.value === 'features') applyFeatureDefaults();
@@ -256,7 +284,8 @@ async function handleSave() {
     // {"values": [...]} mà seed đang lưu để không phải chạy lại seed.
     body = {
       presets: { values: [...presets.value].sort((a, b) => a - b) },
-      bonus_tiers: bonusTiers.value
+      bonus_tiers: bonusTiers.value,
+      ...(bonusMethods.value ? { bonus_methods: bonusMethods.value } : {})
     };
   } else if (activeTab.value === 'payment') {
     body = { methods: paymentMethods.value };
@@ -410,6 +439,12 @@ onMounted(() => {
                 <ElAlert type="info" :closable="false" style="margin-bottom: 8px">
                   {{ $t('vnetPages.settings.topupBonusHint') }}
                 </ElAlert>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 8px">
+                  <span>{{ $t('vnetPages.settings.topupBonusMethods') }}:</span>
+                  <ElCheckboxGroup v-model="bonusMethodsModel">
+                    <ElCheckbox v-for="m in bonusMethodOptions" :key="m.code" :value="m.code" :label="m.name" />
+                  </ElCheckboxGroup>
+                </div>
                 <ElTable v-if="bonusTiers.length" :data="bonusTiers" border style="width: 100%; margin-bottom: 8px">
                   <ElTableColumn :label="$t('vnetPages.settings.topupBonusMin')" min-width="170">
                     <template #default="{ row }">

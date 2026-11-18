@@ -2086,6 +2086,7 @@ const local: App.I18n.Schema = {
       topupBonusFixed: 'Amount (VND)',
       topupBonusPercent: 'Percent (%)',
       addTopupBonus: 'Add tier',
+      topupBonusMethods: 'Only for top-ups paid by',
       invoiceHint: 'These three go straight onto the printed receipt. Leave blank to keep the default wording.',
       limitsHint:
         'Zero means no limit. The debt ceiling is how far a balance may go negative and still start a session.',

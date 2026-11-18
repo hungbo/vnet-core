@@ -842,7 +842,6 @@ func (s *OrderService) processTopupOrder(order *model.Order, updatedBy string) (
 		tx.Rollback()
 		return errors.New("không tìm thấy hội viên")
 	}
-	mocNapTang := docMocNapTang(tx)
 
 	// Nút "Duyệt" ở trang Đơn hàng không chọn phương thức: khách đưa tiền ở
 	// quầy nên mặc định là tiền mặt, như settleOrder của đơn bán hàng. Để trống
@@ -852,6 +851,7 @@ func (s *OrderService) processTopupOrder(order *model.Order, updatedBy string) (
 	if method == "" {
 		method = PaymentMethodCash
 	}
+	mocNapTang := docMocNapTang(tx, method)
 
 	balanceAfter := member.Balance + locked.FinalAmount
 	transaction := model.MemberTransaction{
