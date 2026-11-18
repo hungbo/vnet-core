@@ -193,3 +193,86 @@ func TestSettingsService_Update_TuChoiMocNapTangSai(t *testing.T) {
 	require.Error(t, err)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
+
+func expectMocNapTangVaPhuongThuc(mock sqlmock.Sqlmock, tiers, methods string) {
+	mock.ExpectQuery(`SELECT \* FROM "system_settings" WHERE group_name = \$1`).
+		WithArgs(TopupGroup).
+		WillReturnRows(sqlmock.NewRows([]string{"group_name", "key", "value"}).
+			AddRow(TopupGroup, TopupBonusTiersKey, tiers).
+			AddRow(TopupGroup, TopupBonusMethodsKey, methods))
+}
+
+// Quán chỉ tặng khi nạp tiền mặt và QR: nạp chuyển khoản đạt mốc vẫn không
+// được tặng, sổ chỉ có dòng topup.
+func TestMemberService_Topup_PhuongThucKhongDuocTang(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := NewMemberService(db, NewAuditService(db))
+
+	mock.ExpectQuery(`SELECT \* FROM "system_settings" WHERE group_name = \$1`).
+		WithArgs(PaymentGroup).
+		WillReturnRows(sqlmock.NewRows([]string{"group_name", "key", "value"}))
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "members" WHERE id = \$1 .* FOR UPDATE`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "balance", "bonus_balance"}).AddRow("mem-1", int64(0), int64(0)))
+	expectMocNapTangVaPhuongThuc(mock, mocJSON, `["cash","qr"]`)
+	mock.ExpectQuery(`INSERT INTO "member_transactions"`).
+		WithArgs("mem-1", "topup", int64(300000), int64(0), int64(300000), int64(0), int64(0), "transfer", nil, "", "user-1").
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("tx-1"))
+	mock.ExpectExec(`UPDATE "members" SET "balance"=\$1,"bonus_balance"=\$2,"updated_at"=\$3`).
+		WithArgs(int64(300000), int64(0), anyTime{}, "mem-1").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
+	mock.ExpectQuery(`SELECT \* FROM "members" WHERE id = \$1`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("mem-1"))
+
+	_, err := svc.Topup("mem-1", &TopupRequest{Amount: 300000, PaymentMethod: "transfer"}, "user-1")
+
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Đơn nạp QR khi quán có tích QR: được tặng như thường.
+func TestOrderService_processTopupOrder_QRDuocTang(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := NewOrderService(db, nil, NewAuditService(db), NewInventoryService(db, NewAuditService(db)))
+	const nhanVien = "11111111-1111-1111-1111-111111111111"
+
+	mock.ExpectBegin()
+	mock.ExpectQuery(`SELECT \* FROM "orders" WHERE id = \$1 .* FOR UPDATE`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "order_code", "status", "order_type", "member_id", "final_amount", "payment_method"}).
+			AddRow("o1", "ORD-1", "pending", "topup", "mem-1", int64(50000), PaymentMethodQR))
+	mock.ExpectQuery(`SELECT \* FROM "members" WHERE id = \$1 .* FOR UPDATE`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "balance", "bonus_balance"}).AddRow("mem-1", int64(0), int64(0)))
+	expectMocNapTangVaPhuongThuc(mock, mocJSON, `["qr"]`)
+	mock.ExpectQuery(`INSERT INTO "member_transactions"`).
+		WithArgs("mem-1", "topup", int64(50000), int64(0), int64(50000), int64(0), int64(0), PaymentMethodQR, nil, "Nạp tiền qua đơn hàng ORD-1", nhanVien).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("tx-1"))
+	mock.ExpectQuery(`INSERT INTO "member_transactions"`).
+		WithArgs("mem-1", "topup_bonus", int64(10000), int64(50000), int64(50000), int64(0), int64(10000),
+			"bonus_balance", nil, "Nạp tặng: nạp 50.000đ, mốc từ 50.000đ tặng 10.000đ", nhanVien).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("tx-2"))
+	mock.ExpectExec(`UPDATE "members" SET "balance"=\$1,"bonus_balance"=\$2,"updated_at"=\$3`).
+		WithArgs(int64(50000), int64(10000), anyTime{}, "mem-1").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectExec(`UPDATE "orders" SET`).
+		WillReturnResult(sqlmock.NewResult(1, 1))
+	mock.ExpectCommit()
+
+	err := svc.processTopupOrder(&model.Order{ID: "o1"}, nhanVien)
+
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestChuanHoaPhuongThucNapTang(t *testing.T) {
+	codes, err := chuanHoaPhuongThucNapTang([]interface{}{" cash ", "qr", "cash", ""})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"cash", "qr"}, codes)
+
+	_, err = chuanHoaPhuongThucNapTang([]interface{}{})
+	assert.ErrorContains(t, err, "ít nhất một")
+	_, err = chuanHoaPhuongThucNapTang("cash")
+	assert.ErrorContains(t, err, "không đúng dạng")
+	_, err = chuanHoaPhuongThucNapTang([]interface{}{float64(1)})
+	assert.ErrorContains(t, err, "không đúng dạng")
+}

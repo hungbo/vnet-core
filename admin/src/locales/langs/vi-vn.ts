@@ -2105,6 +2105,7 @@ const local: App.I18n.Schema = {
       topupBonusFixed: 'Số tiền (đ)',
       topupBonusPercent: 'Phần trăm (%)',
       addTopupBonus: 'Thêm mốc',
+      topupBonusMethods: 'Chỉ tặng khi nạp bằng',
       invoiceHint: 'Ba ô này in thẳng lên hoá đơn khách cầm. Để trống thì dùng chữ mặc định.',
       limitsHint: 'Để 0 nghĩa là không giới hạn. Trần nợ là số tiền âm tối đa mà khách vẫn được mở máy.',
       printerMoved:

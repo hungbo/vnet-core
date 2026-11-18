@@ -139,6 +139,13 @@ func (s *SettingsService) Update(groupName string, settings map[string]interface
 			}
 			settings[TopupBonusTiersKey] = tiers
 		}
+		if raw, ok := settings[TopupBonusMethodsKey]; ok {
+			codes, err := chuanHoaPhuongThucNapTang(raw)
+			if err != nil {
+				return nil, err
+			}
+			settings[TopupBonusMethodsKey] = codes
+		}
 	}
 	var settingKeys []string
 	for key, value := range settings {

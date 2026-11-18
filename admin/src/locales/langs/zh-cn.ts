@@ -2076,6 +2076,7 @@ const local: App.I18n.Schema = {
       topupBonusFixed: '金额（VND）',
       topupBonusPercent: '百分比（%）',
       addTopupBonus: '添加档位',
+      topupBonusMethods: '仅限以下充值方式赠送',
       invoiceHint: '这三项直接打印在小票上。留空则使用默认文案。',
       limitsHint: '填 0 表示不限制。欠款上限指余额最多可以为负多少仍允许开机。',
       printerMoved: '打印机配置已移至「打印机」页面，可在那里声明多台打印机、纸宽以及菜品分流表。',

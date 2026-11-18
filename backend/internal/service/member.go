@@ -631,7 +631,7 @@ func (s *MemberService) Topup(id string, req *TopupRequest, userID string) (*Mem
 	// Nạp tặng chỉ áp cho tiền thật; "Tặng tiền" (bonus_balance) không có mốc.
 	var mocNapTang []TopupBonusTier
 	if req.PaymentMethod != "bonus_balance" {
-		mocNapTang = docMocNapTang(tx)
+		mocNapTang = docMocNapTang(tx, req.PaymentMethod)
 	}
 
 	balanceBefore := member.Balance
