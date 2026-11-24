@@ -957,7 +957,12 @@ const local: App.I18n.Schema = {
       status_publishing: 'Hashing',
       status_downloading: 'Downloading',
       status_ready: 'Ready',
-      status_error: 'Error'
+      status_error: 'Error',
+      status_paused: 'Paused',
+      pauseDownload: 'Pause',
+      resumeDownload: 'Resume',
+      paused: 'Paused {name}. What was downloaded stays on disk.',
+      resumed: 'Resuming {name}: the server re-checks what is already on disk, then downloads the rest'
     },
     appUpdates: {
       hint: 'Publish a new version for clients to pull',
@@ -2190,7 +2195,8 @@ const local: App.I18n.Schema = {
         queued: 'Next when the download thread is free',
         window: 'Waiting for the update window',
         retry: 'Failed, retrying at',
-        manual: 'New version, auto update off: press Download now'
+        manual: 'New version, auto update off: press Download now',
+        paused: 'Paused: press Resume'
       },
       limitDown: 'Download cap (Mbps)',
       limitUp: 'Upload cap (Mbps)',
@@ -2220,6 +2226,7 @@ const local: App.I18n.Schema = {
         downloaded: 'Downloaded',
         downloading: 'Downloading',
         queued: 'Waiting',
+        paused: 'Paused',
         error: 'Error',
         needs_update: 'Update available',
         not_selected: 'Not getting updates',

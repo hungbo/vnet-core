@@ -101,7 +101,7 @@ const isLocal = (row: any) => row.origin === 'local';
 
 // Ở quán, bảng chỉ có game cục bộ và game Hub quán đã bấm Tải; game Hub khác nằm trong hộp "Tải game".
 const coOQuan = (r: any) =>
-  !isCafe.value || isLocal(r) || r.infohash || r.install_root || ['downloading', 'queued'].includes(r.status);
+  !isCafe.value || isLocal(r) || r.infohash || r.install_root || ['downloading', 'queued', 'paused'].includes(r.status);
 const search = ref('');
 const shownRows = computed(() => {
   const q = khongDau(search.value.trim());
@@ -134,6 +134,7 @@ const statusType: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'pr
   downloading: 'primary',
   publishing: 'primary',
   queued: 'warning',
+  paused: 'warning',
   error: 'danger',
   not_installed: 'info'
 };
@@ -232,6 +233,31 @@ async function syncNow(row: any, body: Record<string, string> = {}) {
   } catch (e: any) {
     ElMessage.error(e?.message || $t('vnetPages.common.error'));
     return false;
+  }
+}
+
+// Dừng tải: game đang tải hay đang chờ lượt thành "Đã dừng", không tự tải lại. Tiếp tục tải: xếp lại vào hàng, tải tiếp vào
+// đúng thư mục cũ (máy chủ băm lại phần đã có rồi chỉ tải phần thiếu). Game lỗi mà đã có thư mục lưu cũng tiếp tục được
+// ngay, không phải chọn lại ổ.
+const canPause = (r: any) => ['downloading', 'queued'].includes(r.status);
+const canResume = (r: any) =>
+  r.status === 'paused' || (r.status === 'error' && Boolean(r.install_root || info.value.root));
+async function pauseDownload(row: any) {
+  try {
+    await client.post(`/games/${row.id}/pause`);
+    ElMessage.success($t('vnetPages.games.paused', { name: row.display_name }));
+    load(true);
+  } catch (e: any) {
+    ElMessage.error(e?.message || $t('vnetPages.common.error'));
+  }
+}
+async function resumeDownload(row: any) {
+  try {
+    await client.post(`/games/${row.id}/sync`, {});
+    ElMessage.success($t('vnetPages.games.resumed', { name: row.display_name }));
+    load(true);
+  } catch (e: any) {
+    ElMessage.error(e?.message || $t('vnetPages.common.error'));
   }
 }
 
@@ -968,7 +994,12 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
             <ElTag :type="statusType[row.status] || 'info'" size="small">
               {{ $t(`vnetPages.games.status_${row.status || 'not_installed'}`) }}
             </ElTag>
-            <ElProgress v-if="row.status === 'downloading'" :percentage="row.progress" style="margin-top: 6px" />
+            <ElProgress
+              v-if="row.status === 'downloading' || row.status === 'paused'"
+              :percentage="row.progress"
+              :status="row.status === 'paused' ? 'warning' : undefined"
+              style="margin-top: 6px"
+            />
             <div
               v-if="row.status === 'downloading' && speed && speed.name === row.name"
               class="mt-4px text-12px text-[var(--el-text-color-secondary)]"
@@ -1053,16 +1084,30 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
               <ElButton v-if="hasAuth('games.update')" size="small" @click="openCustom(row)">
                 {{ $t('vnetPages.games.customize') }}
               </ElButton>
-              <ElButton
-                v-if="hasAuth('games.update')"
-                size="small"
-                type="primary"
-                plain
-                :disabled="row.status === 'downloading' || !row.remote_infohash"
-                @click="openDownload(row)"
-              >
-                {{ $t('vnetPages.games.syncNow') }}
-              </ElButton>
+              <template v-if="hasAuth('games.update')">
+                <ElButton v-if="canPause(row)" size="small" type="warning" plain @click="pauseDownload(row)">
+                  {{ $t('vnetPages.games.pauseDownload') }}
+                </ElButton>
+                <ElButton
+                  v-else-if="canResume(row)"
+                  size="small"
+                  type="primary"
+                  :disabled="!row.remote_infohash"
+                  @click="resumeDownload(row)"
+                >
+                  {{ $t('vnetPages.games.resumeDownload') }}
+                </ElButton>
+                <ElButton
+                  v-else
+                  size="small"
+                  type="primary"
+                  plain
+                  :disabled="!row.remote_infohash"
+                  @click="openDownload(row)"
+                >
+                  {{ $t('vnetPages.games.syncNow') }}
+                </ElButton>
+              </template>
             </template>
           </template>
         </ElTableColumn>

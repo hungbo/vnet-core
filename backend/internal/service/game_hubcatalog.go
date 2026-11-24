@@ -374,6 +374,7 @@ const (
 	QueueWindow      = "window"      // đợi khung giờ cập nhật
 	QueueRetry       = "retry"       // lỗi, đang chờ thử lại
 	QueueManual      = "manual"      // có bản mới nhưng tắt tự cập nhật: cần bấm Tải ngay
+	QueuePaused      = "paused"      // quán bấm Dừng tải: chờ bấm Tiếp tục tải
 )
 
 type QueueEntry struct {
@@ -454,6 +455,8 @@ func (s *GameService) Queue(now time.Time) (*QueueView, error) {
 			continue
 		case g.Status == model.GameStatusQueued:
 			entry.State = QueueNext
+		case g.Status == model.GameStatusPaused:
+			entry.State, entry.Progress = QueuePaused, g.Progress
 		case upToDate && g.Status == model.GameStatusError:
 			if at := s.retryAt(g, now); at != nil {
 				entry.State, entry.RetryAt = QueueRetry, at

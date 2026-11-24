@@ -157,7 +157,7 @@ const search = ref('');
 // chờ lượt hay lỗi chờ thử lại. Còn lại là chưa tải.
 function tabOf(r: CatalogRow): Exclude<Tab, 'all'> {
   if (r.local_game || (r.local && r.local.version > 0)) return 'downloaded';
-  if (r.local && (r.local.chosen || ['downloading', 'queued'].includes(r.local.status))) return 'downloading';
+  if (r.local && (r.local.chosen || ['downloading', 'queued', 'paused'].includes(r.local.status))) return 'downloading';
   return 'not_downloaded';
 }
 
@@ -200,7 +200,42 @@ function stateOf(r: CatalogRow): { key: string; type: 'success' | 'primary' | 'w
   if (t === 'not_downloaded') return { key: 'not_downloaded', type: 'info' };
   if (r.local?.status === 'downloading') return { key: 'downloading', type: 'primary' };
   if (r.local?.status === 'error') return { key: 'error', type: 'danger' };
+  if (r.local?.status === 'paused') return { key: 'paused', type: 'warning' };
   return { key: 'queued', type: 'warning' };
+}
+
+// Dừng tải / Tiếp tục tải như ở bảng trang Game: tiếp tục là tải tiếp vào thư mục đã chọn, không hỏi lại.
+const canPause = (r: CatalogRow) => ['downloading', 'queued'].includes(r.local?.status || '');
+const canResume = (r: CatalogRow) =>
+  r.local?.status === 'paused' || (r.local?.status === 'error' && Boolean(r.local.chosen));
+async function pauseDownload(r: CatalogRow) {
+  try {
+    await client.post(`/games/${r.local!.id}/pause`);
+    ElMessage.success($t('vnetPages.games.paused', { name: r.display_name }));
+  } catch (e: any) {
+    ElMessage.error(e?.message || $t('vnetPages.hubGames.actionFailed'));
+  }
+  load();
+  loadQueue();
+}
+async function resumeDownload(r: CatalogRow) {
+  try {
+    await client.post(`/games/${r.local!.id}/sync`, {});
+    ElMessage.success($t('vnetPages.games.resumed', { name: r.display_name }));
+  } catch (e: any) {
+    ElMessage.error(e?.message || $t('vnetPages.hubGames.actionFailed'));
+  }
+  load();
+  loadQueue();
+}
+
+function queueTagType(state: string) {
+  const types: Record<string, 'primary' | 'danger' | 'warning'> = {
+    queued: 'primary',
+    retry: 'danger',
+    paused: 'warning'
+  };
+  return types[state] || 'info';
 }
 
 function formatTime(v?: string) {
@@ -237,7 +272,7 @@ function formatTime(v?: string) {
               : $t(`vnetPages.hubGames.queueStates.${w.state}` as any)
           "
         >
-          <ElTag :type="w.state === 'queued' ? 'primary' : w.state === 'retry' ? 'danger' : 'info'" size="small">
+          <ElTag :type="queueTagType(w.state)" size="small">
             {{ w.display_name }}
           </ElTag>
         </ElTooltip>
@@ -335,7 +370,9 @@ function formatTime(v?: string) {
           <ElTag :type="stateOf(row).type" size="small">
             {{ $t(`vnetPages.hubGames.states.${stateOf(row).key}` as any) }}
           </ElTag>
-          <span v-if="row.local?.status === 'downloading'" class="ml-6px text-12px">{{ row.local.progress }}%</span>
+          <span v-if="['downloading', 'paused'].includes(row.local?.status || '')" class="ml-6px text-12px">
+            {{ row.local!.progress }}%
+          </span>
           <ElTag v-if="row.local?.needs_update && row.local.version > 0" type="warning" size="small" class="ml-6px">
             {{ $t('vnetPages.hubGames.states.needs_update') }}
           </ElTag>
@@ -366,6 +403,24 @@ function formatTime(v?: string) {
             @click="receiveUpdates(row as CatalogRow)"
           >
             {{ $t('vnetPages.hubGames.reselect') }}
+          </ElButton>
+          <ElButton
+            v-else-if="canPause(row as CatalogRow)"
+            size="small"
+            type="warning"
+            plain
+            @click="pauseDownload(row as CatalogRow)"
+          >
+            {{ $t('vnetPages.games.pauseDownload') }}
+          </ElButton>
+          <ElButton
+            v-else-if="canResume(row as CatalogRow)"
+            size="small"
+            type="primary"
+            :disabled="!row.available"
+            @click="resumeDownload(row as CatalogRow)"
+          >
+            {{ $t('vnetPages.games.resumeDownload') }}
           </ElButton>
         </template>
       </ElTableColumn>

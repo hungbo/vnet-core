@@ -945,7 +945,12 @@ const local: App.I18n.Schema = {
       status_publishing: '哈希中',
       status_downloading: '下载中',
       status_ready: '就绪',
-      status_error: '错误'
+      status_error: '错误',
+      status_paused: '已暂停',
+      pauseDownload: '暂停下载',
+      resumeDownload: '继续下载',
+      paused: '已暂停下载 {name}，已下载的部分保留在磁盘上',
+      resumed: '继续下载 {name}：服务器先校验磁盘上已有的部分，再下载剩余部分'
     },
     appUpdates: {
       hint: '发布新版本供客户端自行下载',
@@ -2156,7 +2161,8 @@ const local: App.I18n.Schema = {
         queued: '下载线程空闲后轮到',
         window: '等待更新时间段',
         retry: '失败，将重试于',
-        manual: '有新版本但已关闭自动更新：需点击立即下载'
+        manual: '有新版本但已关闭自动更新：需点击立即下载',
+        paused: '已暂停：点击继续下载'
       },
       limitDown: '下载上限 (Mbps)',
       limitUp: '上传上限 (Mbps)',
@@ -2186,6 +2192,7 @@ const local: App.I18n.Schema = {
         downloaded: '已下载',
         downloading: '下载中',
         queued: '等待下载',
+        paused: '已暂停',
         error: '错误',
         needs_update: '有新版本',
         not_selected: '不再获取更新',
