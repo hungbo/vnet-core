@@ -248,7 +248,11 @@ func (s *MachineService) GetByCode(code string) (*model.Machine, error) {
 // viễn Ngoại tuyến. Máy tự thêm thì CHƯA có nhóm: nó hiện nhãn "Chưa gán nhóm —
 // 0₫/giờ" trên trang Máy, và không mở được phiên tính tiền cho tới khi được xếp
 // nhóm — tức là có mặt trong danh sách nhưng chưa cho ai chơi chùa được.
-func (s *MachineService) RegisterByCode(code string) (*model.Machine, bool, error) {
+//
+// ip là IP nguồn của nhịp tim. Một IP đang là của một máy còn sống thì không
+// thêm được máy mới: không có chặn này, khách ngồi máy trạm gửi nhịp tim với mã
+// tuỳ ý là đẻ ra bao nhiêu máy ma cũng được, mỗi máy một báo động ở quầy.
+func (s *MachineService) RegisterByCode(code, ip string) (*model.Machine, bool, error) {
 	code = strings.TrimSpace(code)
 	if code == "" || len([]rune(code)) > machineCodeMaxLen {
 		return nil, false, fmt.Errorf("mã máy %q không hợp lệ (1–%d ký tự)", code, machineCodeMaxLen)
@@ -256,6 +260,17 @@ func (s *MachineService) RegisterByCode(code string) (*model.Machine, bool, erro
 	m, err := s.GetByCode(code)
 	if err == nil {
 		return m, false, nil
+	}
+	if ip != "" {
+		var conSong int64
+		if err := s.db.Model(&model.Machine{}).
+			Where("ip_address = ? AND last_heartbeat > ?", ip, time.Now().Add(-doiIPSauKhiIm)).
+			Count(&conSong).Error; err != nil {
+			return nil, false, err
+		}
+		if conSong > 0 {
+			return nil, false, fmt.Errorf("địa chỉ %s đang là của một máy khác, không thêm máy %q", ip, code)
+		}
 	}
 	// Mã của máy đã xoá tạo lại được: chỉ số duy nhất trên machine_code là
 	// chỉ số một phần (WHERE deleted_at IS NULL), máy cũ giữ lịch sử của nó.
@@ -601,6 +616,74 @@ func truncateRunes(s string, max int) string {
 	return string(r[:max])
 }
 
+// uptimeToiDa: uptime lớn hơn chừng này là số bịa. Chặn trên còn để phép nhân
+// thành time.Duration không tràn số — uptime cực lớn từng cho ra mốc khởi động
+// nằm ở TƯƠNG LAI, và phiên bị chốt tại mốc đó thành hàng chục nghìn phút.
+const uptimeToiDa = 400 * 24 * 3600
+
+// nhipTimLechToiDa: độ lệch cho phép giữa mốc khởi động mới và nhịp tim cuối
+// của lần bật trước (độ trễ mạng, hai đường gửi nhịp tim của cùng một máy).
+const nhipTimLechToiDa = 30 * time.Second
+
+// mocKhoiDongTinDuoc trả mốc khởi động suy từ uptime, và false nếu không nên ghi.
+//
+// Route nhịp tim không cần đăng nhập, nên uptime là số người gửi tự khai. Mốc
+// khởi động nhảy về sau quá rebootStaleMargin là "máy vừa bật lại", và lớp đóng
+// phiên sẽ chốt sổ phiên đang chạy tại đúng mốc đó rồi hoàn phần tiền thu sau
+// mốc. Trước đây gửi một uptime bịa là chọn được mốc ấy: chơi 3 giờ chỉ trả 2
+// phút.
+//
+// Máy thật sự bật lại thì nó đã tắt SAU nhịp tim cuối của lần bật trước, nên
+// mốc khởi động mới không thể sớm hơn nhịp tim đó. Mốc nhảy về sau mà vẫn sớm
+// hơn nhịp tim cuối là số bịa: giữ mốc cũ.
+func mocKhoiDongTinDuoc(cu, nhipTimCuoi *time.Time, uptime int64, now time.Time) (time.Time, bool) {
+	if uptime <= 0 || uptime > uptimeToiDa {
+		return time.Time{}, false
+	}
+	moi := now.Add(-time.Duration(uptime) * time.Second)
+	if cu != nil && nhipTimCuoi != nil &&
+		moi.After(cu.Add(rebootStaleMargin)) && moi.Before(nhipTimCuoi.Add(-nhipTimLechToiDa)) {
+		return time.Time{}, false
+	}
+	return moi, true
+}
+
+// doiIPSauKhiIm: máy phải im lặng ít nhất chừng này thì nhịp tim từ một IP khác
+// mới được nhận là của nó.
+const doiIPSauKhiIm = 2 * time.Minute
+
+// ErrNguonNhipTimLa: nhịp tim mang mã của một máy nhưng tới từ IP khác IP máy đó.
+var ErrNguonNhipTimLa = errors.New("nhịp tim không tới từ địa chỉ IP của máy này")
+
+// KiemNguonNhipTim từ chối nhịp tim không tới từ IP của máy.
+//
+// Route nhịp tim không cần đăng nhập và chỉ nhận diện bằng mã máy trong URL, nên
+// IP nguồn của kết nối là thứ duy nhất phân biệt máy thật với người khác trong
+// mạng quán. Không có phép kiểm này, ai cũng gửi được nhịp tim cho máy bất kỳ:
+// giữ máy đã tắt "còn sống" để phiên của khách cứ trừ tiền, đổi IP mà nút Điều
+// khiển từ xa nối tới, và nhận mật khẩu VNC của máy trong phản hồi.
+//
+// IP đổi thật (máy đổi chỗ cắm, cấp lại địa chỉ) vẫn được nhận, nhưng chỉ khi
+// máy đã im quá doiIPSauKhiIm và không có phiên đang chạy: kẻ gian không giành
+// được máy đang có khách.
+func (s *MachineService) KiemNguonNhipTim(m *model.Machine, ip string) error {
+	if ip == "" || m.IPAddress == "" || m.IPAddress == ip {
+		return nil
+	}
+	if m.LastHeartbeat != nil && time.Since(*m.LastHeartbeat) < doiIPSauKhiIm {
+		return ErrNguonNhipTimLa
+	}
+	var dangChay int64
+	if err := s.db.Model(&model.MachineSession{}).
+		Where("machine_id = ? AND is_active = ?", m.ID, true).Count(&dangChay).Error; err != nil {
+		return err
+	}
+	if dangChay > 0 {
+		return ErrNguonNhipTimLa
+	}
+	return nil
+}
+
 func (s *MachineService) Heartbeat(id string, req HeartbeatRequest) error {
 	cpuTemp, gpuTemp := req.CPUTemp, req.GPUTemp
 	req.sanitizeSecurity()
@@ -727,8 +810,7 @@ func (s *MachineService) Heartbeat(id string, req HeartbeatRequest) error {
 	// dính lệch đồng hồ — chỉ lệch vài giây do độ trễ mạng, vô hại với ngưỡng
 	// hai phút mà lớp đóng phiên dùng. uptime chỉ giảm khi reboot, nên mốc này
 	// đứng yên suốt một phiên máy và nhảy về hiện tại mỗi lần bật lại.
-	if req.Uptime > 0 {
-		bootedAt := now.Add(-time.Duration(req.Uptime) * time.Second)
+	if bootedAt, ok := mocKhoiDongTinDuoc(machine.BootedAt, machine.LastHeartbeat, req.Uptime, now); ok {
 		updates["booted_at"] = bootedAt
 	}
 	if err := s.db.Model(&machine).Updates(updates).Error; err != nil {

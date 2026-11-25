@@ -372,7 +372,14 @@ func chargeSessionTo(tx *gorm.DB, session *model.MachineSession, target int64, m
 		return nil, err
 	}
 
-	session.ChargedAmount = target
+	// Chỉ nâng, không bao giờ hạ. Hàm này không hoàn tiền, nên hạ con số "đã
+	// thu" xuống target thấp hơn (nhân viên gỡ nhầm nhóm máy, gõ nhầm giá rồi
+	// sửa lại, khách lên hạng có giảm giá giữa phiên) là làm mất dấu phần đã trừ:
+	// lượt sau thấy target lên lại thì trừ thêm lần nữa, và lúc trả máy cũng
+	// không có gì để hoàn. Phần thu dư thật sự hoàn ở endSessionAt.
+	if target > session.ChargedAmount {
+		session.ChargedAmount = target
+	}
 
 	// Một dòng cho cả phiên: tìm theo reference_id rồi cộng vào, chưa có thì tạo.
 	var txn model.MemberTransaction
@@ -629,8 +636,10 @@ func (s *SessionService) StartSession(req *StartRequest) (*SessionDetail, error)
 	var dungGoi *model.ComboPurchase
 
 	if req.ComboPurchaseID != "" {
+		// Khoá lượt mua: hai quầy cùng mở máy bằng một gói thì bên sau phải thấy
+		// gói đã gắn phiên của bên trước.
 		var purchase model.ComboPurchase
-		if err := tx.Where("id = ?", req.ComboPurchaseID).First(&purchase).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", req.ComboPurchaseID).First(&purchase).Error; err != nil {
 			tx.Rollback()
 			return nil, errors.New("không tìm thấy lượt mua gói cước")
 		}
@@ -647,6 +656,10 @@ func (s *SessionService) StartSession(req *StartRequest) (*SessionDetail, error)
 		}
 		// Cả quầy mở phiên lẫn đổi máy đều qua đây.
 		if err := kiemTraNhomMayCuaCombo(tx, &combo, &lockedMachine); err != nil {
+			tx.Rollback()
+			return nil, err
+		}
+		if err := kiemTraGoiDungDuoc(&combo, &purchase, member.ID, utils.VietnamTime()); err != nil {
 			tx.Rollback()
 			return nil, err
 		}
@@ -920,7 +933,9 @@ func (s *SessionService) ChargeTick(sessionID string) (*ChargeTickResult, error)
 				billableMinutes(&session, elapsed+1) > billableMinutes(&session, elapsed) {
 				canThem := int64(0)
 				if next, err := s.CalculateCost(machine.ID, memberID, session.StartedAt, billableMinutes(&session, elapsed+1)); err == nil {
-					canThem = apMucToiThieu(&session, next.FinalCost, next.PricePerHour, toiThieu) - target
+					// So với số ĐÃ thu chứ không phải target: tiền phải thu tụt giữa
+					// phiên (sửa giá xuống) thì phần đã thu dư vẫn là tiền của khách.
+					canThem = apMucToiThieu(&session, next.FinalCost, next.PricePerHour, toiThieu) - session.ChargedAmount
 				}
 				if canThem > 0 && balanceAfter+bonusAfter < canThem {
 					res.OutOfCash = true
@@ -1030,11 +1045,18 @@ func (s *SessionService) EndSessionsStaleAfterReboot(machineID string) (int, err
 	}
 
 	closed := 0
+	now := utils.VietnamTime()
 	for _, r := range rows {
 		if !sessionStaleAfterReboot(r.StartedAt, r.BootedAt) {
 			continue
 		}
-		if _, err := s.endSessionAt(r.SessionID, r.BootedAt, "offline"); err != nil {
+		// Mốc khởi động nằm ở tương lai là số bịa (hoặc đồng hồ máy chủ vừa lùi):
+		// chốt tại mốc đó thì phiên bị tính cả quãng chưa tới. Không chốt quá hiện tại.
+		chot := r.BootedAt
+		if chot.After(now) {
+			chot = now
+		}
+		if _, err := s.endSessionAt(r.SessionID, chot, "offline"); err != nil {
 			log.Printf("[session] không đóng được phiên sót sau reboot %s: %v", r.SessionID, err)
 			continue
 		}
@@ -1200,6 +1222,9 @@ func (s *SessionService) endSessionAt(id string, now time.Time, baoDonMo string)
 			return nil, err
 		}
 		balanceAfter = sau
+		// chargeSessionTo không hạ số đã thu; phần dư vừa hoàn xong thì số đã
+		// thu của phiên đúng bằng tiền của cả phiên.
+		session.ChargedAmount = costBreakdown.FinalCost
 	}
 
 	// Phiên đã đóng thì không còn mốc hết tiền nào để đếm ngược.

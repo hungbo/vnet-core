@@ -4,6 +4,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/vnet/core/internal/middleware"
 	"github.com/vnet/core/internal/service"
+	"github.com/vnet/core/pkg/jwt"
 	"github.com/vnet/core/pkg/pagination"
 	"github.com/vnet/core/pkg/response"
 )
@@ -131,6 +132,12 @@ func (h *OrderHandler) Create(c *gin.Context) {
 		return
 	}
 	userID := middleware.GetUserID(c)
+	// Hội viên chỉ gọi món cho chính mình. member_id trong thân yêu cầu do máy
+	// trạm tự khai; nhận nó thì khách tạo được đơn đứng tên người khác, và quầy
+	// thu bằng "Số dư" là trừ ví người kia.
+	if middleware.GetKind(c) != jwt.KindStaff {
+		req.MemberID = userID
+	}
 	result, err := h.svc.Create(req, userID)
 	if err != nil {
 		response.BadRequest(c, err.Error())
@@ -228,6 +235,10 @@ func (h *OrderHandler) CreateTopup(c *gin.Context) {
 		return
 	}
 	userID := middleware.GetUserID(c)
+	// Như Create: hội viên chỉ xin nạp cho chính mình.
+	if middleware.GetKind(c) != jwt.KindStaff {
+		req.MemberID = userID
+	}
 	result, err := h.svc.CreateTopupOrder(req, userID)
 	if err != nil {
 		response.BadRequest(c, err.Error())

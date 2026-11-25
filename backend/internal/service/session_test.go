@@ -880,7 +880,11 @@ func TestSessionService_EndSessionAt_ChotLuiThiHoanTienThuDu(t *testing.T) {
 		WithArgs(int64(-2000), int64(12000), int64(0), "tx-1").
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	mock.ExpectExec(`UPDATE "machine_sessions" SET`).WillReturnResult(sqlmock.NewResult(1, 1))
+	// Đã thu của phiên phải về đúng tiền của cả phiên sau khi hoàn: chargeSessionTo
+	// không hạ số này nữa, endSessionAt tự đặt lại.
+	mock.ExpectExec(`UPDATE "machine_sessions" SET .*"charged_amount"=\$13,`).
+		WithArgs(sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), int64(2000), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg()).
+		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectExec(`UPDATE "machines" SET`).WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 

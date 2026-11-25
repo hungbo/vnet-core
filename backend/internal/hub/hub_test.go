@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"encoding/json"
 	"sync"
 	"testing"
 
@@ -340,5 +341,54 @@ func TestOriginAllowed(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			assert.Equal(t, tc.want, originAllowed(tc.allowed, tc.origin, tc.host))
 		})
+	}
+}
+
+// Kết nối bằng mã máy không cần token, nên ai trong mạng quán cũng nghe được sự
+// kiện của máy bất kỳ. Chỉ chính hội viên đó và nhân viên được nhận tên, số dư;
+// member_id vẫn phải còn vì giao diện máy trạm dùng nó để lọc sự kiện của mình.
+func TestSendToMachine_BoDuLieuKhachChoKetNoiKhongPhaiChuPhien(t *testing.T) {
+	h := New(nil)
+	dichVu := newTestClient(h, ClientTypeClient, "PC-01", 4) // dịch vụ nền: không token
+	khach := newTestClient(h, ClientTypeClient, "PC-01", 4)
+	khach.UserID = "mem-1"
+	nguoiKhac := newTestClient(h, ClientTypeClient, "PC-01", 4)
+	nguoiKhac.UserID = "mem-2"
+	nhanVien := newTestClient(h, ClientTypeAdmin, "PC-01", 4)
+	nhanVien.UserID = "staff-1"
+
+	memberID := "mem-1"
+	require.NoError(t, h.SendToMachine("PC-01", Event{Type: "session:started", Data: map[string]interface{}{
+		"member_id": &memberID, "member_name": "Nguyễn Văn A", "session_id": "s1",
+	}}))
+	require.NoError(t, h.SendToMachine("PC-01", Event{Type: "balance:updated", Data: map[string]interface{}{
+		"member_id": "mem-1", "balance": int64(12000), "bonus_balance": int64(3000),
+	}}))
+
+	doc := func(c *Client) (out []map[string]interface{}) {
+		for len(c.send) > 0 {
+			var ev struct {
+				Data map[string]interface{} `json:"data"`
+			}
+			require.NoError(t, json.Unmarshal(<-c.send, &ev))
+			out = append(out, ev.Data)
+		}
+		return out
+	}
+
+	for _, c := range []*Client{khach, nhanVien} {
+		evs := doc(c)
+		require.Len(t, evs, 2)
+		assert.Equal(t, "Nguyễn Văn A", evs[0]["member_name"])
+		assert.EqualValues(t, 12000, evs[1]["balance"])
+	}
+	for _, c := range []*Client{dichVu, nguoiKhac} {
+		evs := doc(c)
+		require.Len(t, evs, 2, "sự kiện vẫn phải tới: dịch vụ nền khoá máy theo session:ended")
+		assert.Equal(t, "mem-1", evs[0]["member_id"])
+		assert.Equal(t, "s1", evs[0]["session_id"])
+		assert.NotContains(t, evs[0], "member_name")
+		assert.NotContains(t, evs[1], "balance")
+		assert.NotContains(t, evs[1], "bonus_balance")
 	}
 }

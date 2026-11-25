@@ -526,10 +526,27 @@ func (h *Hub) SendToMachine(machineCode string, event Event) error {
 	//
 	// Chỉ báo bận khi KHÔNG kết nối nào nhận được: một bên nghẽn không được làm
 	// hỏng lệnh đã tới được bên kia.
+	//
+	// Kết nối chỉ bằng mã máy không cần token, nên ai trong mạng quán cũng nối
+	// được dưới mã của máy bất kỳ. Kết nối không phải của chính hội viên đó (và
+	// không phải nhân viên) nhận bản đã bỏ tên, số dư, tiền phiên. member_id thì
+	// giữ: giao diện máy trạm dùng nó để biết sự kiện có phải của mình không, bỏ
+	// đi là khách đang chơi bị đăng xuất theo phiên của người khác.
+	var anBot []byte
 	delivered := 0
 	for _, client := range list {
+		gui := data
+		if !client.duocXemDuLieuKhach(event.Data) {
+			if anBot == nil {
+				anBot, err = json.Marshal(Event{Type: event.Type, Data: boDuLieuKhach(event.Data)})
+				if err != nil {
+					return err
+				}
+			}
+			gui = anBot
+		}
 		select {
-		case client.send <- data:
+		case client.send <- gui:
 			delivered++
 		default:
 		}
@@ -538,6 +555,47 @@ func (h *Hub) SendToMachine(machineCode string, event Event) error {
 		return ErrMachineBusy
 	}
 	return nil
+}
+
+// truongRiengCuaKhach: các trường của sự kiện gửi theo mã máy mà chỉ chính hội
+// viên đó (hoặc nhân viên) được xem.
+var truongRiengCuaKhach = []string{"member_name", "balance", "bonus_balance", "total_cost", "duration", "amount"}
+
+// duocXemDuLieuKhach: kết nối này có được nhận bản đầy đủ của sự kiện không.
+func (c *Client) duocXemDuLieuKhach(data interface{}) bool {
+	m, ok := data.(map[string]interface{})
+	if !ok || c.ClientType == ClientTypeAdmin {
+		return true
+	}
+	if c.UserID == "" {
+		return false
+	}
+	switch id := m["member_id"].(type) {
+	case nil:
+		return true
+	case string:
+		return id == c.UserID
+	case *string:
+		return id == nil || *id == c.UserID
+	default:
+		return false
+	}
+}
+
+// boDuLieuKhach trả bản sao của data không có các trường riêng của khách.
+func boDuLieuKhach(data interface{}) interface{} {
+	m, ok := data.(map[string]interface{})
+	if !ok {
+		return data
+	}
+	out := make(map[string]interface{}, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	for _, k := range truongRiengCuaKhach {
+		delete(out, k)
+	}
+	return out
 }
 
 func (h *Hub) writePump(client *Client) {

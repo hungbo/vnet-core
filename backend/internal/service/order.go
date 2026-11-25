@@ -383,6 +383,13 @@ func (s *OrderService) createTopupOrder(req CreateTopupOrderRequest, createdBy, 
 	return &result, nil
 }
 
+// soLuongMonToiDa: trần số lượng mỗi món (và mỗi tuỳ chọn) trong một đơn.
+//
+// Không có trần thì giá × số lượng tràn int64: hội viên gọi thẳng API với số
+// lượng cực lớn là tạo được đơn có tổng âm hoặc gần 0đ. Quầy thật không bán
+// nghìn suất một món trong một đơn.
+const soLuongMonToiDa = 1000
+
 func (s *OrderService) Create(req CreateOrderRequest, createdBy string) (*OrderResponse, error) {
 	if len(req.Items) == 0 {
 		return nil, errors.New("đơn hàng phải có ít nhất một sản phẩm")
@@ -400,6 +407,9 @@ func (s *OrderService) Create(req CreateOrderRequest, createdBy string) (*OrderR
 		}
 		if item.Quantity <= 0 {
 			return nil, errors.New("số lượng phải lớn hơn 0")
+		}
+		if item.Quantity > soLuongMonToiDa {
+			return nil, fmt.Errorf("số lượng mỗi món tối đa %d", soLuongMonToiDa)
 		}
 
 		var product model.Product
@@ -442,6 +452,9 @@ func (s *OrderService) Create(req CreateOrderRequest, createdBy string) (*OrderR
 					qty := ro.Quantity
 					if qty <= 0 {
 						qty = 1
+					}
+					if qty > soLuongMonToiDa {
+						return nil, fmt.Errorf("số lượng tuỳ chọn tối đa %d", soLuongMonToiDa)
 					}
 					var price int64
 					if opt.IngredientID != nil {

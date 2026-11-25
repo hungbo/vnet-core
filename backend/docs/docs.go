@@ -973,58 +973,6 @@ const docTemplate = `{
                 }
             }
         },
-        "/api/auth/qr-login": {
-            "post": {
-                "description": "Authenticate user via QR code",
-                "consumes": [
-                    "application/json"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Auth"
-                ],
-                "summary": "QR Login",
-                "parameters": [
-                    {
-                        "description": "QR code data",
-                        "name": "body",
-                        "in": "body",
-                        "required": true,
-                        "schema": {
-                            "$ref": "#/definitions/service.QRLoginRequest"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/service.LoginResponse"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "$ref": "#/definitions/response.Response"
-                        }
-                    }
-                }
-            }
-        },
         "/api/auth/refresh": {
             "post": {
                 "description": "Refresh access token using refresh token",
@@ -14658,17 +14606,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "payment_method": {
-                    "type": "string"
-                }
-            }
-        },
-        "service.QRLoginRequest": {
-            "type": "object",
-            "required": [
-                "qr_code"
-            ],
-            "properties": {
-                "qr_code": {
                     "type": "string"
                 }
             }

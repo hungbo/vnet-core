@@ -131,7 +131,6 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 			auth.POST("/login", h.Auth.Login)
 			auth.POST("/login/totp", h.Auth.LoginTOTP)
 			auth.POST("/refresh", h.Auth.Refresh)
-			auth.POST("/qr-login", h.Auth.QRLogin)
 			auth.POST("/member-login", h.Auth.MemberLogin)
 			// Một ô đăng nhập duy nhất cho máy trạm: tên tài khoản quyết định
 			// nhân viên hay hội viên. Hai route trên vẫn giữ cho trang quản trị
