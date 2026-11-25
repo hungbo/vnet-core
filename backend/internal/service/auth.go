@@ -203,10 +203,6 @@ func (s *AuthService) capPhienNhanVien(user *model.User, mustChange bool) (*Logi
 	}, nil
 }
 
-type QRLoginRequest struct {
-	QRCode string `json:"qr_code" binding:"required"`
-}
-
 // LogLogin ghi một lần đăng nhập trang quản trị — thành công hay không — vào
 // nhật ký hoạt động. Trước đây không có dòng nào cho biết ai vào admin lúc nào,
 // từ máy nào, hay có ai đang dò mật khẩu.
@@ -234,33 +230,6 @@ func (s *AuthService) LogLogin(username, userID, ip string, loginErr error) {
 	if s.audit.Log(req) == nil {
 		s.hub.Changed("audit-logs", nil)
 	}
-}
-
-func (s *AuthService) QRLogin(req *QRLoginRequest) (*LoginResponse, error) {
-	var member model.Member
-	if err := s.db.Where("id = ? AND is_active = ?", req.QRCode, true).First(&member).Error; err != nil {
-		return nil, errors.New("mã QR không hợp lệ hoặc hội viên đã bị khoá")
-	}
-
-	accessToken, err := s.jwtManager.GenerateAccessToken(member.ID, member.FullName, "member", "", jwt.KindMember, []string{"member.access"})
-	if err != nil {
-		return nil, err
-	}
-	refreshToken, err := s.jwtManager.GenerateRefreshToken(member.ID, jwt.KindMember)
-	if err != nil {
-		return nil, err
-	}
-
-	return &LoginResponse{
-		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
-		User: &UserResponse{
-			ID:       member.ID,
-			Username: member.Username,
-			FullName: member.FullName,
-			Role:     "member",
-		},
-	}, nil
 }
 
 type MemberLoginRequest struct {

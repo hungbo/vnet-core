@@ -305,40 +305,6 @@ func TestAuthService_GetPermissions(t *testing.T) {
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
-func TestAuthService_QRLogin_Success(t *testing.T) {
-	db, mock := newMockDB(t)
-	jwtMgr := newTestJWT()
-	svc := NewAuthService(db, jwtMgr, NewAuditService(db))
-
-	mock.ExpectQuery(`SELECT \* FROM "members" WHERE \(id = \$1 AND is_active = \$2\) AND "members"\."deleted_at" IS NULL ORDER BY "members"\."id" LIMIT \$3`).
-		WithArgs("m1", true, 1).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "username", "full_name", "is_active"}).
-			AddRow("m1", "member001", "Test Member", true))
-
-	result, err := svc.QRLogin(&QRLoginRequest{QRCode: "m1"})
-	require.NoError(t, err)
-	assert.NotEmpty(t, result.AccessToken)
-	assert.NotEmpty(t, result.RefreshToken)
-	assert.Equal(t, "member", result.User.Role)
-	assert.Equal(t, "member001", result.User.Username)
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
-func TestAuthService_QRLogin_MemberNotFound(t *testing.T) {
-	db, mock := newMockDB(t)
-	jwtMgr := newTestJWT()
-	svc := NewAuthService(db, jwtMgr, NewAuditService(db))
-
-	mock.ExpectQuery(`SELECT \* FROM "members" WHERE \(id = \$1 AND is_active = \$2\) AND "members"\."deleted_at" IS NULL ORDER BY "members"\."id" LIMIT \$3`).
-		WithArgs("nonexistent", true, 1).
-		WillReturnError(gorm.ErrRecordNotFound)
-
-	_, err := svc.QRLogin(&QRLoginRequest{QRCode: "nonexistent"})
-	assert.Error(t, err)
-	assert.Equal(t, "mã QR không hợp lệ hoặc hội viên đã bị khoá", err.Error())
-	assert.NoError(t, mock.ExpectationsWereMet())
-}
-
 func TestAuthService_RefreshToken_Success(t *testing.T) {
 	db, mock := newMockDB(t)
 	jwtMgr := newTestJWT()

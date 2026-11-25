@@ -1,6 +1,7 @@
 package router
 
 import (
+	"database/sql/driver"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -446,4 +447,70 @@ func TestGhiThaoTacNhanVien(t *testing.T) {
 	})
 
 	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Route nhịp tim không cần đăng nhập, nên trước đây ai trong mạng quán cũng gửi
+// được nhịp tim cho máy bất kỳ: chọn giờ khởi động để phiên bị chốt lùi và hoàn
+// tiền, ghi đè IP, và nhận mật khẩu VNC trong phản hồi. Nay nhịp tim tới từ IP
+// khác IP của một máy đang báo đều thì bị từ chối trước khi ghi bất cứ gì.
+func TestHeartbeatByCode_TuIPKhacThiTuChoi(t *testing.T) {
+	r, _, mock := newTestRouterWithMock(t)
+	vuaBao := time.Now().Add(-10 * time.Second)
+	mock.ExpectQuery(`SELECT \* FROM "machines" WHERE machine_code = \$1`).
+		WithArgs("MAY07", 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "machine_code", "status", "ip_address", "last_heartbeat"}).
+			AddRow("m7", "MAY07", "in_use", "192.168.1.207", vuaBao))
+
+	req := httptest.NewRequest("POST", "/api/machines/by-code/MAY07/heartbeat",
+		strings.NewReader(`{"uptime":10670,"ip":"192.168.1.207"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Forwarded-For", "192.168.1.207") // tự khai, không được tin
+	req.RemoteAddr = "192.168.1.230:50000"
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.NotContains(t, w.Body.String(), "vnc_password")
+	assert.NoError(t, mock.ExpectationsWereMet(), "không được ghi gì vào máy")
+}
+
+// /auth/qr-login từng đổi một mã hội viên (lộ qua WebSocket không cần token)
+// thành token đăng nhập, không cần mật khẩu. Không ứng dụng nào còn gọi nó.
+func TestQRLogin_DaGo(t *testing.T) {
+	r, _, mock := newTestRouterWithMock(t)
+	req := httptest.NewRequest("POST", "/api/auth/qr-login", strings.NewReader(`{"qr_code":"m1"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	assert.NotEqual(t, http.StatusOK, w.Code)
+	assert.NotContains(t, w.Body.String(), "access_token")
+	assert.NoError(t, mock.ExpectationsWereMet(), "không được tra hội viên nào")
+}
+
+// member_id trong thân yêu cầu do máy trạm tự khai. Token hội viên mà gửi mã
+// của người khác thì đơn vẫn phải đứng tên chính người gọi.
+func TestOrderTopupRequest_TokenHoiVienChiChoChinhMinh(t *testing.T) {
+	r, m, mock := newTestRouterWithMock(t)
+	mock.MatchExpectationsInOrder(false)
+	mock.ExpectBegin()
+	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectQuery(`SELECT \* FROM "orders" WHERE order_code LIKE`).WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	// Cột thứ 4 của câu INSERT là member_id.
+	args := []driver.Value{sqlmock.AnyArg(), sqlmock.AnyArg(), sqlmock.AnyArg(), "mem-1"}
+	for range 12 {
+		args = append(args, sqlmock.AnyArg())
+	}
+	mock.ExpectQuery(`INSERT INTO "orders" \("order_code","status","order_type","member_id",`).
+		WithArgs(args...).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow("o1"))
+	mock.ExpectCommit()
+
+	req := httptest.NewRequest("POST", "/api/orders/topup-request",
+		strings.NewReader(`{"member_id":"mem-khac","amount":50000}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+memberToken(t, m, "mem-1"))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusCreated, w.Code, "đơn phải đứng tên người gọi, không phải mã tự khai: %s", w.Body.String())
 }

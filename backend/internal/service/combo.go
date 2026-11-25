@@ -316,22 +316,8 @@ func goiDungKhiDangNhap(db *gorm.DB, memberID string, machine *model.Machine, no
 		if err := db.Unscoped().First(&combo, "id = ?", p.ComboID).Error; err != nil {
 			continue
 		}
-		var khongDung error
-		if combo.Type == "fixed_slot" {
-			bd, okBD := phutTrongNgay(clockValue(combo.SlotStart))
-			kt, okKT := phutTrongNgay(clockValue(combo.SlotEnd))
-			phut := now.Hour()*60 + now.Minute()
-			trong := bd <= phut && phut < kt
-			if bd > kt { // khung qua nửa đêm, ví dụ 22:00–06:00
-				trong = phut >= bd || phut < kt
-			}
-			if okBD && okKT && !trong {
-				khongDung = fmt.Errorf("gói %s chỉ dùng trong khung %s–%s", combo.Name,
-					clockHHMM(clockValue(combo.SlotStart)), clockHHMM(clockValue(combo.SlotEnd)))
-			}
-		} else if p.RemainingMinutes <= 0 {
-			khongDung = fmt.Errorf("gói %s đã hết phút", combo.Name)
-		}
+		// Câu truy vấn trên đã lọc đúng chủ gói.
+		khongDung := kiemTraGoiDungDuoc(&combo, &p, "", now)
 		if khongDung == nil {
 			khongDung = kiemTraNhomMayCuaCombo(db, &combo, machine)
 		}
@@ -344,6 +330,64 @@ func goiDungKhiDangNhap(db *gorm.DB, memberID string, machine *model.Machine, no
 	}
 	return "", lyDo, nil
 }
+
+// kiemTraGoiDungDuoc: lượt mua p của gói combo có dùng được lúc now không.
+//
+// Dùng chung cho MỌI cửa mở phiên bằng gói: khách tự đăng nhập ở máy trạm, quầy
+// bấm Kích hoạt, quầy mở máy kèm gói (cả đổi máy). Trước đây chỉ đường khách tự
+// đăng nhập kiểm khung giờ, nên quầy kích hoạt gói đêm 22:00–06:00 lúc 20:00 là
+// mở một phiên 0đ dài 10 giờ; kích hoạt ngay sau khi khung vừa hết là gần 24
+// giờ 0đ. Đường mở máy kèm gói còn không kiểm gói của ai, hết hạn chưa, có đang
+// gắn phiên khác không.
+//
+// memberID rỗng là không kiểm chủ gói (Kích hoạt mở phiên cho chính chủ lượt mua).
+func kiemTraGoiDungDuoc(combo *model.Combo, p *model.ComboPurchase, memberID string, now time.Time) error {
+	if memberID != "" && p.MemberID != memberID {
+		return fmt.Errorf("gói %s không phải của hội viên này", combo.Name)
+	}
+	if p.ExpiresAt != nil && !p.ExpiresAt.After(now) {
+		return fmt.Errorf("gói %s đã hết hạn dùng", combo.Name)
+	}
+	if p.CurrentSessionID != nil && *p.CurrentSessionID != "" {
+		return fmt.Errorf("gói %s đang được dùng ở một phiên khác", combo.Name)
+	}
+	// Ngày áp dụng tính theo ngày BẮT ĐẦU khung: gói đêm 22:00–06:00 chỉ thứ Hai
+	// thì 02:00 sáng thứ Ba vẫn là đêm thứ Hai.
+	ngay := now
+	if combo.Type == "fixed_slot" {
+		bd, okBD := phutTrongNgay(clockValue(combo.SlotStart))
+		kt, okKT := phutTrongNgay(clockValue(combo.SlotEnd))
+		phut := now.Hour()*60 + now.Minute()
+		trong := bd <= phut && phut < kt
+		if bd > kt { // khung qua nửa đêm, ví dụ 22:00–06:00
+			trong = phut >= bd || phut < kt
+			if phut < kt {
+				ngay = now.AddDate(0, 0, -1)
+			}
+		}
+		if okBD && okKT && !trong {
+			return fmt.Errorf("gói %s chỉ dùng trong khung %s–%s", combo.Name,
+				clockHHMM(clockValue(combo.SlotStart)), clockHHMM(clockValue(combo.SlotEnd)))
+		}
+	} else if p.RemainingMinutes <= 0 {
+		return fmt.Errorf("gói %s đã hết phút", combo.Name)
+	}
+	// Không tick ngày nào là ngày nào cũng dùng được. 0 = Chủ nhật, như ô chọn ở
+	// trang Combo và phiếu in.
+	if len(combo.ApplyDays) > 0 {
+		hom := int(ngay.Weekday())
+		for _, d := range combo.ApplyDays {
+			if d == hom {
+				return nil
+			}
+		}
+		return fmt.Errorf("gói %s không dùng vào %s", combo.Name, tenThu[hom])
+	}
+	return nil
+}
+
+// tenThu: tên thứ theo time.Weekday (0 = Chủ nhật).
+var tenThu = [7]string{"Chủ nhật", "thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy"}
 
 // phutTrongNgay đổi giờ "07:30:00" thành 450.
 func phutTrongNgay(s string) (int, bool) {
@@ -895,6 +939,10 @@ func (s *ComboService) Activate(purchaseID string, req *ActivateComboRequest) (*
 	}
 
 	now := time.Now()
+	if err := kiemTraGoiDungDuoc(&combo, &purchase, "", now); err != nil {
+		tx.Rollback()
+		return nil, err
+	}
 	activatedAt := now
 	var slotEnd *time.Time
 	var remainingMinutes *int

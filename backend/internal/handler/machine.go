@@ -229,13 +229,23 @@ func (h *MachineHandler) HeartbeatByCode(c *gin.Context) {
 		handleValidationError(c, err)
 		return
 	}
+	// IP nguồn lấy từ chính kết nối (RemoteIP), KHÔNG từ trường "ip" máy trạm
+	// tự khai hay header X-Forwarded-For: cả hai đều do người gửi tự viết.
+	ip := c.RemoteIP()
+
 	// Máy chưa khai thì tự thêm: chỉ cần cài máy trạm với địa chỉ máy chủ,
 	// mã máy là tên máy Windows.
-	machine, _, err := h.svc.RegisterByCode(code)
+	machine, _, err := h.svc.RegisterByCode(code, ip)
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return
 	}
+	if err := h.svc.KiemNguonNhipTim(machine, ip); err != nil {
+		log.Printf("[heartbeat] từ chối nhịp tim máy %s từ %s (IP máy: %s): %v", code, ip, machine.IPAddress, err)
+		response.Forbidden(c, err.Error())
+		return
+	}
+	req.IP = ip
 	if err := h.svc.Heartbeat(machine.ID, req); err != nil {
 		response.BadRequest(c, err.Error())
 		return
@@ -247,7 +257,14 @@ func (h *MachineHandler) HeartbeatByCode(c *gin.Context) {
 	if err != nil {
 		log.Printf("[VNC] không lấy được mật khẩu VNC của máy %s: %v", code, err)
 	}
-	response.Success(c, gin.H{"policy": h.svc.ClientPolicy(), "vnc_password": vncPassword})
+	policy := h.svc.ClientPolicy()
+	// Máy chưa xếp nhóm (thường là máy vừa tự thêm) chưa nhận băm mật khẩu
+	// quản trị máy trạm: ai có thiết bị trong mạng quán cũng tự thêm được một
+	// máy như vậy, rồi mang băm về dò mật khẩu.
+	if machine.GroupID == nil {
+		policy.LocalAdminUsername, policy.LocalAdminHash = "", ""
+	}
+	response.Success(c, gin.H{"policy": policy, "vnc_password": vncPassword})
 }
 
 // GetHardware

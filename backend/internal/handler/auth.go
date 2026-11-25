@@ -221,32 +221,6 @@ func (h *AuthHandler) ResetUserTwoFactor(c *gin.Context) {
 	response.Success(c, nil)
 }
 
-// QRLogin
-// @Summary      QR Login
-// @Description  Authenticate user via QR code
-// @Tags         Auth
-// @Accept       json
-// @Produce      json
-// @Param        body  body  service.QRLoginRequest  true  "QR code data"
-// @Success      200   {object}  response.Response{data=service.LoginResponse}
-// @Failure      400   {object}  response.Response
-// @Router       /api/auth/qr-login [post]
-func (h *AuthHandler) QRLogin(c *gin.Context) {
-	var req service.QRLoginRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		handleValidationError(c, err)
-		return
-	}
-
-	result, err := h.svc.QRLogin(&req)
-	if err != nil {
-		response.BadRequest(c, err.Error())
-		return
-	}
-
-	response.Success(c, result)
-}
-
 // MemberLogin
 // @Summary      Member Login
 // @Description  Authenticate member with username and password

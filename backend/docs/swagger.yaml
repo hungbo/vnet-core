@@ -1972,13 +1972,6 @@ definitions:
     required:
     - payment_method
     type: object
-  service.QRLoginRequest:
-    properties:
-      qr_code:
-        type: string
-    required:
-    - qr_code
-    type: object
   service.RefreshRequest:
     properties:
       refresh_token:
@@ -3401,37 +3394,6 @@ paths:
       security:
       - BearerAuth: []
       summary: Get Permissions
-      tags:
-      - Auth
-  /api/auth/qr-login:
-    post:
-      consumes:
-      - application/json
-      description: Authenticate user via QR code
-      parameters:
-      - description: QR code data
-        in: body
-        name: body
-        required: true
-        schema:
-          $ref: '#/definitions/service.QRLoginRequest'
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/service.LoginResponse'
-              type: object
-        "400":
-          description: Bad Request
-          schema:
-            $ref: '#/definitions/response.Response'
-      summary: QR Login
       tags:
       - Auth
   /api/auth/refresh:

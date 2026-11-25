@@ -849,7 +849,7 @@ func TestMachineService_RegisterByCode_TuThemMayMoi(t *testing.T) {
 		mock.ExpectCommit()
 	}
 
-	m, created, err := svc.RegisterByCode("MAY07")
+	m, created, err := svc.RegisterByCode("MAY07", "")
 	assert.NoError(t, err)
 	assert.True(t, created)
 	assert.Equal(t, "MAY07", m.MachineCode)
@@ -874,7 +874,7 @@ func TestMachineService_RegisterByCode_ThuaCuocDuaThiLayMayCoSan(t *testing.T) {
 		WithArgs("MAY08", 1).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "machine_code"}).AddRow("m-race", "MAY08"))
 
-	m, created, err := svc.RegisterByCode("MAY08")
+	m, created, err := svc.RegisterByCode("MAY08", "")
 	assert.NoError(t, err)
 	assert.False(t, created, "máy do bên kia tạo, không phải mình")
 	assert.Equal(t, "m-race", m.ID)
@@ -886,7 +886,7 @@ func TestMachineService_RegisterByCode_ThuaCuocDuaThiLayMayCoSan(t *testing.T) {
 func TestMachineService_RegisterByCode_TranDoDai(t *testing.T) {
 	db, _ := newMockDB(t)
 	svc := NewMachineService(db, nil, NewAuditService(db))
-	_, _, err := svc.RegisterByCode(strings.Repeat("A", 257))
+	_, _, err := svc.RegisterByCode(strings.Repeat("A", 257), "")
 	assert.Error(t, err)
 }
 
