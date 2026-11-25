@@ -108,6 +108,15 @@ func runAgentWS(ctx context.Context, cfg *Config) {
 
 	ws.On("remote:shutdown", func(WSMessage) { shutdownMachine() })
 	ws.On("remote:restart", func(WSMessage) { restartMachine() })
+	// "Tắt" ứng dụng từ trang quản trị: giao diện chạy với quyền của khách nên không tắt được game chạy quyền quản trị,
+	// còn dịch vụ (SYSTEM) thì được. Chỉ đụng tiến trình ở phiên màn hình của khách, không đụng thứ cùng tên ở phiên
+	// dịch vụ. Giao diện nhận cùng lệnh, chờ ứng dụng biến mất rồi gửi danh sách mới về (tatVaCho).
+	ws.On("remote:process-kill", func(msg WSMessage) {
+		name := remoteField(msg, "process")
+		if n := tatTienTrinh(name, osCungPhienKhach); n > 0 {
+			log.Printf("[remote] dịch vụ đã tắt %d tiến trình %s", n, name)
+		}
+	})
 	ws.Run()
 }
 

@@ -188,6 +188,8 @@ const procReqId = ref('');
 const procList = ref<any[]>([]);
 const procLoading = ref(false);
 const procSearch = ref('');
+// Tên ứng dụng vừa bấm Tắt, chờ máy trạm báo kết quả.
+const procKilling = ref('');
 // Lọc tại chỗ theo tên: máy trạm gửi cả trăm tiến trình, cuộn tìm từng dòng rất mất công.
 const procFiltered = computed(() => {
   const q = procSearch.value.trim().toLowerCase();
@@ -225,6 +227,7 @@ async function handleProcesses() {
   if (!res) return;
   procList.value = [];
   procSearch.value = '';
+  procKilling.value = '';
   procReqId.value = res.request_id || '';
   procLoading.value = true;
   procVisible.value = true;
@@ -242,7 +245,11 @@ async function handleKill(name: string) {
   }
   procLoading.value = true;
   try {
-    await client.post(`/machines/${props.machine.id}/remote/process-kill`, { process: name });
+    const res: any = await client.post(`/machines/${props.machine.id}/remote/process-kill`, { process: name });
+    // Lệnh tắt có request_id MỚI; máy trạm gửi danh sách sau khi tắt kèm đúng id này. Không đổi theo thì onProcesses
+    // bỏ qua kết quả, bảng quay mãi và nhân viên tưởng tắt không được.
+    procReqId.value = res?.request_id || '';
+    procKilling.value = name;
   } catch (e: any) {
     ElMessage.error(e?.message || $t('vnetPages.common.error'));
     procLoading.value = false;
@@ -272,10 +279,17 @@ function onProcesses(payload: any) {
   if (!procReqId.value || payload?.request_id !== procReqId.value) return;
   procList.value = payload.processes || [];
   procLoading.value = false;
-  if (typeof payload.killed === 'number' && payload.killed === -1) {
-    // -1 nghĩa là tiến trình nằm trong danh sách cấm tắt (không phải "không thấy").
-  } else if (typeof payload.killed === 'number' && payload.killed >= 0) {
-    ElMessage.success($t('vnetPages.machines.remote.killed', { n: payload.killed }));
+  const name = procKilling.value;
+  if (!name) return;
+  procKilling.value = '';
+  // Xét theo danh sách mới chứ không theo số đếm: máy trạm đếm lệch được khi dịch vụ nền tắt trước giao diện.
+  const key = name.toLowerCase();
+  if (payload.killed === -1) {
+    ElMessage.warning($t('vnetPages.machines.remote.killNotAllowed', { name }));
+  } else if (procList.value.some(p => String(p.name).toLowerCase() === key)) {
+    ElMessage.warning($t('vnetPages.machines.remote.killFailed', { name }));
+  } else {
+    ElMessage.success($t('vnetPages.machines.remote.killed', { name }));
   }
 }
 
