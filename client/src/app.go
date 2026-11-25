@@ -1804,7 +1804,7 @@ func (a *App) registerRemoteHandlers(c *WSClient) {
 	c.On("remote:process-list", func(msg WSMessage) {
 		reqID := remoteRequestID(msg)
 		if err := baoCaoLen(a.cfg, "processes", map[string]interface{}{
-			"request_id": reqID, "processes": likeTienTrinh(), "killed": -1,
+			"request_id": reqID, "processes": likeUngDungDangMo(), "killed": -1,
 		}); err != nil {
 			log.Printf("[remote] gửi danh sách tiến trình thất bại: %v", err)
 		}
@@ -1813,14 +1813,11 @@ func (a *App) registerRemoteHandlers(c *WSClient) {
 	c.On("remote:process-kill", func(msg WSMessage) {
 		reqID := remoteRequestID(msg)
 		name := remoteStringField(msg, "process")
-		killed := 0
-		if name != "" {
-			killed = tatTienTrinh(name)
-		}
+		killed := tatVaCho(name, 3*time.Second)
 		// Gửi kèm danh sách mới để trang quản trị vẽ lại bảng ngay, thấy tiến
 		// trình vừa tắt đã biến mất.
 		if err := baoCaoLen(a.cfg, "processes", map[string]interface{}{
-			"request_id": reqID, "processes": likeTienTrinh(), "killed": killed,
+			"request_id": reqID, "processes": likeUngDungDangMo(), "killed": killed,
 		}); err != nil {
 			log.Printf("[remote] gửi kết quả tắt tiến trình thất bại: %v", err)
 		}

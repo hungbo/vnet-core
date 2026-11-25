@@ -87,6 +87,19 @@ func processImageName(pid uint32) string {
 	return filepath.Base(windows.UTF16ToString(buf[:size]))
 }
 
+// osCungPhienKhach: tiến trình pid nằm trong phiên màn hình đang hoạt động (phiên của khách), không phải phiên dịch vụ.
+func osCungPhienKhach(pid uint32) bool {
+	phien := windows.WTSGetActiveConsoleSessionId()
+	if phien == 0xFFFFFFFF {
+		return false
+	}
+	var s uint32
+	if err := windows.ProcessIdToSessionId(pid, &s); err != nil {
+		return false
+	}
+	return s == phien
+}
+
 // osTerminateApp tắt hẳn tiến trình (TerminateProcess): ứng dụng treo thì đóng cửa sổ êm không có tác dụng, và Alt+K có
 // mặt đúng cho lúc đó.
 func osTerminateApp(a openApp) error {

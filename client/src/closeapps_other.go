@@ -7,4 +7,6 @@ func osListOpenApps() []openApp { return nil }
 
 func osTerminateApp(openApp) error { return nil }
 
+func osCungPhienKhach(uint32) bool { return false }
+
 func osRegisterCloseHotkey(func()) func() { return func() {} }
