@@ -957,7 +957,12 @@ const local: App.I18n.Schema = {
       status_publishing: 'Đang băm',
       status_downloading: 'Đang tải',
       status_ready: 'Sẵn sàng',
-      status_error: 'Lỗi'
+      status_error: 'Lỗi',
+      status_paused: 'Đã dừng',
+      pauseDownload: 'Dừng tải',
+      resumeDownload: 'Tiếp tục tải',
+      paused: 'Đã dừng tải {name}. Phần đã tải vẫn giữ trên ổ.',
+      resumed: 'Tiếp tục tải {name}: máy chủ kiểm lại phần đã có trên ổ rồi tải phần còn thiếu'
     },
     appUpdates: {
       hint: 'Công bố phiên bản mới cho máy trạm tự tải về',
@@ -2188,7 +2193,8 @@ const local: App.I18n.Schema = {
         queued: 'Tới lượt khi luồng tải rảnh',
         window: 'Đợi khung giờ cập nhật',
         retry: 'Lỗi, thử lại lúc',
-        manual: 'Có bản mới, tắt tự cập nhật: cần bấm Tải ngay'
+        manual: 'Có bản mới, tắt tự cập nhật: cần bấm Tải ngay',
+        paused: 'Đã dừng: bấm Tiếp tục tải'
       },
       limitDown: 'Trần tải xuống (Mbps)',
       limitUp: 'Trần tải lên (Mbps)',
@@ -2218,6 +2224,7 @@ const local: App.I18n.Schema = {
         downloaded: 'Đã tải',
         downloading: 'Đang tải',
         queued: 'Chờ tải',
+        paused: 'Đã dừng',
         error: 'Lỗi',
         needs_update: 'Có bản mới',
         not_selected: 'Không nhận bản mới',

@@ -10,6 +10,9 @@ const (
 	GameStatusReady        = "ready"
 	GameStatusPublishing   = "publishing" // master đang băm để publish
 	GameStatusError        = "error"
+	// GameStatusPaused (quán): người quản trị bấm Dừng tải. Luồng tải bỏ qua game này, kể cả tự cập nhật và thử lại, tới
+	// khi bấm Tiếp tục tải. Phần đã tải vẫn nằm trên ổ; lần tải sau băm lại nó và chỉ tải phần còn thiếu.
+	GameStatusPaused = "paused"
 )
 
 // Nguồn của một game ở quán. Game "hub" đến từ catalog (master hoặc Hub), được đồng bộ và cập nhật tự động.

@@ -177,11 +177,13 @@ type GameService struct {
 	speeds      map[string]*rateMeter // tốc độ tải đo giữa hai lần hỏi hàng đợi; giữ mu
 }
 
-// installJob là lượt tải đang chạy, để lượt đọc catalog sau hủy được khi master đã có bản mới hơn.
+// installJob là lượt tải đang chạy, để lượt đọc catalog sau hủy được khi master đã có bản mới hơn, và để người quản trị
+// dừng được nó.
 type installJob struct {
 	name     string
 	infohash string
 	cancel   context.CancelCauseFunc
+	pausePct int // phần trăm đã có lúc bấm Dừng tải; giữ mu
 }
 
 // retryInfo: game tải lỗi nhiều lần thì giãn dần khoảng chờ; bản mới trên master (infohash khác) xoá lịch sử.
@@ -193,6 +195,12 @@ type retryInfo struct {
 
 // errSuperseded là lý do hủy một lượt tải: master đã publish bản mới hơn bản đang tải.
 var errSuperseded = errors.New("master đã có bản mới hơn")
+
+// errPaused là lý do hủy một lượt tải: người quản trị bấm Dừng tải.
+var errPaused = errors.New("quán đã dừng tải game này")
+
+// ErrGameNotDownloading: bấm Dừng tải một game không đang tải hay chờ tải.
+var ErrGameNotDownloading = errors.New("game này không đang tải hay chờ tải")
 
 // Khoảng chờ thử lại một game tải lỗi: gấp đôi sau mỗi lần lỗi, từ 5 phút tới tối đa 1 giờ.
 const (
@@ -1465,6 +1473,48 @@ func (s *GameService) SyncNowTo(id, installRoot string) error {
 	return nil
 }
 
+// PauseDownload là nút Dừng tải ở quán: hủy lượt tải đang chạy của game (hoặc bỏ nó khỏi hàng đợi) và để "paused" tới khi
+// quán bấm Tiếp tục tải (SyncNow). Tệp đã tải giữ nguyên trên ổ. Game đang được cập nhật đè lên bản cũ thì thư mục đang dở:
+// máy trạm thấy "Chờ cập nhật" như lúc đang tải, không mở được.
+func (s *GameService) PauseDownload(id string) error {
+	if s.conf().Role != config.GameRoleCafe {
+		return ErrGameCafeOnly
+	}
+	if !laUUID(id) {
+		return gorm.ErrRecordNotFound
+	}
+	var g model.Game
+	if err := s.db.First(&g, "id = ?", id).Error; err != nil {
+		return err
+	}
+	if g.Origin == model.GameOriginLocal {
+		return ErrGameIsLocal
+	}
+	s.mu.Lock()
+	if c := s.current; c != nil && c.name == g.Name {
+		// Lấy phần trăm trước khi hủy: lượt tải lỗi thì engine bỏ torrent, không còn số nào để đọc.
+		if s.engine != nil {
+			if p, ok := s.engine.Progress(g.Name); ok && p.Length > 0 {
+				c.pausePct = int(p.BytesCompleted * 100 / p.Length)
+			}
+		}
+		c.cancel(errPaused) // installOne ghi "paused" khi lượt tải trả về
+		s.mu.Unlock()
+		return nil
+	}
+	s.mu.Unlock()
+	res := s.db.Model(&model.Game{}).Where("id = ? AND status IN ?", g.ID,
+		[]string{model.GameStatusQueued, model.GameStatusDownloading}).Update("status", model.GameStatusPaused)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return ErrGameNotDownloading
+	}
+	s.baoDoi(g.ID)
+	return nil
+}
+
 // chonThuMucLuu kiểm thư mục lưu quán chọn cho g lúc bấm Tải, tạo nếu chưa có, trả đường dẫn đã giải liên kết. Game đã tải
 // xong một bản thì không dời sang thư mục khác. Ở chỗ mới mà thư mục game đã có dữ liệu hay là một liên kết thì từ chối:
 // engine xoá mọi tệp không thuộc game, tải vào bản Kzone hay thư mục của phần mềm khác là mất dữ liệu của chúng.
@@ -1580,6 +1630,8 @@ func (s *GameService) nextInstall(now time.Time) *model.Game {
 	for i := range games {
 		g := &games[i]
 		switch {
+		case g.Status == model.GameStatusPaused:
+			// Quán bấm Dừng tải: chờ bấm Tiếp tục tải, không tự cập nhật hay tự thử lại.
 		case g.Status == model.GameStatusQueued:
 			return g
 		case g.Infohash == g.RemoteInfohash:
@@ -1645,14 +1697,16 @@ func (s *GameService) installOne(ctx context.Context, g model.Game) {
 	manual := g.Status == model.GameStatusQueued
 	jobCtx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
+	job := &installJob{name: g.Name, infohash: g.RemoteInfohash, cancel: cancel}
 	s.mu.Lock()
-	s.current = &installJob{name: g.Name, infohash: g.RemoteInfohash, cancel: cancel}
+	s.current = job
 	s.mu.Unlock()
 
 	err := s.install(jobCtx, g)
 
 	s.mu.Lock()
 	s.current = nil
+	pausePct := job.pausePct
 	if err == nil {
 		delete(s.retry, g.Name)
 	}
@@ -1660,6 +1714,13 @@ func (s *GameService) installOne(ctx context.Context, g model.Game) {
 	switch {
 	case err == nil, ctx.Err() != nil:
 		// Xong, hoặc máy chủ đang tắt: lần khởi động sau sẽ dọn trạng thái dở (recoverDownloading).
+	case errors.Is(context.Cause(jobCtx), errPaused):
+		log.Printf("[game] %s: quán dừng tải ở %d%%", g.Name, pausePct)
+		s.db.Model(&model.Game{}).Where("id = ?", g.ID).
+			Updates(map[string]interface{}{"status": model.GameStatusPaused, "progress": pausePct})
+		s.baoDoi(g.ID)
+	case errors.Is(err, errPaused):
+		// Bấm Dừng tải đúng lúc luồng tải vừa chọn game, trước khi nó bắt đầu tải: PauseDownload đã ghi "paused".
 	case errors.Is(context.Cause(jobCtx), errSuperseded):
 		log.Printf("[game] %s: master vừa publish bản mới, bỏ lượt tải bản cũ", g.Name)
 		// Lượt tải được người quản trị bấm thì bản mới vẫn là yêu cầu của họ; còn lại để đường tự cập nhật quyết định.
@@ -1698,6 +1759,9 @@ func (s *GameService) failInstall(g model.Game, err error, now time.Time) {
 	hint := fmt.Sprintf("Tự thử lại sớm nhất sau %s.", thoiLuong(delay))
 	if g.Infohash != g.RemoteInfohash && !(g.AutoUpdate && daChonTai(&g)) {
 		hint = "Bấm Tải ngay để thử lại."
+		if s.gameDir(&g) != "" {
+			hint = "Bấm Tiếp tục tải để thử lại." // trang Game hiện nút đó khi game đã có thư mục lưu
+		}
 	}
 	s.setError(g.ID, fmt.Sprintf("%s. %s", msg, hint))
 }
@@ -1859,10 +1923,18 @@ func (s *GameService) install(ctx context.Context, g model.Game) error {
 		return fmt.Errorf("torrent mang tên %q, không phải %q", info.Name, g.Name)
 	}
 
-	s.db.Model(&model.Game{}).Where("id = ?", g.ID).Updates(map[string]interface{}{
+	// Không đè "paused": quán bấm Dừng tải sau khi luồng tải đã chọn game này nhưng trước khi installOne ghi nhận lượt tải
+	// (PauseDownload khi đó không thấy lượt nào để hủy). Lỗi DB cũng dừng ở đây thay vì tải mà trang Game không biết.
+	res := s.db.Model(&model.Game{}).Where("id = ? AND status <> ?", g.ID, model.GameStatusPaused).Updates(map[string]interface{}{
 		"status": model.GameStatusDownloading, "progress": 0, "error": "",
 		"size_bytes": info.TotalLength(),
 	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errPaused
+	}
 	// Trang Game thấy "đang tải" rồi tự hỏi phần trăm mỗi 3 giây (lấy từ engine,
 	// không ghi DB); lúc xong hay lỗi thì báo lại lần nữa.
 	s.baoDoi(g.ID)

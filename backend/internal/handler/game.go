@@ -362,6 +362,21 @@ func (h *GameHandler) Sync(c *gin.Context) {
 	response.Success(c, nil)
 }
 
+// Pause
+// @Summary      Dừng tải một game (chỉ máy chủ quán)
+// @Tags         Games
+// @Description  Hủy lượt tải đang chạy hoặc bỏ game khỏi hàng đợi; game thành "paused" và không tự tải lại. Tệp đã tải giữ trên ổ. Tiếp tục bằng POST /api/games/{id}/sync (thân trống): chỉ tải phần còn thiếu.
+// @Param        id  path  string  true  "Game ID"
+// @Success      200  {object}  response.Response
+// @Router       /api/games/{id}/pause [post]
+func (h *GameHandler) Pause(c *gin.Context) {
+	if err := h.svc.PauseDownload(c.Param("id")); err != nil {
+		gameError(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
 // HubCatalog
 // @Summary      Danh mục đầy đủ của Hub kèm tình trạng ở quán (chỉ máy chủ quán)
 // @Tags         Games
