@@ -105,6 +105,12 @@ func main() {
 	); err != nil {
 		log.Fatalf("Failed to run migrations: %v", err)
 	}
+	// AutoMigrate không gỡ NOT NULL khỏi cột đã có. qr_requests.order_id được rỗng từ khi
+	// có mã mua combo (không có đơn); database tạo trước đó vẫn giữ NOT NULL và từ chối mọi
+	// mã mua combo. Câu này chạy lại bao nhiêu lần cũng được.
+	if err := db.Exec(`ALTER TABLE qr_requests ALTER COLUMN order_id DROP NOT NULL`).Error; err != nil {
+		log.Printf("Không gỡ được NOT NULL của qr_requests.order_id (mua combo bằng QR sẽ hỏng): %v", err)
+	}
 	log.Println("Database migrations completed")
 
 	if err := service.ChuyenQuyenTrangThaiDon(db); err != nil {
