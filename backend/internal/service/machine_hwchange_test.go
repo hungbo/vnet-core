@@ -197,10 +197,6 @@ func TestMachineService_Heartbeat_GhiNhatKyKhiDoiRAM(t *testing.T) {
 	mock.ExpectCommit()
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("a1", time.Now()))
-	mock.ExpectCommit()
-	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "machine_hardware_snapshots"`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(testUUID))
 	mock.ExpectCommit()
@@ -221,10 +217,6 @@ func TestMachineService_Heartbeat_KhongDoiThiKhongGhiNhatKy(t *testing.T) {
 			AddRow("m1", "available", 16, "uefi", time.Now().Add(-time.Hour)))
 	mock.ExpectBegin()
 	mock.ExpectExec(`^UPDATE "machines" SET`).WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectCommit()
-	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("a1", time.Now()))
 	mock.ExpectCommit()
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "machine_hardware_snapshots"`).

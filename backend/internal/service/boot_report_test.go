@@ -293,11 +293,6 @@ func TestMachineService_Heartbeat_BootReportKhongDoiSQL(t *testing.T) {
 	mock.ExpectCommit()
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("audit-1", time.Now()))
-	mock.ExpectCommit()
-
-	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "machine_hardware_snapshots"`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(testUUID))
 	mock.ExpectCommit()
