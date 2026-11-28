@@ -470,6 +470,30 @@ func (s *GameService) RecordLaunch(req *GameLaunchRequest, memberID string) erro
 	return s.db.Create(&l).Error
 }
 
+// ResetLaunches xoá các lượt bấm "Chơi" đã ghi: của một game, hoặc của mọi game khi gameID rỗng. Cột Lượt chơi ở trang Game về 0,
+// nhãn Hot và thứ tự menu máy trạm đếm lại từ đầu (bỏ xếp hạng đang giữ để menu theo ngay). Trả số lượt đã xoá.
+func (s *GameService) ResetLaunches(gameID string) (int64, error) {
+	q := s.db.Session(&gorm.Session{AllowGlobalUpdate: true})
+	if gameID != "" {
+		if !laUUID(gameID) {
+			return 0, gorm.ErrRecordNotFound
+		}
+		var g model.Game
+		if err := s.db.Select("id").First(&g, "id = ?", gameID).Error; err != nil {
+			return 0, err
+		}
+		q = s.db.Where("game_id = ?", gameID)
+	}
+	res := q.Delete(&model.GameLaunch{})
+	if res.Error != nil {
+		return 0, res.Error
+	}
+	s.mu.Lock()
+	s.stats = nil
+	s.mu.Unlock()
+	return res.RowsAffected, nil
+}
+
 type CreateGameRequest struct {
 	// Name: tên thư mục game. Game cục bộ thêm từ Folder thì để trống được (lấy tên thư mục).
 	Name        string `json:"name"`

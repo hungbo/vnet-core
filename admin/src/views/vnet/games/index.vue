@@ -379,6 +379,31 @@ async function submitDownload() {
   downloading.value = false;
 }
 
+// Đặt lại lượt chơi: xoá các lượt bấm "Chơi" đã ghi của một game (row), hoặc của mọi game khi không có row. Nhãn HOT và thứ
+// tự game trên menu máy trạm cũng đếm lại từ đầu.
+const totalLaunches = computed(() => rows.value.reduce((n, r) => n + (r.launch_count || 0), 0));
+async function resetLaunches(row?: any) {
+  const count = (row ? row.launch_count || 0 : totalLaunches.value).toLocaleString('vi-VN');
+  try {
+    await ElMessageBox.confirm(
+      row
+        ? $t('vnetPages.games.resetLaunchesConfirm', { name: row.custom?.display_name || row.display_name, count })
+        : $t('vnetPages.games.resetAllLaunchesConfirm', { count }),
+      $t('vnetPages.common.confirm'),
+      { type: 'warning' }
+    );
+  } catch {
+    return;
+  }
+  try {
+    const res: any = await client.post(row ? `/games/${row.id}/reset-launches` : '/games/reset-launches');
+    ElMessage.success($t('vnetPages.games.launchesReset', { count: (res?.deleted || 0).toLocaleString('vi-VN') }));
+    load(true);
+  } catch (e: any) {
+    ElMessage.error(e?.message || $t('vnetPages.common.error'));
+  }
+}
+
 async function handleDelete(row: any) {
   try {
     await ElMessageBox.confirm(
@@ -926,6 +951,9 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
               <ElButton @click="hubVisible = true">{{ $t('vnetPages.games.hubTitle') }}</ElButton>
             </ElBadge>
             <ElButton @click="load()">{{ $t('common.refresh') }}</ElButton>
+            <ElButton v-if="totalLaunches > 0 && hasAuth('games.update')" @click="resetLaunches()">
+              {{ $t('vnetPages.games.resetAllLaunches') }}
+            </ElButton>
             <ElButton v-if="isMaster && hasAuth('games.create')" type="primary" @click="openCreate">
               {{ $t('vnetPages.games.add') }}
             </ElButton>
@@ -983,11 +1011,25 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
         <ElTableColumn
           prop="launch_count"
           :label="$t('vnetPages.games.launchCount')"
-          width="100"
+          width="130"
           align="right"
           sortable
         >
-          <template #default="{ row }">{{ (row.launch_count || 0).toLocaleString('vi-VN') }}</template>
+          <template #default="{ row }">
+            {{ (row.launch_count || 0).toLocaleString('vi-VN') }}
+            <ElButton
+              v-if="row.launch_count > 0 && hasAuth('games.update')"
+              link
+              type="primary"
+              size="small"
+              :aria-label="
+                $t('vnetPages.games.resetLaunchesFor', { name: row.custom?.display_name || row.display_name })
+              "
+              @click="resetLaunches(row)"
+            >
+              {{ $t('vnetPages.games.resetLaunches') }}
+            </ElButton>
+          </template>
         </ElTableColumn>
         <ElTableColumn prop="status" :label="$t('vnetPages.games.status')" min-width="190" sortable>
           <template #default="{ row }">

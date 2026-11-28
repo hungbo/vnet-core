@@ -926,6 +926,14 @@ const local: App.I18n.Schema = {
       version: 'Phiên bản',
       size: 'Dung lượng',
       launchCount: 'Lượt chơi',
+      resetLaunches: 'Đặt lại',
+      resetLaunchesFor: 'Đặt lại lượt chơi của {name}',
+      resetAllLaunches: 'Đặt lại lượt chơi',
+      resetLaunchesConfirm:
+        'Xoá {count} lượt chơi của {name}? Nhãn HOT và thứ tự của game này trên menu máy trạm sẽ đếm lại từ đầu. Không khôi phục được.',
+      resetAllLaunchesConfirm:
+        'Xoá toàn bộ {count} lượt chơi của mọi game? Nhãn HOT và thứ tự game trên menu máy trạm sẽ đếm lại từ đầu. Không khôi phục được.',
+      launchesReset: 'Đã xoá {count} lượt chơi.',
       status: 'Trạng thái',
       autoUpdate: 'Tự cập nhật',
       enabled: 'Bật',
