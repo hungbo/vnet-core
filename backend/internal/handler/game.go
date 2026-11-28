@@ -167,6 +167,28 @@ func (h *GameHandler) Launch(c *gin.Context) {
 	response.Success(c, nil)
 }
 
+// ResetLaunches
+// @Summary      Xoá lượt chơi đã ghi (reset cột Lượt chơi)
+// @Description  Có {id}: xoá lượt bấm "Chơi" của một game; không có: của mọi game. Nhãn Hot và thứ tự menu máy trạm đếm lại từ đầu. Không khôi phục được.
+// @Tags         Games
+// @Produce      json
+// @Param        id   path  string  false  "Game ID (bỏ trống ở route reset tất cả)"
+// @Success      200  {object}  response.Response  "data.deleted: số lượt đã xoá"
+// @Router       /api/games/{id}/reset-launches [post]
+// @Router       /api/games/reset-launches [post]
+func (h *GameHandler) ResetLaunches(c *gin.Context) {
+	n, err := h.svc.ResetLaunches(c.Param("id"))
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			gameError(c, err)
+			return
+		}
+		response.InternalError(c, "Không xoá được lượt chơi", err)
+		return
+	}
+	response.Success(c, gin.H{"deleted": n})
+}
+
 // Create
 // @Summary      Thêm game để phân phối (chỉ master)
 // @Description  Thư mục GAME_ROOT/<name> phải có sẵn.

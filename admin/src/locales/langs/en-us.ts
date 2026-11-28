@@ -926,6 +926,14 @@ const local: App.I18n.Schema = {
       version: 'Version',
       size: 'Size',
       launchCount: 'Plays',
+      resetLaunches: 'Reset',
+      resetLaunchesFor: 'Reset plays of {name}',
+      resetAllLaunches: 'Reset plays',
+      resetLaunchesConfirm:
+        'Delete {count} plays of {name}? Its HOT label and position on the workstation menu will be counted again from zero. This cannot be undone.',
+      resetAllLaunchesConfirm:
+        'Delete all {count} plays of every game? HOT labels and the game order on the workstation menu will be counted again from zero. This cannot be undone.',
+      launchesReset: 'Deleted {count} plays.',
       status: 'Status',
       autoUpdate: 'Auto update',
       enabled: 'Enabled',

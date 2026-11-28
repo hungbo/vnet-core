@@ -415,6 +415,8 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				games.POST("/:id/publish", middleware.PermissionRequired("games.update"), h.Game.Publish)
 				games.POST("/:id/sync", middleware.PermissionRequired("games.update"), h.Game.Sync)
 				games.POST("/:id/pause", middleware.PermissionRequired("games.update"), h.Game.Pause)
+				games.POST("/:id/reset-launches", middleware.PermissionRequired("games.update"), h.Game.ResetLaunches)
+				games.POST("/reset-launches", middleware.PermissionRequired("games.update"), h.Game.ResetLaunches)
 				// Danh mục Hub ở quán: xem cả danh mục, chọn game, tải hàng loạt, hàng đợi và trần băng thông.
 				games.GET("/hub-catalog", middleware.PermissionRequired("games.view"), h.Game.HubCatalog)
 				games.PUT("/hub-selection", middleware.PermissionRequired("games.update"), h.Game.SelectHubGames)

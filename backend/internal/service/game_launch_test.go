@@ -2,10 +2,12 @@ package service
 
 import (
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 // Khoá menu "<thư mục>/<i>" (mục riêng như Excel của LibreOffice) vẫn tính cho
@@ -61,5 +63,63 @@ func TestGameService_List_DemLuotChoi(t *testing.T) {
 	require.Len(t, games, 2)
 	assert.Equal(t, int64(42), games[0].LaunchCount)
 	assert.Equal(t, int64(0), games[1].LaunchCount)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Reset lượt chơi của một game: xoá các lượt của riêng game đó, và bỏ xếp hạng Hot đang giữ để menu máy trạm đếm lại ngay.
+func TestGameService_ResetLaunches_MotGame(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := &GameService{db: db, stats: &menuStats{at: time.Now(), count: map[string]int64{"g1": 40}}}
+	id := "6f1c2a52-8d0e-4b8e-9a51-2f4b5c6d7e8f"
+
+	mock.ExpectQuery(`SELECT "id" FROM "games" WHERE id = \$1 ORDER BY "games"\."id" LIMIT \$2`).
+		WithArgs(id, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(id))
+	mock.ExpectBegin()
+	mock.ExpectExec(`DELETE FROM "game_launches" WHERE game_id = \$1`).
+		WithArgs(id).
+		WillReturnResult(sqlmock.NewResult(0, 5))
+	mock.ExpectCommit()
+
+	n, err := svc.ResetLaunches(id)
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(5), n)
+	assert.Nil(t, svc.stats, "xếp hạng Hot cũ phải bỏ")
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Reset tất cả: xoá mọi lượt chơi đã ghi.
+func TestGameService_ResetLaunches_TatCa(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := &GameService{db: db, stats: &menuStats{at: time.Now(), count: map[string]int64{"g1": 40}}}
+
+	mock.ExpectBegin()
+	mock.ExpectExec(`^DELETE FROM "game_launches"$`).
+		WillReturnResult(sqlmock.NewResult(0, 12))
+	mock.ExpectCommit()
+
+	n, err := svc.ResetLaunches("")
+
+	require.NoError(t, err)
+	assert.Equal(t, int64(12), n)
+	assert.Nil(t, svc.stats)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Game không có (id sai dạng hay đã xoá): báo không tìm thấy, không xoá gì.
+func TestGameService_ResetLaunches_GameKhongCo(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := &GameService{db: db}
+	id := "6f1c2a52-8d0e-4b8e-9a51-2f4b5c6d7e8f"
+
+	_, err := svc.ResetLaunches("khong-phai-uuid")
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+	mock.ExpectQuery(`SELECT "id" FROM "games" WHERE id = \$1`).
+		WithArgs(id, 1).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	_, err = svc.ResetLaunches(id)
+	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
