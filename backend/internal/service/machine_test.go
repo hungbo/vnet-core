@@ -184,11 +184,6 @@ func TestMachineService_Heartbeat_OfflineToAvailable(t *testing.T) {
 	mock.ExpectCommit()
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("audit-1", time.Now()))
-	mock.ExpectCommit()
-
-	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "machine_hardware_snapshots"`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(testUUID))
 	mock.ExpectCommit()
@@ -218,11 +213,6 @@ func TestMachineService_Heartbeat_GoiTinThieuIPThiKhongXoaTrang(t *testing.T) {
 	mock.ExpectCommit()
 
 	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("audit-1", time.Now()))
-	mock.ExpectCommit()
-
-	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "machine_hardware_snapshots"`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(testUUID))
 	mock.ExpectCommit()
@@ -248,11 +238,6 @@ func TestMachineService_Heartbeat_GhiCauHinhMayTuKhai(t *testing.T) {
 		WithArgs(anyTime{}, "Intel Core i5-12400F", 45.0, 12.5, 55.0, "NVIDIA GeForce RTX 3060", 60.0,
 			anyTime{}, "192.168.1.5", anyTime{}, "AA:BB:CC:DD:EE:FF", 16, 40.0, 512, anyTime{}, "m1").
 		WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectCommit()
-
-	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("audit-1", time.Now()))
 	mock.ExpectCommit()
 
 	mock.ExpectBegin()
@@ -782,11 +767,7 @@ func TestMachineService_Heartbeat_GhiCanhBaoMayTram(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	mock.ExpectCommit()
 
-	// Nhật ký nhịp tim, dòng lịch sử phần cứng, rồi nhật ký cảnh báo mạng lạ.
-	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("a1", time.Now()))
-	mock.ExpectCommit()
+	// Dòng lịch sử phần cứng, rồi nhật ký cảnh báo mạng lạ (nhịp tim không ghi nhật ký).
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "machine_hardware_snapshots"`).
 		WillReturnRows(sqlmock.NewRows([]string{"id"}).AddRow(testUUID))
@@ -814,10 +795,6 @@ func TestMachineService_Heartbeat_MangLaCuKhongBaoLai(t *testing.T) {
 			AddRow("m1", "available", "Wi-Fi (10.0.0.5)"))
 	mock.ExpectBegin()
 	mock.ExpectExec(`^UPDATE "machines" SET`).WillReturnResult(sqlmock.NewResult(1, 1))
-	mock.ExpectCommit()
-	mock.ExpectBegin()
-	mock.ExpectQuery(`INSERT INTO "audit_logs"`).
-		WillReturnRows(sqlmock.NewRows([]string{"id", "created_at"}).AddRow("a1", time.Now()))
 	mock.ExpectCommit()
 	mock.ExpectBegin()
 	mock.ExpectQuery(`INSERT INTO "machine_hardware_snapshots"`).

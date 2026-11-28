@@ -837,12 +837,8 @@ func (s *MachineService) Heartbeat(id string, req HeartbeatRequest) error {
 	if doiHienThi {
 		s.hub.Changed("machines", map[string]interface{}{"id": id, "machine_code": machine.MachineCode})
 	}
-	_ = s.audit.Log(&LogAuditRequest{
-		Action:     "heartbeat",
-		EntityType: "machine",
-		EntityID:   id,
-		Metadata:   map[string]interface{}{"machine_code": machine.MachineCode},
-	})
+	// Nhịp tim không ghi Nhật ký hoạt động: 46 máy, mỗi máy vài nhịp mỗi phút, làm bảng
+	// audit_logs phình lên hàng triệu dòng mà không ai đọc (lần cuối máy báo là last_heartbeat).
 	snapshot := model.MachineHardwareSnapshot{
 		MachineID: id,
 		CPUTemp:   cpuTemp,

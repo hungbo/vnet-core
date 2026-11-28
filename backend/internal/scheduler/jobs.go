@@ -36,6 +36,14 @@ const (
 	hardwareHistoryMaxPerRun = 500000
 )
 
+// Nhịp tim máy trạm từng ghi một dòng "heartbeat" vào audit_logs mỗi lần báo (đã bỏ):
+// quán 46 máy tích hơn hai triệu dòng trong một tháng mà không ai đọc. Dọn theo lô như
+// lịch sử phần cứng. Hết dòng heartbeat thì mỗi lượt chỉ còn một câu đọc trên chỉ mục action.
+const (
+	heartbeatAuditBatch     = 5000
+	heartbeatAuditMaxPerRun = 500000
+)
+
 // idempotencyKeyTTL là thời gian một khoá chống-nạp-trùng còn hiệu lực.
 const idempotencyKeyTTL = 24 * time.Hour
 
@@ -51,6 +59,12 @@ func Register(s *Scheduler, db *gorm.DB, wsHub *hub.Hub, sessions *service.Sessi
 		Run: func(ctx context.Context) error {
 			return pruneHardwareHistory(db, hardwareHistoryDays)
 		},
+	})
+	s.Add(Job{
+		Name:       "audit:prune-heartbeat",
+		Interval:   time.Hour,
+		RunAtStart: true,
+		Run:        func(ctx context.Context) error { return pruneHeartbeatAudit(db) },
 	})
 	s.Add(Job{
 		Name:     "idempotency:prune",
@@ -391,6 +405,25 @@ func pruneHardwareHistory(db *gorm.DB, days int) error {
 
 	if total > 0 {
 		log.Printf("[scheduler] đã xoá %d dòng lịch sử phần cứng cũ hơn %d ngày", total, days)
+	}
+	return nil
+}
+
+func pruneHeartbeatAudit(db *gorm.DB) error {
+	var total int64
+	for total < heartbeatAuditMaxPerRun {
+		res := db.Exec(`DELETE FROM audit_logs WHERE id IN (
+			SELECT id FROM audit_logs WHERE action = 'heartbeat' LIMIT ?)`, heartbeatAuditBatch)
+		if res.Error != nil {
+			return res.Error
+		}
+		total += res.RowsAffected
+		if res.RowsAffected < heartbeatAuditBatch {
+			break
+		}
+	}
+	if total > 0 {
+		log.Printf("[scheduler] đã xoá %d dòng nhịp tim cũ trong nhật ký hoạt động", total)
 	}
 	return nil
 }
