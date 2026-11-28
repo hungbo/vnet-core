@@ -141,6 +141,9 @@ func kiemTraCaiDatMayTramThem(in map[string]interface{}) error {
 		}
 		return s, true, nil
 	}
+	if err := kiemTraDuongMang(in); err != nil {
+		return err
+	}
 	if raw, ok, err := str(StartupAppsKey); err != nil {
 		return err
 	} else if ok {

@@ -727,6 +727,18 @@ onMounted(() => {
                 {{ $t('vnetPages.settings.closeExcludeHint') }}
               </div>
             </ElFormItem>
+            <ElDivider content-position="left">{{ $t('vnetPages.settings.networkLinesTitle') }}</ElDivider>
+            <ElFormItem :label="$t('vnetPages.settings.networkLines')">
+              <ElInput
+                v-model="settings.network_lines"
+                type="textarea"
+                :rows="3"
+                :placeholder="$t('vnetPages.settings.networkLinesPlaceholder')"
+              />
+              <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5">
+                {{ $t('vnetPages.settings.networkLinesHint') }}
+              </div>
+            </ElFormItem>
             <ElDivider content-position="left">{{ $t('vnetPages.settings.riotMetadataTitle') }}</ElDivider>
             <ElFormItem :label="$t('vnetPages.settings.riotMetadataSource')">
               <ElInput

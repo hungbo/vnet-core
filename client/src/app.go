@@ -705,6 +705,8 @@ func (a *App) Logout() error {
 	}
 	a.closeChildWindows("đăng xuất")
 	a.resetDisplayForNextUser()
+	// Khách sau dùng đường mặc định: dịch vụ nền đặt lại ở nhịp báo cáo kế (networkline.go).
+	datDuongMangMuon("")
 
 	// Hook chặn phím GIỮ NGUYÊN: đăng xuất là quay về màn hình khoá, và màn
 	// hình khoá cần chính cái hook đó. Bản cũ gỡ hook ở đây, nên từ lần đăng
@@ -893,6 +895,7 @@ func (a *App) linkStatus() uiStatus {
 	if app, ok := osForegroundApp(); ok {
 		st.App = &app
 	}
+	st.Line = duongMangMuon()
 	return st
 }
 
@@ -903,6 +906,7 @@ func (a *App) applyServiceReply(r svcReply) {
 	}
 	a.coChinhSach()
 	a.setOfflineLock(r.OfflineLock)
+	nhanLoiDuongMang(r.LineErr)
 }
 
 // setOfflineLock phủ màn hình khi mất kết nối máy chủ, và gỡ ra khi có lại.

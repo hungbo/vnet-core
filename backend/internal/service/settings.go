@@ -302,6 +302,9 @@ type ClientPolicy struct {
 	// CloseHotkey (C3): Alt+K trên máy trạm đóng mọi ứng dụng đang hiện cửa sổ, trừ CloseExclude (tên tiến trình, dấu phẩy).
 	CloseHotkey  bool   `json:"close_hotkey"`
 	CloseExclude string `json:"close_exclude"`
+	// NetworkLines: các đường mạng khách chọn được ở máy trạm, mỗi dòng "Tên=IP gateway", dòng đầu là đường mặc định
+	// (network_lines.go). Luôn gửi, kể cả rỗng: rỗng là tắt.
+	NetworkLines string `json:"network_lines"`
 	// IdleAction: hết thời gian trên thì làm gì. "shutdown" là tắt máy. "standby"
 	// dành cho Lightning Boot của Cloud Update: máy chưa ai đăng nhập từ lúc bật thì
 	// cho ngủ chờ, đã có người dùng thì khởi động lại cho sạch rồi mới ngủ. Luôn
@@ -457,6 +460,7 @@ func clientPolicyFrom(m map[string]string) ClientPolicy {
 	p.StartupApps = strings.Join(chuanHoaUngDungKhoiDong(m[StartupAppsKey]), "\n")
 	p.CloseHotkey = settingBool(m, CloseHotkeyKey, false)
 	p.CloseExclude = chuanHoaUngDungChan(m[CloseExcludeKey])
+	p.NetworkLines = strings.Join(chuanHoaDuongMang(m[NetworkLinesKey]), "\n")
 	p.HiddenShortcuts = chuanHoaLoiTatAn(m[HiddenShortcutsKey])
 	p.RiotMetadataSource = chuanHoaNguonRiot(m[RiotMetadataSourceKey])
 	p.IdleShutdownMinutes = settingInt(m, IdleShutdownKey, defaultIdleShutdownMinutes)
