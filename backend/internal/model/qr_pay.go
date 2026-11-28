@@ -15,21 +15,32 @@ const (
 	QRRequestCancelled = "cancelled"
 )
 
-// QRRequest là một mã QR đã đưa cho khách: gắn với đúng một đơn nạp chờ duyệt.
-// Code nằm trong nội dung chuyển khoản; giao dịch ngân hàng mang Code này về là
-// biết tiền của đơn nào.
+// QRRequest là một mã QR đã đưa cho khách: gắn với một đơn (đơn nạp, đơn món)
+// hoặc một gói combo cần mua. Code nằm trong nội dung chuyển khoản; giao dịch ngân
+// hàng mang Code này về là biết tiền của việc nào.
 type QRRequest struct {
-	ID        string     `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
-	OrderID   string     `gorm:"type:uuid;not null;index" json:"order_id"`
-	MemberID  *string    `gorm:"type:uuid;index" json:"member_id"`
-	MachineID *string    `gorm:"type:uuid" json:"machine_id"`
-	Code      string     `gorm:"type:varchar(16);not null;uniqueIndex" json:"code"`
-	Amount    int64      `gorm:"not null" json:"amount"`
-	Bank      string     `gorm:"type:varchar(10);not null" json:"bank"`
-	AccountNo string     `gorm:"type:varchar(30);not null" json:"account_no"`
-	Status    string     `gorm:"type:varchar(20);not null;default:pending;index" json:"status"`
-	ExpiresAt time.Time  `gorm:"type:timestamptz;not null;index" json:"expires_at"`
-	PaidAt    *time.Time `gorm:"type:timestamptz" json:"paid_at"`
+	ID string `gorm:"type:uuid;default:gen_random_uuid();primaryKey" json:"id"`
+	// Rỗng với mã mua combo: gói được bán lúc tiền về, không có đơn chờ.
+	OrderID  *string `gorm:"type:uuid;index" json:"order_id"`
+	MemberID *string `gorm:"type:uuid;index" json:"member_id"`
+	// Mã mua combo: gói cần bán khi tiền về, và lượt mua đã tạo.
+	ComboID         *string `gorm:"type:uuid" json:"combo_id"`
+	ComboPurchaseID *string `gorm:"type:uuid" json:"combo_purchase_id"`
+	// Mã xin ở màn hình khoá máy trạm (chưa đăng nhập): băm SHA-256 của chuỗi bí mật
+	// chỉ máy xin mới giữ, để hỏi trạng thái mà không có token.
+	ClaimHash string `gorm:"type:varchar(64)" json:"-"`
+	// Khách mới ở màn hình khoá: tài khoản tạo lúc tiền về, với mật khẩu đã băm này
+	// (máy trạm giữ bản rõ để đăng nhập). MemberID rỗng tới lúc đó.
+	NewAccount      bool       `gorm:"default:false" json:"new_account"`
+	NewPasswordHash string     `gorm:"type:varchar(100)" json:"-"`
+	MachineID       *string    `gorm:"type:uuid" json:"machine_id"`
+	Code            string     `gorm:"type:varchar(16);not null;uniqueIndex" json:"code"`
+	Amount          int64      `gorm:"not null" json:"amount"`
+	Bank            string     `gorm:"type:varchar(10);not null" json:"bank"`
+	AccountNo       string     `gorm:"type:varchar(30);not null" json:"account_no"`
+	Status          string     `gorm:"type:varchar(20);not null;default:pending;index" json:"status"`
+	ExpiresAt       time.Time  `gorm:"type:timestamptz;not null;index" json:"expires_at"`
+	PaidAt          *time.Time `gorm:"type:timestamptz" json:"paid_at"`
 	// Giao dịch ngân hàng đã khớp với mã này.
 	BankNotificationID *string   `gorm:"type:uuid" json:"bank_notification_id"`
 	CreatedBy          *string   `gorm:"type:uuid" json:"created_by"`

@@ -6,6 +6,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -107,6 +108,24 @@ func logBody(b []byte) string {
 		s = s[:maxLoggedBody] + "..."
 	}
 	return s
+}
+
+// logURL che giá trị của tham số bí mật (isSecretField) trong chuỗi truy vấn trước khi
+// ghi nhật ký: mã QR ở màn hình khoá được hỏi bằng ?token=<mã nhận> (kioskqr.go), và ai
+// ngồi máy sau cũng đọc được ui.log. Giữ nguyên thứ tự và phần còn lại của địa chỉ.
+func logURL(raw string) string {
+	base, query, ok := strings.Cut(raw, "?")
+	if !ok {
+		return raw
+	}
+	phan := strings.Split(query, "&")
+	for i, p := range phan {
+		k, _, _ := strings.Cut(p, "=")
+		if ten, err := url.QueryUnescape(k); err == nil && isSecretField(ten) {
+			phan[i] = k + "=***"
+		}
+	}
+	return base + "?" + strings.Join(phan, "&")
 }
 
 // isPrivateText: trường chữ tự do của khách (tin chat, góp ý, ghi chú). Không bí mật

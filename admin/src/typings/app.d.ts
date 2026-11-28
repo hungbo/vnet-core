@@ -811,6 +811,7 @@ declare namespace App {
           selfCreated: string;
           forTopup: string;
           forOrder: string;
+          forCombo: string;
           qrSearchPlaceholder: string;
           qrStatuses: {
             pending: string;

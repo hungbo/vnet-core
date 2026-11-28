@@ -1,5 +1,5 @@
 <template>
-	<div class="lock-screen">
+	<div class="lock-screen" :class="{ 'qr-mode': qrMo }">
 		<section class="seat">
 			<img :src="vnetLogo" alt="VNET" class="seat-logo" />
 			<!-- Ba vệt tốc độ của logo, phóng to, chạy từ mép màn hình vào tên máy. -->
@@ -17,40 +17,60 @@
 		</section>
 
 		<section class="login-panel">
-			<h2 class="login-title">Đăng nhập để chơi</h2>
-			<div v-if="reason" class="lock-reason">{{ reason }}</div>
+			<template v-if="qrMo">
+				<h2 class="login-title">Nạp tiền / Mua combo</h2>
+				<LockScreenQr
+					:key="lanMoQR"
+					:options="qrOptions"
+					:loading="loading"
+					:username="username"
+					:password="password"
+					@login="(u, p) => emit('login', u, p)"
+					@close="qrMo = false"
+				/>
+			</template>
+			<template v-else>
+				<h2 class="login-title">Đăng nhập để chơi</h2>
+				<div v-if="reason" class="lock-reason">{{ reason }}</div>
 
-			<el-form @submit.prevent="handleLogin" class="login-form">
-				<el-form-item>
-					<el-input
-						v-model="username"
-						placeholder="Tài khoản"
-						size="large"
-						clearable
-					/>
-				</el-form-item>
-				<el-form-item>
-					<el-input
-						v-model="password"
-						type="password"
-						placeholder="Mật khẩu"
-						size="large"
-						show-password
-						@keyup.enter="handleLogin"
-					/>
-				</el-form-item>
-				<el-form-item>
-					<el-button
-						type="primary"
-						size="large"
-						:loading="loading"
-						@click="handleLogin"
-						style="width: 100%;"
-					>
-						Vào máy
-					</el-button>
-				</el-form-item>
-			</el-form>
+				<el-form @submit.prevent="handleLogin" class="login-form">
+					<el-form-item>
+						<el-input
+							v-model="username"
+							placeholder="Tài khoản"
+							size="large"
+							clearable
+						/>
+					</el-form-item>
+					<el-form-item>
+						<el-input
+							v-model="password"
+							type="password"
+							placeholder="Mật khẩu"
+							size="large"
+							show-password
+							@keyup.enter="handleLogin"
+						/>
+					</el-form-item>
+					<el-form-item>
+						<el-button
+							type="primary"
+							size="large"
+							:loading="loading"
+							@click="handleLogin"
+							style="width: 100%;"
+						>
+							Vào máy
+						</el-button>
+					</el-form-item>
+					<!-- Chỉ khi máy chủ nhận QR ở màn hình khoá lúc này (đã bật, nguồn báo tiền đang chạy). -->
+					<el-form-item v-if="qrOptions?.ready">
+						<el-button size="large" class="qr-btn" @click="moQR">
+							Nạp tiền / Mua combo bằng QR
+						</el-button>
+					</el-form-item>
+				</el-form>
+			</template>
 		</section>
 	</div>
 </template>
@@ -58,7 +78,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
+import { EventsOn } from '../../wailsjs/runtime/runtime'
 import vnetLogo from '../assets/vnet-logo.svg'
+import LockScreenQr from '../components/LockScreenQr.vue'
 
 declare const window: any
 const api = () => window.go?.main?.App
@@ -93,6 +115,43 @@ function handleLogin() {
 	if (!username.value || !password.value) return
 	emit('login', username.value, password.value)
 }
+
+// ---- Nạp tiền / mua combo bằng QR khi chưa đăng nhập (LockScreenQr) ----
+// Chưa đăng nhập thì chưa có WebSocket: hỏi lại mỗi phút để nút QR ẩn đi khi quán tắt QR
+// hay nguồn báo tiền rớt.
+const HOI_QR_MOI_MS = 60000
+const qrOptions = ref<any>(null)
+const qrMo = ref(false)
+// Mỗi lần mở là một lượt mới: không giữ mã, số tiền hay mật khẩu của lần trước.
+const lanMoQR = ref(0)
+let hoiQR: number | undefined
+let huyNghe: (() => void) | undefined
+
+async function taiQR() {
+	try { qrOptions.value = JSON.parse(await api().GetKioskQROptions()) } catch { /* máy chủ cũ hoặc mất mạng: không có nút QR */ }
+}
+
+async function moQR() {
+	await taiQR()
+	if (!qrOptions.value?.ready) {
+		ElMessage.warning(qrOptions.value?.reason || 'Quán chưa nhận nạp tiền bằng QR lúc này')
+		return
+	}
+	lanMoQR.value++
+	qrMo.value = true
+}
+
+onMounted(() => {
+	taiQR()
+	hoiQR = window.setInterval(() => { if (!qrMo.value) taiQR() }, HOI_QR_MOI_MS)
+	// Khách bấm nút QR trên màn khoá native lúc máy vừa bật: Go đã trao khoá cho màn hình
+	// này (kioskqr.go), giờ mở màn QR.
+	huyNghe = EventsOn('vnet:lock:qr', () => { moQR() })
+})
+onUnmounted(() => {
+	clearInterval(hoiQR)
+	huyNghe?.()
+})
 </script>
 
 <style scoped>
@@ -208,6 +267,13 @@ function handleLogin() {
 	backdrop-filter: blur(12px);
 }
 
+/* Màn QR cao hơn khung đăng nhập (mã QR, danh sách combo): màn thấp thì cuộn trong khung
+   chứ không bị cắt mất phần dưới. */
+.qr-mode .login-panel {
+	max-height: calc(100vh - 32px);
+	overflow-y: auto;
+}
+
 /* Viền trên mang màu logo: thứ nối khung đăng nhập với vệt tốc độ. */
 .login-panel::before {
 	content: '';
@@ -258,6 +324,15 @@ function handleLogin() {
 	background: var(--vnet-brand);
 }
 
+/* Nút phụ: viền màu chính, không giành mắt với "Vào máy". */
+.qr-btn {
+	width: 100%;
+	height: 44px;
+	border-color: var(--vnet-primary);
+	background: transparent;
+	color: var(--vnet-text);
+}
+
 /* Màn hình hẹp hoặc dọc: xếp chồng, tên máy lên trên. */
 @media (max-width: 900px) {
 	.lock-screen {
@@ -269,5 +344,7 @@ function handleLogin() {
 	.seat-logo { margin-bottom: 24px; }
 	.seat-name { font-size: clamp(32px, calc((100vw - 48px) / (var(--len) * 0.64)), 96px); }
 	.login-panel { max-width: 420px; }
+	/* Xếp chồng thì tên máy đẩy màn QR xuống dưới màn hình: bỏ nó đi lúc đang nạp. */
+	.qr-mode .seat { display: none; }
 }
 </style>

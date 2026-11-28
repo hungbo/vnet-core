@@ -692,6 +692,7 @@ const local: App.I18n.Schema = {
       selfCreated: '顾客自助',
       forTopup: '充值',
       forOrder: '订单付款',
+      forCombo: '购买套餐',
       qrSearchPlaceholder: '充值码、订单号、会员',
       qrStatuses: {
         pending: '待付款',

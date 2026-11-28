@@ -322,11 +322,12 @@ func (s *OrderService) createTopupOrder(req CreateTopupOrderRequest, createdBy, 
 
 	order := model.Order{
 		// OrderCode được gán bên trong giao dịch, xem GenerateOrderCode.
-		Status:        "pending",
-		OrderType:     model.OrderTypeTopup,
-		TotalAmount:   req.Amount,
-		FinalAmount:   req.Amount,
-		CreatedBy:     &createdBy,
+		Status:      "pending",
+		OrderType:   model.OrderTypeTopup,
+		TotalAmount: req.Amount,
+		FinalAmount: req.Amount,
+		// Rỗng là NULL: mã QR xin ở màn hình khoá không có người tạo.
+		CreatedBy:     optionalUUID(createdBy),
 		PaymentMethod: method,
 	}
 	if req.MemberID != "" {

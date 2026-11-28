@@ -89,15 +89,22 @@ func TestNativeLayout(t *testing.T) {
 		pw, ph         int
 		scale          float64
 		gon            bool // phải co lại: bỏ dòng "Bạn đang ngồi máy"
+		coQR           bool // có nút QR dưới "Vào máy"
 	}{
-		{"800x600", 0, 0, 800, 600, 800, 600, 1, true},
-		{"1024x600", 0, 0, 1024, 600, 1024, 600, 1, true},
-		{"1366x768", 0, 0, 1366, 768, 1366, 768, 1, false},
-		{"1920x1080", 0, 0, 1920, 1080, 1920, 1080, 1, false},
-		{"1920x1080 ở 150%", 0, 0, 1920, 1080, 1920, 1080, 1.5, false},
-		{"3840x2160 ở 200%", 0, 0, 3840, 2160, 3840, 2160, 2, false},
+		{"800x600", 0, 0, 800, 600, 800, 600, 1, true, false},
+		{"1024x600", 0, 0, 1024, 600, 1024, 600, 1, true, false},
+		{"1366x768", 0, 0, 1366, 768, 1366, 768, 1, false, false},
+		{"1920x1080", 0, 0, 1920, 1080, 1920, 1080, 1, false, false},
+		{"1920x1080 ở 150%", 0, 0, 1920, 1080, 1920, 1080, 1.5, false, false},
+		{"3840x2160 ở 200%", 0, 0, 3840, 2160, 3840, 2160, 2, false, false},
 		// Màn phụ 1280x1024 bên TRÁI màn chính: màn chính lệch hẳn sang phải trong cửa sổ.
-		{"màn phụ bên trái", -1280, 0, 3200, 1080, 1920, 1080, 1, false},
+		{"màn phụ bên trái", -1280, 0, 3200, 1080, 1920, 1080, 1, false, false},
+	}
+	// Cùng các màn hình đó, có thêm nút QR: khung đăng nhập cao thêm mà vẫn phải vừa.
+	for _, c := range cases {
+		c.ten += ", có nút QR"
+		c.coQR = true
+		cases = append(cases, c)
 	}
 	type o struct {
 		ten string
@@ -106,10 +113,13 @@ func TestNativeLayout(t *testing.T) {
 	for _, c := range cases {
 		_, scr := curtainLayout(c.vx, c.vy, c.vw, c.vh, c.pw, c.ph)
 		// Phông ô nhập cao 22 đơn vị logic (curtain_form_windows.go).
-		L := nativeLayout(scr, c.scale, int(math.Round(22*c.scale)))
+		L := nativeLayout(scr, c.scale, int(math.Round(22*c.scale)), c.coQR)
 
 		if gon := L.seatLabel == (curtainRect{}); gon != c.gon {
 			t.Errorf("%s: co lại = %v, mong %v", c.ten, gon, c.gon)
+		}
+		if co := L.qrButton != (curtainRect{}); co != c.coQR {
+			t.Errorf("%s: có nút QR = %v, mong %v", c.ten, co, c.coQR)
 		}
 		nam := func(ten string, r, ngoai curtainRect, tenNgoai string) {
 			if r.left < ngoai.left || r.top < ngoai.top || r.right > ngoai.right || r.bottom > ngoai.bottom {
@@ -137,7 +147,7 @@ func TestNativeLayout(t *testing.T) {
 			{"clock", L.clock}, {"panel", L.panel}}, scr, "màn hình chính")
 		theoThuTu([]o{{"title", L.title}, {"userLabel", L.userLabel}, {"userBox", L.userBox},
 			{"passLabel", L.passLabel}, {"passBox", L.passBox}, {"button", L.button},
-			{"status", L.status}}, L.panel, "khung đăng nhập")
+			{"qrButton", L.qrButton}, {"status", L.status}}, L.panel, "khung đăng nhập")
 
 		for _, e := range []struct {
 			ten       string
@@ -161,7 +171,7 @@ func TestNativeLayout(t *testing.T) {
 // Thấp tới mức co lại vẫn không vừa (800x600 ở 125%): xếp từ sát mép trên xuống.
 func TestNativeLayoutQuaThap(t *testing.T) {
 	scr := curtainRect{16, 16, 816, 616}
-	L := nativeLayout(scr, 1.25, 28)
+	L := nativeLayout(scr, 1.25, 28, false)
 	if L.seatLabel != (curtainRect{}) {
 		t.Errorf("chưa co lại: %+v", L.seatLabel)
 	}

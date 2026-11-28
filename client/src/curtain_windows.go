@@ -58,6 +58,7 @@ const (
 	wsTabStop      = 0x00010000
 	wsExTopmost    = 0x00000008
 	wsExToolWindow = 0x00000080
+	swHide         = 0
 	swShow         = 5
 
 	wmNull          = 0x0000
@@ -76,9 +77,10 @@ const (
 	// Thông điệp riêng (WM_APP+n). WM_CLOSE thì ai cũng gửi được, Alt+F4 cũng thành
 	// WM_CLOSE, nên cửa sổ bỏ qua WM_CLOSE và chỉ đóng theo wmNativeClose — mà cũng chỉ
 	// khi khoá đã được trả.
-	wmNativeClose  = 0x8000 + 1
-	wmNativeFocus  = 0x8000 + 2
-	wmNativeResult = 0x8000 + 3
+	wmNativeClose    = 0x8000 + 1
+	wmNativeFocus    = 0x8000 + 2
+	wmNativeResult   = 0x8000 + 3
+	wmNativeQRResult = 0x8000 + 4
 
 	nativeTickID  = 1
 	hwndTopmost   = ^uintptr(0) // (HWND)-1
@@ -168,6 +170,13 @@ var (
 	nlGio     string
 	nlDangGui bool
 	nlLoi     string
+	// nlTin: dòng báo (chữ mờ) ở chỗ câu lỗi, khi không có lỗi nào.
+	nlTin string
+	// nlMoQR: nút QR (nativeLockStart). nlCoQR: nút QR đang hiện — bản của nativeQRSan mà
+	// bố cục đang xếp theo. nlDangMoQR: một lần bấm nút QR đang chờ trao khoá.
+	nlMoQR     func() error
+	nlCoQR     bool
+	nlDangMoQR bool
 	// nlKhoiPhuc: bản của nativeLockDangKhoiPhuc mà nút "Vào máy" đang vẽ theo.
 	nlKhoiPhuc bool
 	// Đã ghi nhật ký lần đầu không giành được bàn phím / lần đầu giành lại sau đó / lần
@@ -189,8 +198,8 @@ func dockAlreadyRunning() bool {
 	return true
 }
 
-func startNativeLockThread(machineCode string, submit func(string, string) error, ready func()) bool {
-	go runNativeLock(machineCode, submit, ready)
+func startNativeLockThread(machineCode string, submit func(string, string) error, moQR func() error, ready func()) bool {
+	go runNativeLock(machineCode, submit, moQR, ready)
 	return true
 }
 
@@ -213,7 +222,7 @@ func postNativeLockFocus() {
 //
 // ready được gọi khi cửa sổ đã hiện, hoặc khi bỏ cuộc (defer) — nativeLockStart khỏi
 // phải chờ hết nativeLockReadyWait mới biết dựng hỏng.
-func runNativeLock(machineCode string, submit func(string, string) error, ready func()) {
+func runNativeLock(machineCode string, submit func(string, string) error, moQR func() error, ready func()) {
 	runtime.LockOSThread()
 	defer ready()
 
@@ -255,9 +264,11 @@ func runNativeLock(machineCode string, submit func(string, string) error, ready 
 
 	nlTenMay = machineCode
 	nlSubmit = submit
+	nlMoQR = moQR
+	nlCoQR = nativeQRSan.Load()
 	nlGio = time.Now().Format("15:04")
 	win, scr := nlDoManHinh()
-	nlBoCuc = nativeLayout(scr, nlScale, nlLineH)
+	nlBoCuc = nativeLayout(scr, nlScale, nlLineH, nlCoQR)
 
 	// KHÔNG còn WS_EX_NOACTIVATE như màn che cũ: màn khoá phải nhận bàn phím.
 	// WS_EX_TOOLWINDOW: không có nút trên thanh tác vụ, không có trong Alt+Tab.
@@ -349,6 +360,9 @@ func nativeWndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	case wmNativeResult:
 		nlKetQua(hwnd)
 		return 0
+	case wmNativeQRResult:
+		nlKetQuaQR(hwnd)
+		return 0
 	case wmNativeClose:
 		// Chỉ đóng khi khoá đã trả: thông điệp WM_APP thì tiến trình khác cũng gửi được.
 		if !nativeLockOwns() {
@@ -401,6 +415,12 @@ func nlNhip(hwnd uintptr) {
 	if kp := nativeLockDangKhoiPhuc(); kp != nlKhoiPhuc {
 		nlKhoiPhuc = kp
 		procInvalidateRect.Call(nlNut, 0, 0)
+	}
+	// Máy chủ vừa báo có/hết nhận QR ở màn hình khoá (hoiQRChoManKhoaNative): hiện hoặc ẩn
+	// nút QR, xếp lại khung đăng nhập cho vừa.
+	if co := nativeQRSan.Load(); co != nlCoQR {
+		nlCoQR = co
+		nlXep(hwnd)
 	}
 }
 
@@ -516,7 +536,7 @@ func nativeLockMatBanPhim() bool {
 // Bộ gõ đang ghép chữ thì Enter tới đây dưới dạng VK_PROCESSKEY, nên Enter để chốt chữ
 // không bị hiểu nhầm thành "Vào máy".
 func nlPhimRieng(hwnd, vk uintptr) bool {
-	if hwnd != nlUser && hwnd != nlPass && hwnd != nlNut && hwnd != nlHwnd.Load() {
+	if hwnd != nlUser && hwnd != nlPass && hwnd != nlNut && hwnd != nlNutQR && hwnd != nlHwnd.Load() {
 		return false
 	}
 	switch vk {
@@ -550,7 +570,7 @@ func nlEnter() {
 	case enterSubmit:
 		hwnd := nlHwnd.Load()
 		nlDangGui = true
-		nlLoi = ""
+		nlLoi, nlTin = "", ""
 		nlVeLai(hwnd, nlBoCuc.status)
 		procInvalidateRect.Call(nlNut, 0, 0)
 		submit := nlSubmit
@@ -583,4 +603,46 @@ func nlKetQua(hwnd uintptr) {
 	procSetFocus.Call(nlPass)
 	nlVeLai(hwnd, nlBoCuc.status)
 	procInvalidateRect.Call(nlNut, 0, 0)
+}
+
+// nlKetQuaQRCh: lỗi của lần bấm nút QR đang chờ, từ goroutine sang thread của cửa sổ.
+var nlKetQuaQRCh = make(chan string, 1)
+
+// nlQR: bấm nút "Nạp tiền / Mua combo bằng QR". Trao khoá cho màn hình khoá web
+// (App.nativeMoQR) trên goroutine riêng: nó chờ trang web nạp xong, có khi vài chục giây.
+// Trong lúc chờ, "Vào máy" vẫn bấm được: vào được trước thì lần trao này tự thôi.
+func nlQR() {
+	if nlDangMoQR || nlDangGui || nativeLockDangKhoiPhuc() {
+		return
+	}
+	hwnd := nlHwnd.Load()
+	nlDangMoQR = true
+	nlLoi, nlTin = "", "Đang mở màn hình nạp tiền, chờ vài giây…"
+	nlVeLai(hwnd, nlBoCuc.status)
+	procInvalidateRect.Call(nlNutQR, 0, 0)
+	moQR := nlMoQR
+	go func() {
+		err := moQR()
+		if err == nil {
+			// Đã trao khoá (hoặc máy đã mở bằng đường khác): cửa sổ sắp đóng.
+			return
+		}
+		nlKetQuaQRCh <- err.Error()
+		procPostMessageW.Call(hwnd, wmNativeQRResult, 0, 0)
+	}()
+}
+
+// nlKetQuaQR: lần bấm nút QR trả lỗi. Hiện câu lỗi, trả bàn phím về ô vừa gõ.
+func nlKetQuaQR(hwnd uintptr) {
+	select {
+	case loi := <-nlKetQuaQRCh:
+		nlLoi = loi
+	default:
+		return
+	}
+	nlDangMoQR = false
+	nlTin = ""
+	procSetFocus.Call(nlOVuaGo)
+	nlVeLai(hwnd, nlBoCuc.status)
+	procInvalidateRect.Call(nlNutQR, 0, 0)
 }

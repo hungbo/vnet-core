@@ -121,6 +121,12 @@ type QRPayService struct {
 	members *MemberService
 	now     func() time.Time
 
+	// Mua bằng QR không qua quầy (qr_kiosk.go): bán gói khi tiền về, chuyển phiên đang
+	// chạy sang gói, kiểm mật khẩu ở màn hình khoá. Nil thì các đường đó báo chưa bật.
+	combos   *ComboService
+	sessions *SessionService
+	auth     *AuthService
+
 	// hubAccess trả địa chỉ Hub và key của quán; trống là quán chưa nối Hub.
 	hubAccess func() (url, key string)
 	kick      chan struct{} // có tin Hub báo giao dịch mới: đọc ngay, không đợi tới lượt
@@ -206,8 +212,9 @@ type CreateQRTopupRequest struct {
 }
 
 type QRTopupResponse struct {
-	RequestID   string    `json:"request_id"`
-	OrderID     string    `json:"order_id"`
+	RequestID string `json:"request_id"`
+	// Rỗng với mã mua combo.
+	OrderID     *string   `json:"order_id"`
 	OrderCode   string    `json:"order_code"`
 	Code        string    `json:"code"`
 	Amount      int64     `json:"amount"`
@@ -219,6 +226,7 @@ type QRTopupResponse struct {
 	AccountName string    `json:"account_name"`
 	Payload     string    `json:"qr_payload"`
 	Image       string    `json:"qr_image"`
+	ComboName   string    `json:"combo_name,omitempty"`
 }
 
 func taoMaNap() (string, error) {
@@ -259,7 +267,9 @@ func (s *QRPayService) CreateTopup(req CreateQRTopupRequest, createdBy string) (
 		return nil, err
 	}
 
-	r, err := s.newRequest(cfg, order.ID, req.MemberID, order.MachineID, req.Amount, createdBy)
+	r, err := s.newRequest(cfg, model.QRRequest{
+		OrderID: &order.ID, MemberID: &req.MemberID, MachineID: order.MachineID, Amount: req.Amount, CreatedBy: optionalUUID(createdBy),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -283,19 +293,13 @@ func (s *QRPayService) qrReady() (QRConfig, error) {
 	return cfg, nil
 }
 
-// newRequest tạo một mã QR chờ tiền cho một đơn (đơn nạp, hoặc đơn món đã xác nhận).
-func (s *QRPayService) newRequest(cfg QRConfig, orderID, memberID string, machineID *string, amount int64, createdBy string) (*model.QRRequest, error) {
-	r := model.QRRequest{
-		OrderID:   orderID,
-		MemberID:  &memberID,
-		MachineID: machineID,
-		Amount:    amount,
-		Bank:      cfg.Bank,
-		AccountNo: cfg.AccountNo,
-		Status:    model.QRRequestPending,
-		ExpiresAt: s.now().Add(time.Duration(cfg.ExpireMinutes) * time.Minute),
-		CreatedBy: optionalUUID(createdBy),
-	}
+// newRequest tạo một mã QR chờ tiền cho một việc (đơn nạp, đơn món đã xác nhận, gói
+// combo cần mua): r mang sẵn việc đó và số tiền, ở đây gắn tài khoản nhận, hạn và mã.
+func (s *QRPayService) newRequest(cfg QRConfig, r model.QRRequest) (*model.QRRequest, error) {
+	r.Bank = cfg.Bank
+	r.AccountNo = cfg.AccountNo
+	r.Status = model.QRRequestPending
+	r.ExpiresAt = s.now().Add(time.Duration(cfg.ExpireMinutes) * time.Minute)
 	// Mã trùng một yêu cầu cũ (khả năng rất nhỏ) thì unique index từ chối: thử mã khác.
 	var err error
 	for i := 0; ; i++ {
@@ -354,7 +358,9 @@ func (s *QRPayService) PayOrder(orderID, memberID string) (*QRTopupResponse, err
 	err = s.db.Where("order_id = ? AND status = ? AND expires_at > ? AND amount = ?", order.ID, model.QRRequestPending, s.now(), order.FinalAmount).
 		Order("created_at DESC").First(&r).Error
 	if err != nil {
-		created, err := s.newRequest(cfg, order.ID, memberID, order.MachineID, order.FinalAmount, memberID)
+		created, err := s.newRequest(cfg, model.QRRequest{
+			OrderID: &order.ID, MemberID: &memberID, MachineID: order.MachineID, Amount: order.FinalAmount, CreatedBy: optionalUUID(memberID),
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -390,7 +396,10 @@ func (s *QRPayService) Cancel(id, actorID string) error {
 	if res.RowsAffected == 0 {
 		return errors.New("mã nạp không còn chờ tiền")
 	}
-	return s.cancelOrder(r.OrderID, actorID)
+	if r.OrderID == nil {
+		return nil
+	}
+	return s.cancelOrder(*r.OrderID, actorID)
 }
 
 // cancelOrder huỷ đơn nạp của một mã QR. Có người bấm thì đi đường huỷ đơn
@@ -436,8 +445,10 @@ func (s *QRPayService) ExpireDue() (int, error) {
 			continue
 		}
 		n++
-		if err := s.cancelOrder(r.OrderID, ""); err != nil {
-			log.Printf("[qr] huỷ đơn nạp %s của mã hết hạn %s: %v", r.OrderID, r.Code, err)
+		if r.OrderID != nil {
+			if err := s.cancelOrder(*r.OrderID, ""); err != nil {
+				log.Printf("[qr] huỷ đơn nạp %s của mã hết hạn %s: %v", *r.OrderID, r.Code, err)
+			}
 		}
 		if r.MemberID != nil && s.hub != nil {
 			s.hub.SendToUser(*r.MemberID, hub.Event{Type: "qr:expired", Data: map[string]interface{}{"request_id": r.ID}})
@@ -474,7 +485,7 @@ func (s *QRPayService) match(n *model.BankNotification) {
 	updates := map[string]interface{}{
 		"code": r.Code, "qr_request_id": r.ID, "order_id": r.OrderID, "member_id": r.MemberID, "updated_at": s.now(),
 	}
-	n.Code, n.QRRequestID, n.OrderID, n.MemberID = r.Code, &r.ID, &r.OrderID, r.MemberID
+	n.Code, n.QRRequestID, n.OrderID, n.MemberID = r.Code, &r.ID, r.OrderID, r.MemberID
 
 	switch {
 	case r.Status != model.QRRequestPending:
@@ -495,6 +506,8 @@ func (s *QRPayService) match(n *model.BankNotification) {
 			n.Status, n.Note = model.BankNotifSuggested, "tự duyệt lỗi: "+err.Error()
 		} else {
 			n.Status = model.BankNotifMatched
+			// Khách mới ở màn hình khoá: tài khoản vừa được tạo lúc duyệt.
+			updates["member_id"] = r.MemberID
 		}
 	}
 	updates["status"], updates["note"] = n.Status, n.Note
@@ -513,7 +526,16 @@ func (s *QRPayService) payRequest(r *model.QRRequest, n *model.BankNotification,
 	if res.RowsAffected == 0 {
 		return errors.New("mã nạp không còn chờ tiền")
 	}
-	_, err := s.orders.pay(r.OrderID, PayRequest{PaymentMethod: PaymentMethodQR, Amount: r.Amount, ReferenceCode: clip(n.BankRef+" "+r.Code, 60)}, actorID, true)
+	if r.ComboID != nil {
+		return s.payCombo(r, n, actorID)
+	}
+	var err error
+	if r.NewAccount && r.MemberID == nil {
+		err = s.taoKhachNap(r)
+	}
+	if err == nil {
+		_, err = s.orders.pay(*r.OrderID, PayRequest{PaymentMethod: PaymentMethodQR, Amount: r.Amount, ReferenceCode: clip(n.BankRef+" "+r.Code, 60)}, actorID, true)
+	}
 	if err != nil && strings.Contains(err.Error(), "đã hoàn tất") {
 		s.db.Model(&model.QRRequest{}).Where("id = ?", r.ID).
 			Updates(map[string]interface{}{"status": model.QRRequestCancelled, "paid_at": nil, "bank_notification_id": nil})
@@ -525,18 +547,24 @@ func (s *QRPayService) payRequest(r *model.QRRequest, n *model.BankNotification,
 			Updates(map[string]interface{}{"status": model.QRRequestPending, "paid_at": nil, "bank_notification_id": nil})
 		return err
 	}
-	if s.hub != nil {
-		ev := hub.Event{Type: "qr:paid", Data: map[string]interface{}{"request_id": r.ID, "order_id": r.OrderID, "amount": r.Amount}}
-		if r.MemberID != nil {
-			s.hub.SendToUser(*r.MemberID, ev)
-		}
-		s.hub.BroadcastToType(ev, hub.ClientTypeAdmin)
-	}
+	s.baoDaTra(r)
 	s.audit.Log(&LogAuditRequest{
-		Action: "qr_topup_paid", EntityType: "order", EntityID: r.OrderID, UserID: optionalUUID(actorID),
+		Action: "qr_topup_paid", EntityType: "order", EntityID: *r.OrderID, UserID: optionalUUID(actorID),
 		Metadata: map[string]interface{}{"code": r.Code, "amount": r.Amount, "bank_ref": n.BankRef, "auto": actorID == ""},
 	})
 	return nil
+}
+
+// baoDaTra báo máy trạm của hội viên và trang quản trị: mã đã được trả.
+func (s *QRPayService) baoDaTra(r *model.QRRequest) {
+	if s.hub == nil {
+		return
+	}
+	ev := hub.Event{Type: "qr:paid", Data: map[string]interface{}{"request_id": r.ID, "order_id": r.OrderID, "amount": r.Amount}}
+	if r.MemberID != nil {
+		s.hub.SendToUser(*r.MemberID, ev)
+	}
+	s.hub.BroadcastToType(ev, hub.ClientTypeAdmin)
 }
 
 // --- Trang "Tiền vào" ---------------------------------------------------------
@@ -640,7 +668,7 @@ func (s *QRPayService) DeleteNotification(id, actorID string) error {
 	s.audit.Log(&LogAuditRequest{
 		Action: "bank_notification_delete", EntityType: "bank_notification", EntityID: id, UserID: optionalUUID(actorID),
 		Description: fmt.Sprintf("Xoá khoản tiền vào %s: %s", formatMoney(n.Amount), clip(n.Content, 120)),
-		Metadata: map[string]interface{}{"amount": n.Amount, "incoming": n.Incoming, "status": n.Status, "bank_ref": n.BankRef, "content": n.Content},
+		Metadata:    map[string]interface{}{"amount": n.Amount, "incoming": n.Incoming, "status": n.Status, "bank_ref": n.BankRef, "content": n.Content},
 	})
 	s.changed("bank-notifications")
 	return nil
@@ -737,6 +765,7 @@ func (s *QRPayService) ListRequests(f QRRequestFilter, params pagination.Params)
 		Joins("LEFT JOIN members m ON m.id = r.member_id").
 		Joins("LEFT JOIN machines mc ON mc.id = r.machine_id").
 		Joins("LEFT JOIN orders o ON o.id = r.order_id").
+		Joins("LEFT JOIN combos cb ON cb.id = r.combo_id").
 		Joins("LEFT JOIN users u ON u.id = r.created_by").
 		Joins("LEFT JOIN bank_notifications b ON b.id = r.bank_notification_id")
 	q = locKhoangNgay(q, "r.created_at", f.DateFrom, f.DateTo)
@@ -753,7 +782,9 @@ func (s *QRPayService) ListRequests(f QRRequestFilter, params pagination.Params)
 	}
 	var rows []QRRequestRow
 	err := q.Select("r.*, COALESCE(NULLIF(m.username,''), m.full_name, '') AS member_name, COALESCE(mc.machine_code,'') AS machine_name, " +
-		"COALESCE(o.order_code,'') AS order_code, COALESCE(o.order_type,'') AS order_type, " +
+		// Mã mua combo không có đơn: cột Đơn hiện tên gói.
+		"COALESCE(o.order_code, cb.name, '') AS order_code, " +
+		"COALESCE(o.order_type, CASE WHEN r.combo_id IS NOT NULL THEN 'combo' END, '') AS order_type, " +
 		"COALESCE(NULLIF(u.full_name,''), u.username, '') AS created_by_name, b.received_at AS bank_received_at, " +
 		"EXTRACT(EPOCH FROM r.paid_at - r.created_at)::bigint AS duration_seconds").
 		Order(pagination.OrderBy(&params, qrRequestSortColumns, "r.created_at DESC")).

@@ -415,8 +415,11 @@ func (s *AuthService) moPhienDangNhap(member *model.Member, machine *model.Machi
 	return session.ID, nil
 }
 
-func (s *AuthService) MemberLogin(req *MemberLoginRequest) (*MemberLoginResponse, error) {
-	member, err := s.findMemberForLogin(req.Username)
+// XacThucHoiVien kiểm tên + mật khẩu hội viên đúng như lúc đăng nhập (gõ sai nhiều lần
+// thì khoá), nhưng không mở phiên, không cấp token. Màn hình khoá dùng nó trước khi đưa
+// mã QR nạp tiền hay mua combo vào một tài khoản có sẵn.
+func (s *AuthService) XacThucHoiVien(username, password string) (*model.Member, error) {
+	member, err := s.findMemberForLogin(username)
 	if err != nil {
 		return nil, err
 	}
@@ -432,10 +435,19 @@ func (s *AuthService) MemberLogin(req *MemberLoginRequest) (*MemberLoginResponse
 		return nil, ErrBadCredentials
 	}
 
-	if !utils.CheckPassword(req.Password, member.PasswordHash) {
+	if !utils.CheckPassword(password, member.PasswordHash) {
 		return nil, khoa.sauKhiSai(s.db, now)
 	}
 	khoa.sauKhiDung(s.db)
+	return &member, nil
+}
+
+func (s *AuthService) MemberLogin(req *MemberLoginRequest) (*MemberLoginResponse, error) {
+	daKiem, err := s.XacThucHoiVien(req.Username, req.Password)
+	if err != nil {
+		return nil, err
+	}
+	member := *daKiem
 
 	// Đây là màn hình khoá mà KHÁCH tự gõ mật khẩu vào — cửa vào máy thật sự,
 	// chứ không phải /sessions/start (đường nhân viên mở máy từ trang quản trị).

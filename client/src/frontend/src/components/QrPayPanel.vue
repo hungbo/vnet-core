@@ -1,8 +1,9 @@
 <template>
 	<!--
-		Màn trả tiền bằng mã QR chuyển khoản, dùng chung cho nạp tiền (TopupDialog) và
-		thanh toán đơn đã gọi (MyOrders). Máy chủ đã tạo mã; ở đây chỉ hiện mã, đếm
-		ngược, và đổi sang "đã trả" khi điện thoại báo tiền ở quầy thấy tiền về.
+		Màn trả tiền bằng mã QR chuyển khoản, dùng chung cho nạp tiền (TopupDialog), mua
+		combo (ComboDialog), thanh toán đơn đã gọi (MyOrders) và nạp/mua ở màn hình khoá
+		(LockScreenQr). Máy chủ đã tạo mã; ở đây chỉ hiện mã, đếm ngược, và đổi sang "đã
+		trả" khi máy chủ thấy tiền về.
 	-->
 	<div class="qr-screen">
 		<template v-if="state === 'paid'">
@@ -48,16 +49,25 @@ import { EventsOn } from '../../wailsjs/runtime/runtime'
 declare const window: any
 const api = () => window.go?.main?.App
 
-// qr: trả lời của RequestTopupQR / PayOrderQR (request_id, order_id, code, amount,
-// expires_at, bank_name, account_no, account_name, qr_image).
+// qr: trả lời của RequestTopupQR / RequestComboQR / PayOrderQR / RequestKioskQR
+// (request_id, order_id, code, amount, expires_at, bank_name, account_no, account_name,
+// qr_image).
+//
+// Màn hình khoá chưa ai đăng nhập: không có token nên không hỏi được GetQRRequest, và chưa
+// có WebSocket nên không có sự kiện qr:paid. Nó đưa hàm hỏi/huỷ của riêng nó (poll trả
+// JSON trạng thái như GetQRRequest, cancelRequest huỷ mã) và hỏi dày hơn (pollMs).
 const props = defineProps<{
 	qr: any
 	paidTitle: string
 	paidText: string
 	cancelText: string
+	poll?: () => Promise<string>
+	cancelRequest?: () => Promise<unknown>
+	pollMs?: number
 }>()
 const emit = defineEmits<{
-	paid: []
+	// Trạng thái vừa hỏi được (lần hỏi thấy đã trả); không có khi biết qua sự kiện.
+	paid: [status?: any]
 	close: []
 	retry: []
 	cancelled: []
@@ -86,11 +96,11 @@ function dungTheoDoi() {
 	dongHo = hoiLai = undefined
 }
 
-function daTra() {
+function daTra(status?: any) {
 	if (state.value === 'paid') return
 	state.value = 'paid'
 	dungTheoDoi()
-	emit('paid')
+	emit('paid', status)
 }
 
 function hetHan() {
@@ -103,8 +113,8 @@ function hetHan() {
 // hỏi máy chủ mỗi 5 giây. Tiền đã về mà màn hình vẫn đứng chờ là khách ra quầy hỏi.
 async function hoiTrangThai() {
 	try {
-		const r = JSON.parse(await api().GetQRRequest(props.qr.request_id))
-		if (r?.status === 'paid') daTra()
+		const r = JSON.parse(await (props.poll ? props.poll() : api().GetQRRequest(props.qr.request_id)))
+		if (r?.status === 'paid') daTra(r)
 		else if (r?.status === 'expired' || r?.status === 'cancelled') hetHan()
 	} catch { /* lượt sau hỏi lại */ }
 }
@@ -112,7 +122,7 @@ async function hoiTrangThai() {
 async function huy() {
 	huying.value = true
 	try {
-		await api().CancelQRRequest(props.qr.request_id)
+		await (props.cancelRequest ? props.cancelRequest() : api().CancelQRRequest(props.qr.request_id))
 		dungTheoDoi()
 		emit('cancelled')
 	} catch (e) {
@@ -139,7 +149,7 @@ onMounted(() => {
 		bayGio.value = Date.now()
 		if (conLai.value === '0:00') hetHan()
 	}, 1000)
-	hoiLai = setInterval(hoiTrangThai, 5000)
+	hoiLai = setInterval(hoiTrangThai, props.pollMs || 5000)
 })
 
 onUnmounted(() => {

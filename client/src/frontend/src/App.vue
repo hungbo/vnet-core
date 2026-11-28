@@ -44,6 +44,7 @@
 		<KeepAlive v-else :include="['ServiceMenu']">
 			<ServiceMenu v-if="windowMode === 'order'" key="order" standalone />
 			<TopupDialog v-else-if="windowMode === 'topup'" :key="'topup' + lanMo" standalone />
+			<ComboDialog v-else-if="windowMode === 'combo'" :key="'combo' + lanMo" />
 			<AttendanceDialog v-else-if="windowMode === 'attendance'" :key="'attendance' + lanMo" standalone />
 			<FeedbackDialog v-else-if="windowMode === 'feedback'" :key="'feedback' + lanMo" standalone />
 			<GameMenu v-else-if="windowMode === 'games'" :key="'games' + lanMo" />
@@ -96,6 +97,7 @@ import Dashboard from './views/Dashboard.vue'
 import ServiceMenu from './views/ServiceMenu.vue'
 import SettingsPage from './views/SettingsPage.vue'
 import TopupDialog from './views/TopupDialog.vue'
+import ComboDialog from './views/ComboDialog.vue'
 import AttendanceDialog from './views/AttendanceDialog.vue'
 import FeedbackDialog from './views/FeedbackDialog.vue'
 import GameMenu from './views/GameMenu.vue'
@@ -124,7 +126,7 @@ const childReady = ref(false)
 // thấy lớp "Đang mở …" thay vì màn cũ hay một màn trống. Màn hình báo xong qua
 // PANEL_SAN_SANG (utils/panelReady.ts). Hộp thông báo không cần: nó nhỏ và không tải gì.
 const TEN_MAN: Record<string, string> = {
-	order: 'Đồ ăn', support: 'Hỗ trợ', topup: 'Nạp tiền', attendance: 'Điểm danh', feedback: 'Đánh giá', games: 'Game',
+	order: 'Đồ ăn', support: 'Hỗ trợ', topup: 'Nạp tiền', combo: 'Mua combo', attendance: 'Điểm danh', feedback: 'Đánh giá', games: 'Game',
 }
 // Màn nào quên báo, hoặc máy chủ treo, thì lớp chờ cũng không che khách quá chừng này.
 const CHO_TOI_DA_MS = 3000
@@ -146,7 +148,7 @@ provide(PANEL_SAN_SANG, xongCho)
 // toàn màn hình. Wails v2 không tạo được cửa sổ thứ hai nên đây là một tiến
 // trình .exe nữa; bấm lần hai chỉ đánh thức cửa sổ đang chạy.
 const EXTERNAL_WINDOWS: Record<string, string> = {
-	order: 'order', chat: 'support', topup: 'topup', attendance: 'attendance', feedback: 'feedback', games: 'games',
+	order: 'order', chat: 'support', topup: 'topup', combo: 'combo', attendance: 'attendance', feedback: 'feedback', games: 'games',
 }
 
 function navigateTo(view: string) {

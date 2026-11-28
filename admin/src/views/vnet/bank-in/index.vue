@@ -293,7 +293,15 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
           <template #default="{ row }">
             {{ row.order_code || '-' }}
             <div class="sub">
-              {{ $t(row.order_type === 'topup' ? 'vnetPages.qrPay.forTopup' : 'vnetPages.qrPay.forOrder') }}
+              {{
+                $t(
+                  row.order_type === 'topup'
+                    ? 'vnetPages.qrPay.forTopup'
+                    : row.order_type === 'combo'
+                      ? 'vnetPages.qrPay.forCombo'
+                      : 'vnetPages.qrPay.forOrder'
+                )
+              }}
             </div>
           </template>
         </ElTableColumn>

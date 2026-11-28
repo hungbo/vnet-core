@@ -50,7 +50,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Setting, Bell, Timer, Coin, Chicken, ChatDotSquare, Calendar, Star, Trophy, Loading } from '@element-plus/icons-vue'
+import { Setting, Bell, Timer, Coin, Chicken, ChatDotSquare, Calendar, Star, Trophy, Loading, Ticket } from '@element-plus/icons-vue'
 import { useSessionStore } from '../stores/session.store'
 import { useUiStore } from '../stores/ui.store'
 import TimerWidget from '../components/TimerWidget.vue'
@@ -91,9 +91,11 @@ function handlePlaytime() {
  * kiện hiện nằm cạnh nhau, nhìn một chỗ là biết vai trò nào thấy gì.
  *
  * `feature` nối vào công tắc bật/tắt ở trang quản trị; để trống nghĩa là luôn có.
+ * `qrCombo`: chỉ khi máy chủ nhận mua combo bằng QR và có combo mua được ở máy này.
  */
 const ACTIONS = [
 	{ key: 'topup', icon: Coin, label: 'Nạp tiền', color: '#d9a441', roles: ['member'], run: () => emit('navigate', 'topup') },
+	{ key: 'combo', icon: Ticket, label: 'Mua combo', color: '#3dd68c', roles: ['member', 'combo'], qrCombo: true, run: () => emit('navigate', 'combo') },
 	{ key: 'playtime', icon: Timer, label: 'Giờ chơi', color: '#4c7dff', roles: ['admin'], run: handlePlaytime },
 	{ key: 'order', icon: Chicken, label: 'Đồ ăn', color: '#f0603d', notRoles: ['admin'], run: () => emit('navigate', 'order') },
 	{ key: 'games', icon: Trophy, label: 'Game', color: '#7b5cff', run: () => emit('navigate', 'games') },
@@ -108,6 +110,7 @@ const visibleActions = computed(() =>
 		if ('roles' in a && a.roles && !a.roles.includes(role as never)) return false
 		if ('notRoles' in a && a.notRoles && a.notRoles.includes(role as never)) return false
 		if ('feature' in a && a.feature && !ui.enabled(a.feature)) return false
+		if ('qrCombo' in a && a.qrCombo && !coComboQR.value) return false
 		return true
 	})
 )
@@ -115,7 +118,7 @@ const visibleActions = computed(() =>
 // Ô mở cửa sổ phụ: cửa sổ đó hiện lên sau một nhịp (thanh này chạy lại .exe để gõ cửa).
 // Ô vừa bấm quay vòng tới khi cửa sổ lên trước — thanh này mất tiêu điểm — để khách biết
 // máy đã nhận mà không bấm thêm lần nữa. Không thấy mất tiêu điểm thì thôi quay sau hạn.
-const MO_CUA_SO_PHU = new Set(['topup', 'order', 'games', 'chat', 'attendance', 'feedback'])
+const MO_CUA_SO_PHU = new Set(['topup', 'combo', 'order', 'games', 'chat', 'attendance', 'feedback'])
 const QUAY_TOI_DA_MS = 2500
 const dangMo = ref('')
 let hanQuay: number | undefined
@@ -134,10 +137,22 @@ function thoiQuay() {
 	dangMo.value = ''
 }
 
+// Ô Mua combo: hỏi một lần mỗi lần dựng bảng (mỗi lần đăng nhập, mỗi lần quay lại từ Cài
+// đặt). Máy chủ cũ chưa có đường này thì thôi, không có ô.
+const coComboQR = ref(false)
+async function taiComboQR() {
+	if (session.role !== 'member' && session.role !== 'combo') return
+	try {
+		const r = JSON.parse(await (window as any).go?.main?.App?.GetQRCombos())
+		coComboQR.value = !!r?.ready && (r?.combos?.length || 0) > 0
+	} catch { coComboQR.value = false }
+}
+
 onMounted(() => {
 	window.addEventListener('blur', thoiQuay)
 	session.loadData()
 	ui.load()
+	taiComboQR()
 	timer = window.setInterval(() => {
 		now.value = Date.now()
 	}, 1000)

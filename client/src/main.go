@@ -105,12 +105,14 @@ func runDock() {
 	// quãng đó cửa sổ Wails dựng ẨN và không được hiện (applyLoginLock), còn hook chặn
 	// phím bật ngay từ đây chứ không chờ Startup. Nó dựng chậm (máy khởi động nặng) thì
 	// vẫn đi đường này; tới Startup vẫn chưa hiện thì Startup bỏ nó và hiện cửa sổ Wails.
-	khoaNative := nativeLockStart(app.machineCode, app.nativeSubmit)
+	khoaNative := nativeLockStart(app.machineCode, app.nativeSubmit, app.nativeMoQR)
 	if khoaNative {
 		app.dockHidden = true
 		if err := app.locker.Lock(); err != nil {
 			log.Printf("[login] màn khoá native đã phủ nhưng không chặn được phím: %v", err)
 		}
+		// Nút QR trên màn khoá native chỉ hiện khi máy chủ nhận QR ở màn hình khoá.
+		go app.hoiQRChoManKhoaNative()
 	}
 
 	// Đường đưa thanh điều khiển về sau khi khách bấm nút tắt (tray_windows.go).
@@ -205,6 +207,7 @@ func runDock() {
 		OnDomReady: func(ctx context.Context) {
 			app.ApplyWindowState()
 			logDomReady()
+			app.domSan.Store(true)
 		},
 		Bind: []interface{}{app},
 	})
