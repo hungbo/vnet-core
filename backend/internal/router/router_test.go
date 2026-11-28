@@ -514,3 +514,35 @@ func TestOrderTopupRequest_TokenHoiVienChiChoChinhMinh(t *testing.T) {
 
 	assert.Equal(t, http.StatusCreated, w.Code, "đơn phải đứng tên người gọi, không phải mã tự khai: %s", w.Body.String())
 }
+
+// Màn hình khoá máy trạm chưa có token: các route mua bằng QR ở đó phải tới được handler
+// mà không đăng nhập (handler tự kiểm mã máy + IP). Route hội viên tự mua combo thì vẫn
+// đòi token.
+func TestKioskQRRoutesKhongCanDangNhap(t *testing.T) {
+	r, jwtManager := newTestRouter(t)
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/kiosk/qr-options?machine_code=MAY05"},
+		{"POST", "/api/kiosk/qr"},
+		{"GET", "/api/kiosk/qr/22222222-2222-2222-2222-222222222222?machine_code=MAY05&token=x"},
+		{"POST", "/api/kiosk/qr/22222222-2222-2222-2222-222222222222/cancel"},
+	} {
+		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
+			require.True(t, routeExists(r, tc.method, strings.Split(tc.path, "?")[0]), "route is not registered")
+			w := do(r, tc.method, tc.path, "")
+			assert.NotEqual(t, http.StatusUnauthorized, w.Code)
+			assert.NotEqual(t, http.StatusNotFound, w.Code)
+		})
+	}
+
+	for _, tc := range []struct{ method, path string }{
+		{"GET", "/api/qr/combos?machine_code=MAY05"},
+		{"POST", "/api/qr/combos/33333333-3333-3333-3333-333333333333"},
+	} {
+		t.Run("can token "+tc.path, func(t *testing.T) {
+			assert.Equal(t, http.StatusUnauthorized, do(r, tc.method, tc.path, "").Code)
+			w := do(r, tc.method, tc.path, memberToken(t, jwtManager, "member-1"))
+			assert.NotEqual(t, http.StatusUnauthorized, w.Code)
+			assert.NotEqual(t, http.StatusForbidden, w.Code)
+		})
+	}
+}

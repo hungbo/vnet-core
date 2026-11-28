@@ -12,6 +12,8 @@ export function CheckinAttendance():Promise<string>;
 
 export function ConfirmDisplayMode():Promise<void>;
 
+export function CancelKioskQR(arg1:string,arg2:string):Promise<string>;
+
 export function CreateRoom(arg1:string,arg2:string,arg3:string):Promise<string>;
 
 export function CurrentLogin():Promise<string>;
@@ -28,6 +30,10 @@ export function GetDisplayInfo():Promise<string>;
 
 export function GetFeatureFlags():Promise<string>;
 
+export function GetKioskQR(arg1:string,arg2:string):Promise<string>;
+
+export function GetKioskQROptions():Promise<string>;
+
 export function GetBootTime():Promise<number>;
 
 export function GetHardware():Promise<string>;
@@ -35,6 +41,8 @@ export function GetHardware():Promise<string>;
 export function GetMachineCode():Promise<string>;
 
 export function GetMyOrders():Promise<string>;
+
+export function GetQRCombos():Promise<string>;
 
 export function GetMemberInfo():Promise<string>;
 
@@ -97,6 +105,10 @@ export function OpenWindow(arg1:string):Promise<void>;
 export function PlaceOrder(arg1:string):Promise<string>;
 
 export function ReportUIError(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function RequestComboQR(arg1:string):Promise<string>;
+
+export function RequestKioskQR(arg1:string,arg2:number,arg3:string,arg4:string,arg5:string):Promise<string>;
 
 export function RequestTopup(arg1:number):Promise<string>;
 

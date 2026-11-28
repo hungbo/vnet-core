@@ -1125,6 +1125,13 @@ func (s *SessionService) EndSessionAt(id string, now time.Time) (*EndSessionResp
 // chưa thu tiền ("ended", "offline" — xem baoDonMoKhiRoiMay). Rỗng là không
 // báo: đổi máy thì khách vẫn ngồi trong quán.
 func (s *SessionService) endSessionAt(id string, now time.Time, baoDonMo string) (*EndSessionResponse, error) {
+	return s.endSessionAtOpt(id, now, baoDonMo, true)
+}
+
+// endSessionAtOpt: baoMay false là không báo session:ended cho máy trạm (chỉ báo quản
+// trị) — máy nhận tin đó là về màn hình khoá, mà ChuyenSangGoi mở ngay phiên mới cho
+// đúng người đang ngồi.
+func (s *SessionService) endSessionAtOpt(id string, now time.Time, baoDonMo string, baoMay bool) (*EndSessionResponse, error) {
 	var session model.MachineSession
 	if err := s.db.Where("id = ? AND is_active = ?", id, true).First(&session).Error; err != nil {
 		return nil, errors.New("không tìm thấy phiên đang chạy")
@@ -1282,7 +1289,7 @@ func (s *SessionService) endSessionAt(id string, now time.Time, baoDonMo string)
 	if s.hub != nil {
 		// Như session:started — total_cost là tiền của một người, không phải tin
 		// tức chung cho cả quán.
-		s.hub.SendToAdminsAndMachine(machine.MachineCode, hub.Event{
+		ev := hub.Event{
 			Type: "session:ended",
 			Data: map[string]interface{}{
 				"session_id":   session.ID,
@@ -1292,7 +1299,12 @@ func (s *SessionService) endSessionAt(id string, now time.Time, baoDonMo string)
 				"duration":     durationMinutes,
 				"total_cost":   costBreakdown.FinalCost,
 			},
-		})
+		}
+		if baoMay {
+			s.hub.SendToAdminsAndMachine(machine.MachineCode, ev)
+		} else {
+			s.hub.BroadcastToType(ev, hub.ClientTypeAdmin)
+		}
 		// Phiên đóng từ tác vụ nền (hết tiền, hết giờ, giới nghiêm, máy mất tín
 		// hiệu hay reboot), từ đường đăng nhập máy trạm, hay từ lệnh tắt máy từ
 		// xa (chủ đề "machines") đều không qua middleware với chủ đề "sessions".
@@ -1315,6 +1327,52 @@ func (s *SessionService) endSessionAt(id string, now time.Time, baoDonMo string)
 		AmountUnpaid:    amountUnpaid,
 		CostBreakdown:   costBreakdown,
 	}, nil
+}
+
+// ChuyenSangGoi: hội viên đang chơi tính giờ trên máy này vừa tự mua gói (QR) và dùng
+// ngay: chốt phiên tính giờ tới bây giờ rồi mở phiên bằng gói trên cùng máy. Máy trạm
+// không nhận session:ended (nhận là về màn hình khoá), chỉ nhận session:started của
+// phiên mới và tự đọc lại phiên.
+//
+// Gói không dùng được lúc này trên máy này (ngoài khung giờ, khác nhóm máy...) thì
+// không đụng tới phiên đang chạy: gói nằm chờ lần đăng nhập sau.
+func (s *SessionService) ChuyenSangGoi(memberID, machineID, purchaseID string) error {
+	var cur model.MachineSession
+	if err := s.db.Where("member_id = ? AND machine_id = ? AND is_active = ?", memberID, machineID, true).First(&cur).Error; err != nil {
+		return errors.New("hội viên không còn phiên đang chạy trên máy này")
+	}
+	if cur.ComboID != nil && *cur.ComboID != "" {
+		return errors.New("phiên đang chạy đã dùng một gói khác")
+	}
+	var p model.ComboPurchase
+	if err := s.db.Where("id = ?", purchaseID).First(&p).Error; err != nil {
+		return errors.New("không tìm thấy lượt mua gói cước")
+	}
+	var combo model.Combo
+	if err := s.db.Unscoped().Where("id = ?", p.ComboID).First(&combo).Error; err != nil {
+		return errors.New("không tìm thấy gói cước")
+	}
+	var machine model.Machine
+	if err := s.db.Where("id = ?", machineID).First(&machine).Error; err != nil {
+		return errors.New("không tìm thấy máy")
+	}
+	if err := kiemTraGoiDungDuoc(&combo, &p, memberID, utils.VietnamTime()); err != nil {
+		return err
+	}
+	if err := kiemTraNhomMayCuaCombo(s.db, &combo, &machine); err != nil {
+		return err
+	}
+	if _, err := s.endSessionAtOpt(cur.ID, utils.VietnamTime(), "", false); err != nil {
+		return err
+	}
+	if _, err := s.StartSession(&StartRequest{MachineID: machineID, MemberID: memberID, ComboPurchaseID: purchaseID, KichHoatGoi: true}); err != nil {
+		// Phiên tính giờ đã chốt: mở lại phiên thường để khách không bị đẩy ra màn hình khoá.
+		if _, e2 := s.StartSession(&StartRequest{MachineID: machineID, MemberID: memberID}); e2 != nil {
+			log.Printf("[session] chuyển máy %s sang gói hỏng (%v), mở lại phiên thường cũng hỏng: %v", machine.MachineCode, err, e2)
+		}
+		return err
+	}
+	return nil
 }
 
 func (s *SessionService) GetSession(id string) (*SessionDetail, error) {

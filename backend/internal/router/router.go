@@ -144,6 +144,12 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 		api.GET("/machines/by-code/:code/blocklist", h.WebsiteBlock.EffectiveForMachine)
 		api.POST("/machines/by-code/:code/blocklist/violations", h.WebsiteBlock.ReportViolation)
 		api.GET("/machines/by-code/:code/app-update", h.AppUpdate.Latest)
+		// Nạp tiền, mua combo bằng QR ở màn hình khoá (chưa đăng nhập): nhận diện bằng
+		// mã máy + IP máy, mã QR thì thêm chuỗi bí mật chỉ máy xin giữ (qr_kiosk.go).
+		api.GET("/kiosk/qr-options", h.QRPay.KioskOptions)
+		api.POST("/kiosk/qr", h.QRPay.KioskCreate)
+		api.GET("/kiosk/qr/:id", h.QRPay.KioskStatus)
+		api.POST("/kiosk/qr/:id/cancel", h.QRPay.KioskCancel)
 
 		// Catalog game cho các quán: khoá dùng chung GAME_CATALOG_KEY, kiểm trong handler.
 		if cfg.Game.Role == config.GameRoleMaster {
@@ -549,6 +555,9 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				qr.GET("/requests/:id", h.QRPay.GetRequest)
 				qr.POST("/requests/:id/cancel", h.QRPay.CancelRequest)
 				qr.POST("/orders/:id/pay", h.QRPay.PayOrder)
+				// Hội viên đang chơi tự mua combo bằng QR; trả xong là dùng ngay.
+				qr.GET("/combos", h.QRPay.MemberCombos)
+				qr.POST("/combos/:id", h.QRPay.BuyCombo)
 			}
 			bankIn := protected.Group("/bank-notifications", middleware.StaffOnly())
 			{

@@ -1,6 +1,12 @@
 package handler
 
 import (
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"strconv"
+
 	"github.com/gin-gonic/gin"
 	"github.com/vnet/core/internal/middleware"
 	"github.com/vnet/core/internal/service"
@@ -11,6 +17,14 @@ import (
 
 type QRPayHandler struct {
 	svc *service.QRPayService
+	// Chặn dò mật khẩu ở màn hình khoá (nạp vào tài khoản có sẵn). Dùng chung bộ đếm
+	// với đăng nhập; nil (test) thì không chặn.
+	throttle *loginThrottle
+}
+
+func (h *QRPayHandler) WithThrottle(t *loginThrottle) *QRPayHandler {
+	h.throttle = t
+	return h
 }
 
 func NewQRPayHandler(svc *service.QRPayService) *QRPayHandler {
@@ -300,4 +314,174 @@ func (h *QRPayHandler) DeleteNotification(c *gin.Context) {
 		return
 	}
 	response.Success(c, nil)
+}
+
+// --- Màn hình khoá (chưa đăng nhập) và hội viên tự mua combo --------------------
+
+func kioskError(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, service.ErrKioskMayLa):
+		response.Forbidden(c, err.Error())
+	case errors.Is(err, service.ErrKioskKhongThay):
+		response.NotFound(c, err.Error())
+	default:
+		response.BadRequest(c, err.Error())
+	}
+}
+
+// @Summary Lock-screen QR options
+// @Description Màn hình khoá máy trạm (chưa đăng nhập) hỏi có nạp/mua combo bằng QR được không, mệnh giá nạp và các gói mua được ngay trên máy này. Phải gọi từ đúng IP của máy
+// @Tags QR
+// @Produce json
+// @Param machine_code query string true "Mã máy"
+// @Success 200 {object} response.Response{data=service.KioskOptions}
+// @Failure 403 {object} response.Response
+// @Router /api/kiosk/qr-options [get]
+func (h *QRPayHandler) KioskOptions(c *gin.Context) {
+	res, err := h.svc.KioskOptions(c.Query("machine_code"), c.RemoteIP())
+	if err != nil {
+		kioskError(c, err)
+		return
+	}
+	response.Success(c, res)
+}
+
+// @Summary Lock-screen QR: create
+// @Description Tạo mã QR nạp tiền hoặc mua combo từ màn hình khoá. Có tài khoản thì gửi username + password (kiểm như đăng nhập); bỏ trống cả hai là khách mới — tài khoản tạo lúc tiền về, mật khẩu trả một lần ở new_password. claim_token chỉ trả một lần, dùng để hỏi trạng thái và huỷ
+// @Tags QR
+// @Accept json
+// @Produce json
+// @Param body body service.KioskQRRequest true "machine_code, kind (topup|combo), amount | combo_id, username, password"
+// @Success 201 {object} response.Response{data=service.KioskQRResponse}
+// @Failure 400 {object} response.Response
+// @Failure 403 {object} response.Response
+// @Failure 429 {object} response.Response
+// @Router /api/kiosk/qr [post]
+func (h *QRPayHandler) KioskCreate(c *gin.Context) {
+	var req service.KioskQRRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handleValidationError(c, err)
+		return
+	}
+	key := ""
+	if h.throttle != nil && req.Username != "" {
+		key = loginKey(req.Username, c.RemoteIP())
+		if wait, ok := h.throttle.begin(key); !ok {
+			c.Header("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
+			response.Error(c, http.StatusTooManyRequests,
+				fmt.Sprintf("Đăng nhập sai quá nhiều lần — thử lại sau %d phút", int(math.Ceil(wait.Minutes()))))
+			return
+		}
+	}
+	res, err := h.svc.KioskCreate(req, c.RemoteIP())
+	// Như settleLogin: chỉ gõ sai (hay tài khoản đang bị khoá vì gõ sai) mới giữ lượt.
+	if key != "" && !errors.Is(err, service.ErrBadCredentials) && !service.IsLoginLocked(err) {
+		h.throttle.clear(key)
+	}
+	if err != nil {
+		kioskError(c, err)
+		return
+	}
+	response.Created(c, res)
+}
+
+// @Summary Lock-screen QR: status
+// @Description Màn hình khoá hỏi trạng thái mã (nó chưa có WebSocket). username là tài khoản để đăng nhập sau khi trả (khách mới thì chỉ có khi đã trả)
+// @Tags QR
+// @Produce json
+// @Param id path string true "QR request ID"
+// @Param machine_code query string true "Mã máy"
+// @Param token query string true "claim_token lúc tạo mã"
+// @Success 200 {object} response.Response{data=service.KioskQRStatus}
+// @Failure 404 {object} response.Response
+// @Router /api/kiosk/qr/{id} [get]
+func (h *QRPayHandler) KioskStatus(c *gin.Context) {
+	res, err := h.svc.KioskStatus(c.Param("id"), c.Query("machine_code"), c.Query("token"), c.RemoteIP())
+	if err != nil {
+		kioskError(c, err)
+		return
+	}
+	response.Success(c, res)
+}
+
+type kioskCancelRequest struct {
+	MachineCode string `json:"machine_code" binding:"required"`
+	Token       string `json:"token" binding:"required"`
+}
+
+// @Summary Lock-screen QR: cancel
+// @Description Khách đóng mã QR ở màn hình khoá. Chỉ huỷ được khi tiền chưa về
+// @Tags QR
+// @Accept json
+// @Produce json
+// @Param id path string true "QR request ID"
+// @Param body body handler.kioskCancelRequest true "machine_code, token"
+// @Success 200 {object} response.Response
+// @Failure 400 {object} response.Response
+// @Router /api/kiosk/qr/{id}/cancel [post]
+func (h *QRPayHandler) KioskCancel(c *gin.Context) {
+	var req kioskCancelRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handleValidationError(c, err)
+		return
+	}
+	if err := h.svc.KioskCancel(c.Param("id"), req.MachineCode, req.Token, c.RemoteIP()); err != nil {
+		kioskError(c, err)
+		return
+	}
+	response.Success(c, nil)
+}
+
+// @Summary Combos a member can buy by QR here
+// @Description Gói hội viên đang chơi mua được bằng QR ngay trên máy này
+// @Tags QR
+// @Produce json
+// @Param machine_code query string true "Mã máy"
+// @Success 200 {object} response.Response{data=service.KioskOptions}
+// @Router /api/qr/combos [get]
+// @Security BearerAuth
+func (h *QRPayHandler) MemberCombos(c *gin.Context) {
+	if middleware.GetKind(c) != jwt.KindMember {
+		response.Forbidden(c, "Chỉ hội viên tự mua được")
+		return
+	}
+	res, err := h.svc.MemberCombos(c.Query("machine_code"))
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, res)
+}
+
+type buyComboRequest struct {
+	MachineCode string `json:"machine_code" binding:"required"`
+}
+
+// @Summary Buy a combo by QR (member)
+// @Description Hội viên đang chơi xin mã QR mua một gói. Tiền về thì gói được bán và phiên đang chạy trên máy này chuyển ngay sang gói
+// @Tags QR
+// @Accept json
+// @Produce json
+// @Param id path string true "Combo ID"
+// @Param body body handler.buyComboRequest true "machine_code"
+// @Success 200 {object} response.Response{data=service.QRTopupResponse}
+// @Failure 400 {object} response.Response
+// @Router /api/qr/combos/{id} [post]
+// @Security BearerAuth
+func (h *QRPayHandler) BuyCombo(c *gin.Context) {
+	if middleware.GetKind(c) != jwt.KindMember {
+		response.Forbidden(c, "Chỉ hội viên tự mua được")
+		return
+	}
+	var req buyComboRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		handleValidationError(c, err)
+		return
+	}
+	res, err := h.svc.BuyCombo(c.Param("id"), middleware.GetUserID(c), req.MachineCode)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, res)
 }

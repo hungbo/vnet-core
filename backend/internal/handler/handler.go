@@ -65,17 +65,22 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 	// Bán combo có món tặng kèm ghi một đơn 0đ và trừ kho qua chính bản này.
 	orderSvc := service.NewOrderService(db, wsHub, auditSvc, invSvc)
 	// Nạp QR duyệt đơn qua orderSvc.Pay và cộng khoản chưa khớp qua MemberService.Topup.
+	comboSvc := service.NewComboService(db, auditSvc).WithHub(wsHub).WithOrders(orderSvc)
+	authSvc := service.NewAuthService(db, jwtManager, auditSvc).WithCurfew(curfewSvc).WithSessions(sessionSvc).WithHub(wsHub)
+	// Mua bằng QR ở màn hình khoá bán gói qua comboSvc, kiểm mật khẩu qua authSvc, và
+	// hội viên đang chơi tự mua gói thì chuyển phiên qua sessionSvc.
 	qrSvc := service.NewQRPayService(db, wsHub, auditSvc, orderSvc, service.NewMemberService(db, auditSvc).WithHub(wsHub)).
-		WithHubAccess(gameSvc.HubAccess)
+		WithHubAccess(gameSvc.HubAccess).WithKiosk(comboSvc, sessionSvc, authSvc)
 	gameSvc.OnBankEvent(qrSvc.KickBankSync)
+	authHandler := NewAuthHandler(authSvc)
 	return &Handlers{Upload: NewUploadHandler(cfg.Server.UploadDir, cfg.Server.MaxFileSize),
-		Auth:              NewAuthHandler(service.NewAuthService(db, jwtManager, auditSvc).WithCurfew(curfewSvc).WithSessions(sessionSvc).WithHub(wsHub)),
+		Auth:              authHandler,
 		Route:             NewRouteHandler(service.NewRouteService()),
 		Member:            NewMemberHandler(service.NewMemberService(db, auditSvc).WithHub(wsHub)),
 		Machine:           NewMachineHandler(machineSvc).WithHub(wsHub),
 		WindowsKey:        NewWindowsKeyHandler(service.NewWindowsKeyService(db, auditSvc).WithHub(wsHub)),
 		Session:           NewSessionHandler(sessionSvc),
-		Combo:             NewComboHandler(service.NewComboService(db, auditSvc).WithHub(wsHub).WithOrders(orderSvc)),
+		Combo:             NewComboHandler(comboSvc),
 		Booking:           NewBookingHandler(service.NewBookingService(db, auditSvc).WithHub(wsHub)),
 		Promotion:         NewPromotionHandler(service.NewPromotionService(db, auditSvc).WithHub(wsHub)),
 		Curfew:            NewCurfewHandler(curfewSvc),
@@ -102,6 +107,7 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 		SystemManage:      NewSystemManageHandler(service.NewSystemManageService(db, auditSvc)),
 		Notification:      NewNotificationHandler(service.NewNotificationService(db, auditSvc).WithHub(wsHub)),
 		NotificationAdmin: NewNotificationAdminHandler(service.NewNotificationAdminService(db, wsHub, auditSvc)),
-		QRPay:             NewQRPayHandler(qrSvc),
+		// Gõ sai mật khẩu ở màn hình khoá khi nạp QR tính chung lượt với đăng nhập.
+		QRPay: NewQRPayHandler(qrSvc).WithThrottle(authHandler.throttle),
 	}
 }

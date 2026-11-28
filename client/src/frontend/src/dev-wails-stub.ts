@@ -79,6 +79,24 @@ const devOrders: any[] = [
 		items: [{ id: 'i4', quantity: 1, product_name: 'Coca-Cola lon 330ml', subtotal: 15000 }] },
 	{ id: 'o4', order_code: 'TOP-00012', status: 'completed', order_type: 'topup', created_at: phutTruoc(120), final_amount: 50000, items: [] },
 ]
+// Combo mua được bằng QR: một gói khung giờ, một gói giờ chơi có hạn dùng, một gói tên dài.
+const DEV_COMBOS = [
+	{ id: 'cb-sang', name: 'Combo sáng', description: 'Chơi thả ga buổi sáng', type: 'fixed_slot', price: 25000, total_minutes: 240, slot_start: '08:00:00', slot_end: '12:00:00', validity_days: 0 },
+	{ id: 'cb-5h', name: 'Gói 5 giờ', description: '', type: 'prepaid', price: 40000, total_minutes: 300, slot_start: null, slot_end: null, validity_days: 7 },
+	{ id: 'cb-dem', name: 'Combo xuyên đêm cuối tuần siêu tiết kiệm cho hội game thủ', description: 'Từ 22:00 tới 6:00 sáng hôm sau, kèm một nước', type: 'fixed_slot', price: 60000, total_minutes: 480, slot_start: '22:00:00', slot_end: '06:00:00', validity_days: 0 },
+]
+// Mã QR ở màn hình khoá (chưa đăng nhập). ?kiosk=off → quán chưa nhận QR ở màn hình khoá.
+// Tài khoản cũ: tài khoản bất kỳ, mật khẩu 123456 (sai thì máy chủ giả báo lỗi). Khách mới:
+// máy chủ giả "tạo" tài khoản khach + 4 số, mật khẩu trong devKiosk.pass — Login nhận nó.
+let devKiosk: { user: string, pass: string } | null = null
+const maQrGia = (amount: number, extra: Record<string, unknown> = {}) => ({
+	request_id: 'dev-qr-' + Date.now(), order_id: null, order_code: 'TOP-DEV',
+	code: 'VN7K2Q9M', amount, status: 'pending',
+	expires_at: new Date(Date.now() + 10 * 60000).toISOString(),
+	bank: 'MB', bank_name: 'MB Bank', account_no: '0123456789', account_name: 'NGUYEN VAN A',
+	qr_payload: '', qr_image: anhQrGia(), ...extra,
+})
+
 function anhQrGia() {
 	const n = 29, o: string[] = []
 	let x = 7
@@ -215,6 +233,38 @@ export function installDevWailsStub() {
 				GetFeatureFlags: () => ok(JSON.stringify({ attendance_enabled: true, feedback_enabled: true })),
 				GetTopupPresets: () => ok(JSON.stringify([10000, 20000, 50000, 100000])),
 				GetQRStatus: () => ok(JSON.stringify({ ready: new URLSearchParams(location.search).get('qr') !== 'off' })),
+				GetKioskQROptions: () => {
+					if (new URLSearchParams(location.search).get('kiosk') === 'off')
+						return ok(JSON.stringify({ ready: false, reason: 'Quán chưa bật nạp tiền bằng QR ở màn hình khoá', combos: [], topup_presets: [] }))
+					return ok(JSON.stringify({ ready: true, reason: '', auto_confirm: true, topup_presets: [10000, 20000, 50000, 100000, 200000, 500000], combos: DEV_COMBOS }))
+				},
+				RequestKioskQR: (kind: string, amount: number, comboId: string, u: string, p: string) => {
+					if ((u || p) && p !== '123456') return Promise.reject('Sai tài khoản hoặc mật khẩu')
+					const combo = DEV_COMBOS.find(c => c.id === comboId)
+					if (kind === 'combo' && !combo) return Promise.reject('không tìm thấy gói cước hoặc gói đã ngừng bán')
+					const moi = !u
+					devKiosk = moi ? { user: 'khach' + Math.floor(1000 + Math.random() * 9000), pass: 'k7m2q9' } : { user: u.toLowerCase(), pass: p }
+					devQr = maQrGia(combo ? combo.price : amount, {
+						claim_token: 'dev-claim', new_account: moi, combo_name: combo?.name || '',
+						...(moi ? { new_password: devKiosk.pass } : {}),
+					})
+					return ok(JSON.stringify(devQr))
+				},
+				GetKioskQR: (id: string, token: string) => {
+					if (devQr?.request_id !== id || token !== 'dev-claim') return Promise.reject('không tìm thấy mã QR')
+					return ok(JSON.stringify({
+						id, status: devQr.status, expires_at: devQr.expires_at, amount: devQr.amount,
+						username: devQr.status === 'paid' ? devKiosk?.user : '', new_account: devQr.new_account, combo_name: devQr.combo_name,
+					}))
+				},
+				CancelKioskQR: () => { if (devQr) devQr.status = 'cancelled'; return ok('') },
+				GetQRCombos: () => ok(JSON.stringify({ ready: new URLSearchParams(location.search).get('qr') !== 'off', reason: '', combos: DEV_COMBOS })),
+				RequestComboQR: (id: string) => {
+					const combo = DEV_COMBOS.find(c => c.id === id)
+					if (!combo) return Promise.reject('không tìm thấy gói cước hoặc gói đã ngừng bán')
+					devQr = maQrGia(combo.price, { combo_name: combo.name })
+					return ok(JSON.stringify(devQr))
+				},
 				RequestTopupQR: (amount: number) => {
 					devQr = {
 						request_id: 'dev-qr-' + Date.now(), order_id: 'dev-order', order_code: 'TOP-DEV',
@@ -259,16 +309,19 @@ export function installDevWailsStub() {
 				CurrentLogin: () => ok(''),
 				// Một ô cho cả hai loại, đúng như máy chủ làm: tên tài khoản
 				// quyết định đường đi.
-				//   quanly  → nhân viên   · khach → hội viên
+				//   quanly  → nhân viên   · khach → hội viên   · goicombo → tài khoản combo
 				//   kythuat → tài khoản quản trị máy trạm (chế độ bảo trì)
+				//   tài khoản vừa nạp/mua bằng QR ở màn hình khoá → hội viên
 				Login: (u: string, p: string) => {
-					if (p !== '123456') return Promise.reject(new Error('sai tài khoản hoặc mật khẩu'))
+					const quaQr = !!devKiosk && u === devKiosk.user && p === devKiosk.pass
+					if (p !== '123456' && !quaQr) return Promise.reject(new Error('sai tài khoản hoặc mật khẩu'))
 					if (u === 'kythuat') return ok(JSON.stringify({ offline: true, local_admin: true }))
 					const staff = u === 'quanly'
+					const combo = u === 'goicombo'
 					nguoiDangDangNhap = {
 						id: 'dev', username: u,
 						full_name: staff ? 'Quản Lý Thử' : 'Khách Thử',
-						role: staff ? 'admin' : 'member',
+						role: staff ? 'admin' : combo ? 'combo' : 'member',
 					}
 					return ok(JSON.stringify({
 						access_token: 'dev-token',
@@ -276,7 +329,7 @@ export function installDevWailsStub() {
 						user: {
 							id: 'dev', username: u,
 							full_name: staff ? 'Quản Lý Thử' : 'Khách Thử',
-							role: staff ? 'manager' : 'member',
+							role: staff ? 'manager' : combo ? 'combo' : 'member',
 						},
 					}))
 				},

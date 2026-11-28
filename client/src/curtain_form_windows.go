@@ -13,13 +13,14 @@ import (
 // sổ và thread ở curtain_windows.go.
 //
 // Ô tài khoản và mật khẩu là control EDIT thật của Windows, không tự vẽ: gõ tiếng Việt
-// bằng IME hay Unikey, dán, chọn chữ, ẩn mật khẩu — đều có sẵn. Khung quanh ô, chữ và
-// nút "Vào máy" thì vẽ tay bằng GDI cho cùng màu với màn hình khoá web.
+// bằng IME hay Unikey, dán, chọn chữ, ẩn mật khẩu — đều có sẵn. Khung quanh ô, chữ, nút
+// "Vào máy" và nút QR thì vẽ tay bằng GDI cho cùng màu với màn hình khoá web.
 
 const (
-	nlIdUser = 101
-	nlIdPass = 102
-	nlIdNut  = 103
+	nlIdUser  = 101
+	nlIdPass  = 102
+	nlIdNut   = 103
+	nlIdNutQR = 104
 
 	esPassword        = 0x0020
 	esAutoHScroll     = 0x0080
@@ -114,6 +115,7 @@ var (
 	nlLineH int
 
 	nlUser, nlPass, nlNut uintptr
+	nlNutQR               uintptr // "Nạp tiền / Mua combo bằng QR"; ẩn khi máy chủ chưa nhận QR
 	nlOVuaGo              uintptr // ô khách gõ gần nhất: kích hoạt lại cửa sổ thì trả bàn phím về đây
 	nlODangGo             uintptr // ô đang có bàn phím, 0 nếu không ô nào: khung của nó viền màu chính
 
@@ -197,7 +199,7 @@ func nlDoManHinh() (win, scr curtainRect) {
 		so(smCYVirtualScreen), so(smCXScreen), so(smCYScreen))
 }
 
-// nlTaoO dựng hai ô nhập và nút "Vào máy" theo nlBoCuc.
+// nlTaoO dựng hai ô nhập, nút "Vào máy" và nút QR theo nlBoCuc.
 func nlTaoO(hwnd, hInst uintptr) {
 	tao := func(lop, chu string, kieu, id uintptr, r curtainRect) uintptr {
 		h, _, _ := procCreateWindowExW.Call(0,
@@ -215,14 +217,26 @@ func nlTaoO(hwnd, hInst uintptr) {
 	procSendMessageW.Call(nlPass, emSetPasswordChar, chuMatKhau, 0)
 	// Nút tự vẽ (WM_DRAWITEM): nút thường của bộ control cũ là ô xám nổi giữa nền tối.
 	nlNut = tao("BUTTON", "Vào máy", bsOwnerDraw, nlIdNut, nlBoCuc.button)
+	nlNutQR = tao("BUTTON", "Nạp tiền / Mua combo bằng QR", bsOwnerDraw, nlIdNutQR, nlBoCuc.qrButton)
+	nlHienNutQR()
 	nlOVuaGo = nlUser
 }
 
+// nlHienNutQR hiện hoặc ẩn nút QR theo nlCoQR.
+func nlHienNutQR() {
+	hien := uintptr(swHide)
+	if nlCoQR {
+		hien = swShow
+	}
+	procShowWindow.Call(nlNutQR, hien)
+}
+
 // nlXep đo lại màn hình rồi xếp lại cửa sổ và các ô: chế độ màn hình đổi (độ phân giải,
-// cắm thêm màn hình) thì màn khoá phải phủ kín theo chế độ mới.
+// cắm thêm màn hình) thì màn khoá phải phủ kín theo chế độ mới; nút QR vừa hiện hay ẩn thì
+// khung đăng nhập cao/thấp đi.
 func nlXep(hwnd uintptr) {
 	win, scr := nlDoManHinh()
-	nlBoCuc = nativeLayout(scr, nlScale, nlLineH)
+	nlBoCuc = nativeLayout(scr, nlScale, nlLineH, nlCoQR)
 	procSetWindowPos.Call(hwnd, hwndTopmost,
 		uintptr(int32(win.left)), uintptr(int32(win.top)),
 		uintptr(int32(win.right-win.left)), uintptr(int32(win.bottom-win.top)), swpNoActivate)
@@ -233,6 +247,8 @@ func nlXep(hwnd uintptr) {
 	dat(nlUser, nlBoCuc.userEdit)
 	dat(nlPass, nlBoCuc.passEdit)
 	dat(nlNut, nlBoCuc.button)
+	dat(nlNutQR, nlBoCuc.qrButton)
+	nlHienNutQR()
 	procInvalidateRect.Call(hwnd, 0, 0)
 }
 
@@ -242,6 +258,8 @@ func nlLenh(hwnd, wParam, lParam uintptr) {
 	switch {
 	case id == nlIdNut && ma == bnClicked:
 		nlEnter()
+	case id == nlIdNutQR && ma == bnClicked:
+		nlQR()
 	case (id == nlIdUser || id == nlIdPass) && ma == enSetFocus:
 		nlOVuaGo, nlODangGo = lParam, lParam
 		nlVeLai(hwnd, nlBoCuc.userBox)
@@ -293,6 +311,8 @@ func nlVe(hwnd uintptr) {
 	}
 	if nlLoi != "" {
 		nlVeChu(hdc, nlLoi, L.status, nlPhongNho, mauLoi, dtLeft|dtWordBreak)
+	} else if nlTin != "" {
+		nlVeChu(hdc, nlTin, L.status, nlPhongNho, mauChuMo, dtLeft|dtWordBreak)
 	}
 }
 
@@ -300,6 +320,10 @@ func nlVe(hwnd uintptr) {
 // phiên thì xám đi và đổi chữ.
 func nlVeNut(lParam uintptr) {
 	d := (*drawItemStruct)(unsafe.Pointer(lParam))
+	if d.ctlID == nlIdNutQR {
+		nlVeNutQR(d)
+		return
+	}
 	rc := d.rcItem
 	r := curtainRect{int(rc.trai), int(rc.tren), int(rc.phai), int(rc.duoi)}
 	// Bốn góc bo lộ ra nền khung đăng nhập.
@@ -322,6 +346,22 @@ func nlVeNut(lParam uintptr) {
 	procDeleteObject.Call(vung)
 	procSetBkMode.Call(d.hDC, bkTransparent)
 	nlVeChu(d.hDC, chu, r, nlPhongNut, mau, dtCenter|dtVCenter|dtSingleLine)
+}
+
+// nlVeNutQR vẽ nút QR: nút phụ, viền màu chính trên nền tối, để không giành mắt với "Vào
+// máy". Đang chờ trao khoá thì xám đi và đổi chữ.
+func nlVeNutQR(d *drawItemStruct) {
+	rc := d.rcItem
+	r := curtainRect{int(rc.trai), int(rc.tren), int(rc.phai), int(rc.duoi)}
+	// Bốn góc bo lộ ra nền khung đăng nhập.
+	procFillRect.Call(d.hDC, uintptr(unsafe.Pointer(&rc)), nlCoKhung)
+	chu, mau, vien := "Nạp tiền / Mua combo bằng QR", uintptr(mauChu), nlButChinh
+	if nlDangMoQR {
+		chu, mau, vien = "Đang mở…", mauChuMo, nlButVien
+	}
+	nlVeKhung(d.hDC, r, nlNen, vien, 8)
+	procSetBkMode.Call(d.hDC, bkTransparent)
+	nlVeChu(d.hDC, chu, r, nlPhongO, mau, dtCenter|dtVCenter|dtSingleLine)
 }
 
 // nlVeKhung vẽ khung bo góc: nền co, viền but nằm trọn bên trong r.

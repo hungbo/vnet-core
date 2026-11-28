@@ -694,6 +694,7 @@ const local: App.I18n.Schema = {
       selfCreated: 'Khách tự tạo',
       forTopup: 'Nạp tiền',
       forOrder: 'Trả đơn món',
+      forCombo: 'Mua combo',
       qrSearchPlaceholder: 'Mã nạp, mã đơn, hội viên',
       qrStatuses: {
         pending: 'Chờ tiền',

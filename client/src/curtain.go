@@ -78,15 +78,17 @@ var nativeState atomic.Int32
 // nativeLockReadyWait (choNativeLockHien); false thì không bao giờ có cửa sổ native nào
 // hiện. submit chạy trên goroutine riêng (không bao giờ trên thread của cửa sổ), mỗi
 // lúc một lượt: trả nil nghĩa là máy đã mở VÀ nativeLockClose đã được gọi; trả lỗi thì
-// câu lỗi hiện nguyên văn dưới nút, ô mật khẩu được xoá để gõ lại.
-func nativeLockStart(machineCode string, submit func(username, password string) error) bool {
+// câu lỗi hiện nguyên văn dưới nút, ô mật khẩu được xoá để gõ lại. moQR là nút "Nạp tiền /
+// Mua combo bằng QR" (chỉ hiện khi nativeLockQR(true)), cũng trên goroutine riêng: trả nil
+// là khoá đã trao cho màn hình khoá web và nativeLockClose đã được gọi.
+func nativeLockStart(machineCode string, submit func(username, password string) error, moQR func() error) bool {
 	log.Printf("[ui] khởi động, máy đã chạy %ds", int(systemUptime().Seconds()))
 	bootRec.giaoDienBatDau(systemUptime() - time.Since(processStart))
 	if !shouldShowNativeLock(maintenanceMode(), dockAlreadyRunning()) {
 		return false
 	}
 	ready := make(chan struct{})
-	if !startNativeLockThread(machineCode, submit, sync.OnceFunc(func() { close(ready) })) {
+	if !startNativeLockThread(machineCode, submit, moQR, sync.OnceFunc(func() { close(ready) })) {
 		return false
 	}
 	return choNativeLockHien(ready, nativeLockReadyWait)
@@ -156,6 +158,19 @@ func nativeLockClose() {
 // nâng mình lên, không giành bàn phím nữa, cho tới nativeLockClose. SetLoggedIn dùng quãng
 // đó để hiện thanh điều khiển lên trên nó trước khi nó đóng.
 func nativeLockRelease() { nativeState.Store(nlDaTra) }
+
+// nativeLockConDung: màn khoá native đang dựng hoặc đang giữ khoá, tức còn có thể hiện ra.
+func nativeLockConDung() bool {
+	st := nativeState.Load()
+	return st == nlChoHien || st == nlGiuKhoa
+}
+
+// nativeQRSan: máy chủ báo nhận nạp/mua bằng QR ở màn hình khoá (kioskqr.go). Màn khoá
+// native đọc ở nhịp kế tiếp rồi hiện hoặc ẩn nút QR; chưa hỏi được thì ẩn.
+var nativeQRSan atomic.Bool
+
+// nativeLockQR bật/tắt nút QR của màn khoá native. Gọi từ đâu cũng được.
+func nativeLockQR(san bool) { nativeQRSan.Store(san) }
 
 // Giao diện web đang khôi phục phiên cũ (giao diện bật lại giữa buổi, RestoreSession):
 // màn khoá native báo "Đang khôi phục phiên…" và không nhận Vào máy, để không có lần
@@ -233,7 +248,7 @@ type nativeFormLayout struct {
 	panel, title                      curtainRect
 	userLabel, userBox, userEdit      curtainRect
 	passLabel, passBox, passEdit      curtainRect
-	button, status                    curtainRect
+	button, qrButton, status          curtainRect
 }
 
 // nativeLayout xếp màn khoá native thành một cột giữa màn hình chính: chữ VNET, "Bạn
@@ -245,10 +260,12 @@ type nativeFormLayout struct {
 //	lineH: chiều cao dòng (tmHeight) của phông ô nhập, đo trên Windows. Ô nhập cao
 //	       đúng một dòng và đặt giữa khung: EDIT một dòng luôn vẽ chữ sát mép trên,
 //	       không tự căn giữa.
+//	coQR:  có nút "Nạp tiền / Mua combo bằng QR" dưới nút "Vào máy". Không có thì qrButton
+//	       rỗng và khung đăng nhập không chừa chỗ cho nó.
 //
 // Màn thấp (1024x600, 800x600) không đủ chỗ thì co đôi các khoảng cách và bỏ dòng "Bạn
 // đang ngồi máy"; vẫn không đủ thì xếp từ sát mép trên xuống.
-func nativeLayout(scr curtainRect, scale float64, lineH int) nativeFormLayout {
+func nativeLayout(scr curtainRect, scale float64, lineH int, coQR bool) nativeFormLayout {
 	px := func(v float64) int { return int(math.Round(v * scale)) }
 	scrW, scrH := scr.right-scr.left, scr.bottom-scr.top
 
@@ -293,6 +310,10 @@ func nativeLayout(scr curtainRect, scale float64, lineH int) nativeFormLayout {
 		L.passBox = trong(44)
 		cach(20)
 		L.button = trong(46)
+		if coQR {
+			cach(10)
+			L.qrButton = trong(42)
+		}
 		cach(8)
 		L.status = trong(60) // ba dòng chữ cao 20: câu lỗi dài của máy chủ vẫn đọc hết
 		y += pad

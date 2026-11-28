@@ -126,6 +126,9 @@ type App struct {
 	// dưới lockMu. Nó và một lần RestoreSession không bao giờ chạy chồng nhau: bên nào
 	// tới trước thì bên kia nhường (nativeSubmit, RestoreSession).
 	nativeDangGui bool
+	// domSan: trang của thanh điều khiển đã nạp xong ít nhất một lần (OnDomReady). Nút QR
+	// của màn khoá native chờ nó trước khi trao khoá cho màn hình khoá web (kioskqr.go).
+	domSan atomic.Bool
 	// startupDone đóng ở cuối Startup. chinhSachSan đóng ở lượt trả lời đầu tiên của
 	// dịch vụ nền, chậm nhất nativeChoChinhSach sau Startup. nativeSubmit chờ cả hai.
 	startupDone  chan struct{}
@@ -379,7 +382,7 @@ func (a *App) doRequestWith(token string, timeout time.Duration, method, path st
 	}
 
 	fullURL := a.GetServerURL() + path
-	log.Printf("[HTTP] %s %s body=%s", method, fullURL, a.safeBody(body))
+	log.Printf("[HTTP] %s %s body=%s", method, logURL(fullURL), a.safeBody(body))
 
 	// Hạn chót gắn vào context để bao cả phần đọc thân trả lời: máy chủ gửi
 	// header rồi treo giữa chừng cũng không giữ được lời gọi.
@@ -414,7 +417,7 @@ func (a *App) doRequestWith(token string, timeout time.Duration, method, path st
 	// khách, khách sau ngồi cùng máy đọc được. Trả lời đăng nhập mang access/refresh
 	// token (dùng được phiên và số dư của người trước), các trả lời khác mang thông tin
 	// hội viên và nội dung chat. Lỗi thì logBody ghi bản đã che, ở hai nhánh dưới.
-	log.Printf("[HTTP] %s %s → %d (%d byte)", method, fullURL, resp.StatusCode, len(bodyBytes))
+	log.Printf("[HTTP] %s %s → %d (%d byte)", method, logURL(fullURL), resp.StatusCode, len(bodyBytes))
 
 	var apiResp APIResponse
 	if err := json.Unmarshal(bodyBytes, &apiResp); err != nil {
@@ -964,6 +967,7 @@ var panelTitles = map[string]string{
 	"order":      "VNET · Gọi món",
 	"support":    "VNET · Hỗ trợ",
 	"topup":      "VNET · Nạp tiền",
+	"combo":      "VNET · Mua combo",
 	"attendance": "VNET · Điểm danh",
 	"feedback":   "VNET · Đánh giá",
 	"games":      "VNET · Game",
@@ -1138,7 +1142,7 @@ func (a *App) OpenWindow(mode string) error {
 		return nil
 	}
 	switch mode {
-	case "order", "support", "topup", "attendance", "feedback", "games", "prewarm":
+	case "order", "support", "topup", "combo", "attendance", "feedback", "games", "prewarm":
 	default:
 		return fmt.Errorf("cửa sổ %q không hợp lệ", mode)
 	}
@@ -1592,6 +1596,30 @@ func (a *App) PayOrderQR(orderID string) (string, error) {
 // thì giữ nguyên, chỉ bỏ mã).
 func (a *App) CancelQRRequest(id string) (string, error) {
 	data, err := a.doRequest("POST", "/api/qr/requests/"+url.PathEscape(id)+"/cancel", nil)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}
+
+// GetQRCombos: các combo hội viên đang ngồi máy mua được bằng QR lúc này, ở đúng máy này.
+// "ready" như GetQRStatus.
+func (a *App) GetQRCombos() (string, error) {
+	data, err := a.doRequest("GET", "/api/qr/combos?machine_code="+url.QueryEscape(a.machineCode), nil)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
+}
+
+// RequestComboQR tạo mã QR mua combo này cho hội viên đang ngồi máy. Cùng dạng trả lời
+// với RequestTopupQR (kèm combo_name); GetQRRequest/CancelQRRequest dùng được cho nó. Tiền
+// về thì máy chủ chuyển ngay phiên đang chạy sang combo và gửi session:started như mọi lần
+// mở phiên — máy trạm không phải làm gì thêm.
+func (a *App) RequestComboQR(comboID string) (string, error) {
+	data, err := a.doRequest("POST", "/api/qr/combos/"+url.PathEscape(comboID), map[string]interface{}{
+		"machine_code": a.machineCode,
+	})
 	if err != nil {
 		return "", err
 	}

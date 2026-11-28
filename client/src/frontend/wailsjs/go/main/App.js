@@ -22,6 +22,10 @@ export function ConfirmDisplayMode() {
   return window['go']['main']['App']['ConfirmDisplayMode']();
 }
 
+export function CancelKioskQR(arg1, arg2) {
+  return window['go']['main']['App']['CancelKioskQR'](arg1, arg2);
+}
+
 export function CreateRoom(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateRoom'](arg1, arg2, arg3);
 }
@@ -54,6 +58,14 @@ export function GetFeatureFlags() {
   return window['go']['main']['App']['GetFeatureFlags']();
 }
 
+export function GetKioskQR(arg1, arg2) {
+  return window['go']['main']['App']['GetKioskQR'](arg1, arg2);
+}
+
+export function GetKioskQROptions() {
+  return window['go']['main']['App']['GetKioskQROptions']();
+}
+
 export function GetBootTime() {
   return window['go']['main']['App']['GetBootTime']();
 }
@@ -68,6 +80,10 @@ export function GetMachineCode() {
 
 export function GetMyOrders() {
   return window['go']['main']['App']['GetMyOrders']();
+}
+
+export function GetQRCombos() {
+  return window['go']['main']['App']['GetQRCombos']();
 }
 
 export function GetMemberInfo() {
@@ -192,6 +208,14 @@ export function PlaceOrder(arg1) {
 
 export function ReportUIError(arg1, arg2, arg3) {
   return window['go']['main']['App']['ReportUIError'](arg1, arg2, arg3);
+}
+
+export function RequestComboQR(arg1) {
+  return window['go']['main']['App']['RequestComboQR'](arg1);
+}
+
+export function RequestKioskQR(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['RequestKioskQR'](arg1, arg2, arg3, arg4, arg5);
 }
 
 export function RequestTopup(arg1) {

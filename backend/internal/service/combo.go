@@ -131,6 +131,9 @@ type PurchaseComboRequest struct {
 	// Món tặng nhân viên chọn lúc bán. Không gửi = món mặc định của gói; "" =
 	// khách không lấy. Số lượng luôn theo gói.
 	GiftProductID *string `json:"gift_product_id"`
+	// MatKhauBam: tài khoản khách tạo theo gói dùng mật khẩu đã băm này thay vì sinh
+	// mật khẩu mới (mua bằng QR ở màn hình khoá: máy trạm đã giữ bản rõ). Không nhận từ JSON.
+	MatKhauBam string `json:"-"`
 }
 
 type ActivateComboRequest struct {
@@ -702,13 +705,16 @@ func (s *ComboService) Purchase(comboID string, req *PurchaseComboRequest, userI
 			}
 		}
 
-		randomPass, err := sixDigitPassword()
-		if err != nil {
-			tx.Rollback()
-			return nil, err
+		passHash := req.MatKhauBam
+		if passHash == "" {
+			randomPass, err := sixDigitPassword()
+			if err != nil {
+				tx.Rollback()
+				return nil, err
+			}
+			generatedPassword = randomPass
+			passHash, _ = utils.HashPassword(randomPass)
 		}
-		generatedPassword = randomPass
-		passHash, _ := utils.HashPassword(randomPass)
 
 		member := model.Member{
 			Username:     memberCode,

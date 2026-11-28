@@ -11,7 +11,9 @@ func systemUptime() time.Duration { return 0 }
 
 func dockAlreadyRunning() bool { return false }
 
-func startNativeLockThread(string, func(string, string) error, func()) bool { return false }
+func startNativeLockThread(string, func(string, string) error, func() error, func()) bool {
+	return false
+}
 
 func postNativeLockClose() {}
 

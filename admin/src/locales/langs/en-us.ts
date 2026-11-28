@@ -694,6 +694,7 @@ const local: App.I18n.Schema = {
       selfCreated: 'Customer',
       forTopup: 'Top-up',
       forOrder: 'Order payment',
+      forCombo: 'Combo purchase',
       qrSearchPlaceholder: 'Code, order, member',
       qrStatuses: {
         pending: 'Waiting',
