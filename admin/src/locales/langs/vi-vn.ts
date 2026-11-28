@@ -763,7 +763,7 @@ const local: App.I18n.Schema = {
       reasonRequired: 'Phải ghi lý do',
       overridden: 'Đã ghi nhận miễn trừ',
       deleteConfirm: 'Xoá khung giờ giới nghiêm {day}?',
-      note: 'Bộ cưỡng chế chạy theo chu kỳ: tới giờ cấm, hội viên vị thành niên đang chơi sẽ bị trả máy tự động.',
+      note: 'Bộ cưỡng chế chạy theo chu kỳ: tới giờ cấm hoặc hết giờ chơi trong ngày, hội viên vị thành niên đang chơi sẽ bị trả máy tự động. Máy trạm hiện thông báo báo trước khoảng 10 phút.',
       days: {
         '0': 'Chủ nhật',
         '1': 'Thứ 2',

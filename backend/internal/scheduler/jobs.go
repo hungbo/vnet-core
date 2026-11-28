@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"log"
 	"sync/atomic"
 	"time"
@@ -104,7 +105,10 @@ func Register(s *Scheduler, db *gorm.DB, wsHub *hub.Hub, sessions *service.Sessi
 	s.Add(Job{
 		Name:     "curfew:enforce",
 		Interval: time.Minute,
-		Run:      func(ctx context.Context) error { return curfew.EnforceNow(sessions, wsHub) },
+		// Trả máy trước, rồi mới báo trước cho những ai sắp bị trả.
+		Run: func(ctx context.Context) error {
+			return errors.Join(curfew.EnforceNow(sessions, wsHub), curfew.WarnUpcoming(wsHub))
+		},
 	})
 	s.Add(Job{
 		Name:     "members:refresh-tier",

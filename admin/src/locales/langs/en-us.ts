@@ -763,7 +763,7 @@ const local: App.I18n.Schema = {
       reasonRequired: 'A reason is required',
       overridden: 'Override recorded',
       deleteConfirm: 'Delete the {day} curfew window?',
-      note: 'The enforcer runs on a schedule: when curfew starts, minors still playing are signed off automatically.',
+      note: 'The enforcer runs on a schedule: when curfew starts or the daily limit runs out, minors still playing are signed off automatically. The workstation shows a warning about 10 minutes beforehand.',
       days: {
         '0': 'Sun',
         '1': 'Mon',

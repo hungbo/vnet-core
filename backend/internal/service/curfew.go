@@ -15,6 +15,9 @@ import (
 type CurfewService struct {
 	db    *gorm.DB
 	audit *AuditService
+	// warned ghi những lời báo trước đã gửi, khoá "<phiên>|<lý do>". Chỉ tác vụ
+	// curfew:enforce (một goroutine) đọc và ghi nó, nên không cần khoá.
+	warned map[string]bool
 }
 
 func NewCurfewService(db *gorm.DB, audit *AuditService) *CurfewService {
@@ -538,6 +541,153 @@ func (s *CurfewService) EnforceNow(sessions *SessionService, wsHub *hub.Hub) err
 				"max_minor_hours": policy.MaxMinorHours,
 			},
 		})
+	}
+	return nil
+}
+
+// curfewWarnBefore là số phút báo trước cho khách vị thành niên trước khi
+// EnforceNow trả máy: đủ để lưu game, thoát trận.
+const curfewWarnBefore = 10
+
+type curfewWarning struct {
+	reason  string // cùng tên lý do với curfew:enforced
+	title   string
+	message string
+}
+
+// coveringPolicy là ActivePolicy trên danh sách đã đọc sẵn, bỏ qua dòng đã
+// được miễn trừ: đúng điều kiện để EnforceNow trả máy lúc at.
+func (s *CurfewService) coveringPolicy(policies []model.CurfewPolicy, at time.Time) *model.CurfewPolicy {
+	clock := at.Format("15:04:05")
+	for i := range policies {
+		p := &policies[i]
+		if p.IsActive && p.DayOfWeek == int(at.Weekday()) &&
+			withinCurfew(clock, p.CurfewStart, p.CurfewEnd) && !s.overridden(p, at) {
+			return p
+		}
+	}
+	return nil
+}
+
+// upcomingWindow trả về khung giờ cấm sẽ bắt đầu trong curfewWarnBefore phút
+// tới và số phút còn lại (làm tròn lên). Dò từng phút thay vì tính giờ, để
+// khung vắt qua nửa đêm, dòng của hôm sau bắt đầu từ 00:00 và miễn trừ theo
+// ngày đều ra đúng như lúc cưỡng chế.
+func (s *CurfewService) upcomingWindow(policies []model.CurfewPolicy, at time.Time) (*model.CurfewPolicy, int) {
+	if s.coveringPolicy(policies, at) != nil {
+		return nil, 0 // đã trong khung: EnforceNow trả máy, không còn gì để báo
+	}
+	for i := 1; i <= curfewWarnBefore; i++ {
+		if p := s.coveringPolicy(policies, at.Add(time.Duration(i)*time.Minute)); p != nil {
+			return p, i
+		}
+	}
+	return nil, 0
+}
+
+// curfewWarningFor chọn lời báo trước cho một khách vị thành niên đang chơi:
+// khung giờ cấm sắp tới (windowMin phút nữa) hay trần giờ chơi trong ngày sắp
+// hết, cái nào tới trước thì báo cái đó. dayPolicy chỉ được truyền khi có trần
+// giờ và chưa miễn trừ. Trả nil khi chưa có gì sắp xảy ra.
+func curfewWarningFor(window *model.CurfewPolicy, windowMin int, dayPolicy *model.CurfewPolicy, played int) *curfewWarning {
+	capLeft := 0
+	if dayPolicy != nil {
+		capLeft = dayPolicy.MaxMinorHours*60 - played
+	}
+	capSoon := capLeft > 0 && capLeft <= curfewWarnBefore
+
+	if window != nil && (!capSoon || windowMin <= capLeft) {
+		return &curfewWarning{
+			reason: "curfew_window",
+			title:  "Sắp tới giờ giới nghiêm",
+			message: fmt.Sprintf("Khách dưới 18 tuổi không được chơi từ %s đến %s. Máy sẽ tự trả sau khoảng %d phút, hãy lưu game trước.",
+				gioNganGon(window.CurfewStart), gioNganGon(window.CurfewEnd), windowMin),
+		}
+	}
+	if capSoon {
+		return &curfewWarning{
+			reason: "max_minor_hours",
+			title:  "Sắp hết giờ chơi trong ngày",
+			message: fmt.Sprintf("Khách dưới 18 tuổi chỉ được chơi %d giờ mỗi ngày. Máy sẽ tự trả sau khoảng %d phút, hãy lưu game trước.",
+				dayPolicy.MaxMinorHours, capLeft),
+		}
+	}
+	return nil
+}
+
+// WarnUpcoming báo trước cho khách vị thành niên đang chơi khi EnforceNow sắp
+// trả máy của họ. Nó gửi đúng lệnh remote:message mà nút "Gửi thông báo" ở quầy
+// dùng, nên máy trạm hiện lời báo trong hộp thông báo sẵn có, không cần bản
+// client mới. Mỗi phiên nhận một lần cho mỗi lý do; máy chưa nối WebSocket thì
+// phút sau gửi lại.
+func (s *CurfewService) WarnUpcoming(wsHub *hub.Hub) error {
+	at := utils.VietnamTime()
+
+	var policies []model.CurfewPolicy
+	if err := s.db.Where("is_active = ?", true).Find(&policies).Error; err != nil {
+		return err
+	}
+	window, windowMin := s.upcomingWindow(policies, at)
+
+	dayPolicy, err := s.TodayPolicy(at)
+	if err != nil {
+		return err
+	}
+	if dayPolicy != nil && (dayPolicy.MaxMinorHours <= 0 || s.overridden(dayPolicy, at)) {
+		dayPolicy = nil
+	}
+
+	still := map[string]bool{}
+	defer func() { s.warned = still }()
+	if window == nil && dayPolicy == nil {
+		return nil
+	}
+
+	var active []model.MachineSession
+	if err := s.db.Where("is_active = ? AND member_id IS NOT NULL", true).Find(&active).Error; err != nil {
+		return err
+	}
+	for _, sess := range active {
+		var member model.Member
+		if err := s.db.Where("id = ?", *sess.MemberID).First(&member).Error; err != nil {
+			continue
+		}
+		if !IsMinor(&member, at) {
+			continue
+		}
+
+		played := 0
+		if dayPolicy != nil {
+			played = s.MinutesPlayedToday(member.ID, at)
+		}
+		w := curfewWarningFor(window, windowMin, dayPolicy, played)
+		if w == nil {
+			continue
+		}
+		key := sess.ID + "|" + w.reason
+		if s.warned[key] {
+			still[key] = true
+			continue
+		}
+
+		machineCode := ""
+		s.db.Model(&model.Machine{}).Where("id = ?", sess.MachineID).
+			Pluck("machine_code", &machineCode)
+		if machineCode == "" {
+			continue
+		}
+		err := wsHub.SendToMachine(machineCode, hub.Event{
+			Type: "remote:message",
+			Data: map[string]interface{}{
+				"machine_id":   sess.MachineID,
+				"machine_code": machineCode,
+				"action":       "message",
+				"payload":      map[string]interface{}{"title": w.title, "message": w.message},
+			},
+		})
+		if err == nil {
+			still[key] = true
+		}
 	}
 	return nil
 }
