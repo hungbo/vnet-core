@@ -51,6 +51,8 @@ type clientPolicy struct {
 	// Alt+K đóng mọi ứng dụng đang hiện cửa sổ (closeapps.go) trừ CloseExclude ("discord,steam").
 	CloseHotkey  bool   `json:"close_hotkey,omitempty"`
 	CloseExclude string `json:"close_exclude,omitempty"`
+	// Các đường mạng khách chọn được (networkline.go), mỗi dòng "Tên=IP gateway", dòng đầu là đường mặc định; rỗng = tắt.
+	NetworkLines string `json:"network_lines,omitempty"`
 }
 
 func defaultClientPolicy() clientPolicy {
@@ -90,6 +92,7 @@ func normalizePolicy(p clientPolicy) clientPolicy {
 	p.Wallpapers = strings.Join(danhSachHinhNen(p.Wallpapers), "\n")
 	p.WallpaperIntervalSeconds = khoangTrinhChieuMay(p.WallpaperIntervalSeconds)
 	p.StartupApps = strings.Join(danhSachUngDungKhoiDong(p.StartupApps), "\n")
+	p.NetworkLines = chuoiDuongMang(danhSachDuongMang(p.NetworkLines))
 	var exclude []string
 	for n := range danhSachLoaiTruDong(p.CloseExclude) {
 		exclude = append(exclude, n)
@@ -181,6 +184,9 @@ type uiStatus struct {
 	// Ứng dụng đang ở trên cùng (tên tệp .exe). nil = giao diện không đọc được; con trỏ tới ""
 	// = biết chắc là chưa có cửa sổ nào. Cùng lý do với Display.
 	App *string `json:"app,omitempty"`
+
+	// Gateway của đường mạng khách đang muốn dùng (networkline.go); rỗng = đường mặc định.
+	Line string `json:"line,omitempty"`
 }
 
 // uiLinkMsgMax là cỡ bộ đệm đọc một thông điệp trên kênh dịch vụ ↔ giao diện, ở cả hai đầu. Chính sách chạy được tới vài
@@ -192,6 +198,8 @@ const uiLinkMsgMax = 64 << 10
 type svcReply struct {
 	OfflineLock bool         `json:"offline_lock"`
 	Policy      clientPolicy `json:"policy"`
+	// Lỗi của lần đổi đường mạng gần nhất; rỗng là không lỗi.
+	LineErr string `json:"line_err,omitempty"`
 }
 
 type superviseAction int

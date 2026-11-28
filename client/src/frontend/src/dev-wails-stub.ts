@@ -139,6 +139,12 @@ const devDiemDanh = (() => {
 	return { checked_in_today: false, streak_days: 4, next_reward: 2000, streak_every: 7, last_checkin: '2026-11-02' }
 })()
 
+const DEV_NETWORK_LINES = [
+	{ name: 'VNPT', gateway: '192.168.1.1' },
+	{ name: 'Viettel', gateway: '192.168.1.3' },
+]
+const devNetLine = { current: '192.168.1.1', want: '', error: '' }
+
 const DEV_DISPLAY_BASELINE = { width: 1920, height: 1080, hz: 60 }
 const devDisplay = {
 	current: { ...DEV_DISPLAY_BASELINE },
@@ -371,6 +377,32 @@ export function installDevWailsStub() {
 				HideDock: () => { console.info('[dev-stub] HideDock'); return ok(undefined) },
 				Logout: () => ok(''),
 				GetBootTime: () => ok(1700000000),
+
+				// ?netline=off → ẩn mục Đổi đường mạng · ?netline=fail → dịch vụ nền báo lỗi khi đổi
+				GetNetworkLines: () => {
+					const mode = new URLSearchParams(location.search).get('netline')
+					return ok(JSON.stringify({
+						supported: mode !== 'off',
+						service: true,
+						lines: DEV_NETWORK_LINES,
+						current: devNetLine.current,
+						want: devNetLine.want,
+						error: devNetLine.error,
+					}))
+				},
+				SetNetworkLine: (gateway: string) => {
+					if (!DEV_NETWORK_LINES.some(l => l.gateway === gateway))
+						return Promise.reject('đường mạng này không có trong danh sách của quán')
+					devNetLine.want = gateway
+					devNetLine.error = ''
+					// Giống dịch vụ nền: đổi ở nhịp báo cáo kế, khoảng hai giây sau.
+					setTimeout(() => {
+						if (new URLSearchParams(location.search).get('netline') === 'fail')
+							devNetLine.error = 'route change không đổi được gateway sang ' + gateway
+						else devNetLine.current = gateway
+					}, 2000)
+					return ok(undefined)
+				},
 
 				// ?display=unsupported → supported=false (phần bị ẩn) · ?display=error → lỗi
 				GetDisplayInfo: () => {

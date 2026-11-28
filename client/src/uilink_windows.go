@@ -105,7 +105,8 @@ func serveUIPipe(h windows.Handle, sup *uiSupervisor) {
 			ghiDaDung(daDungFilePath(), time.Now(), systemUptime())
 		}
 		pol := currentPolicy()
-		out, _ := json.Marshal(svcReply{OfflineLock: sup.offlineLock(now, pol), Policy: pol})
+		lineErr := duongMangDichVu.dongBo(st, pol)
+		out, _ := json.Marshal(svcReply{OfflineLock: sup.offlineLock(now, pol), Policy: pol, LineErr: lineErr})
 		if err := windows.WriteFile(h, out, &n, nil); err != nil {
 			return
 		}

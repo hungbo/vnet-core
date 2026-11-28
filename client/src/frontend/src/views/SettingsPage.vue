@@ -72,6 +72,8 @@
 
 			<DisplaySettings />
 
+			<NetworkLineSettings />
+
 			<section class="settings-card">
 				<h4>Cập nhật ứng dụng</h4>
 
@@ -107,6 +109,7 @@ import { ArrowLeft } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useSessionStore } from '../stores/session.store'
 import DisplaySettings from '../components/DisplaySettings.vue'
+import NetworkLineSettings from '../components/NetworkLineSettings.vue'
 
 declare const window: any
 const api = () => window.go?.main?.App
