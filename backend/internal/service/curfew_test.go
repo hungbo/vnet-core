@@ -195,18 +195,37 @@ func TestCurfewService_CheckStart_BlocksMinorDuringCurfew(t *testing.T) {
 	require.Error(t, err)
 	// Câu này hiện thẳng lên màn hình khoá của khách nên phải là tiếng Việt,
 	// và chỉ nêu giờ-phút chứ không kèm giây như cột time lưu trong database.
-	assert.Contains(t, err.Error(), "khung giờ cấm")
-	assert.Contains(t, err.Error(), "vị thành niên")
+	assert.Contains(t, err.Error(), "giờ giới nghiêm")
+	assert.Contains(t, err.Error(), "từ 22:00 đến 06:00")
 	assert.NotContains(t, err.Error(), ":00:00", "không hiện phần giây cho người đọc")
 }
 
-func TestCurfewService_CheckStart_AllowsAdult(t *testing.T) {
-	db, _ := newMockDB(t)
+func TestCurfewService_CheckStart_BlocksAdultDuringCurfew(t *testing.T) {
+	db, mock := newMockDB(t)
 	svc := NewCurfewService(db, NewAuditService(db))
 
 	at := time.Date(2026, 8, 21, 23, 0, 0, 0, time.UTC)
 	born := time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC)
 
-	// No policy lookup happens at all for an adult.
+	// Giờ giới nghiêm áp cho mọi khách, kể cả người lớn.
+	mock.ExpectQuery(`SELECT \* FROM "curfew_policies" WHERE is_active = \$1 AND day_of_week = \$2`).
+		WithArgs(true, int(at.Weekday())).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "curfew_start", "curfew_end", "is_active"}).
+			AddRow("c1", "22:00:00", "06:00:00", true))
+	require.Error(t, svc.CheckStart(&model.Member{DateOfBirth: &born}, at))
+}
+
+func TestCurfewService_CheckStart_AllowsAdultOutsideCurfew(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := NewCurfewService(db, NewAuditService(db))
+
+	at := time.Date(2026, 8, 21, 15, 0, 0, 0, time.UTC)
+	born := time.Date(1990, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	mock.ExpectQuery(`SELECT \* FROM "curfew_policies" WHERE is_active = \$1 AND day_of_week = \$2`).
+		WithArgs(true, int(at.Weekday())).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "curfew_start", "curfew_end", "is_active"}).
+			AddRow("c1", "22:00:00", "06:00:00", true))
+	// Người lớn không bị trần giờ trong ngày: không tra thêm gì.
 	assert.NoError(t, svc.CheckStart(&model.Member{DateOfBirth: &born}, at))
 }

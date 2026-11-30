@@ -357,21 +357,21 @@ func gioNganGon(gio string) string {
 
 // CheckStart reports whether a member may begin a session right now.
 func (s *CurfewService) CheckStart(member *model.Member, at time.Time) error {
-	if !IsMinor(member, at) {
-		return nil
-	}
-
+	// Khung giờ giới nghiêm áp cho MỌI khách (quán đóng máy), không riêng vị
+	// thành niên. Câu này hiện thẳng lên màn hình khoá nên phải là tiếng Việt;
+	// cắt phần giây: cột lưu "22:00:00", người đọc chỉ cần "22:00".
 	policy, err := s.ActivePolicy(at)
 	if err != nil {
 		return err
 	}
 	if policy != nil && !s.overridden(policy, at) {
-		// Câu này hiện thẳng lên màn hình khoá của khách — một bạn 15 tuổi ở
-		// quán net Việt Nam — nên phải là tiếng Việt, giống câu giới hạn giờ
-		// chơi ngay bên dưới. Cắt phần giây: cột lưu "22:00:00", người đọc chỉ
-		// cần "22:00".
-		return fmt.Errorf("đang trong khung giờ cấm: khách vị thành niên không được chơi từ %s đến %s",
+		return fmt.Errorf("đang trong giờ giới nghiêm: không được chơi từ %s đến %s",
 			gioNganGon(policy.CurfewStart), gioNganGon(policy.CurfewEnd))
+	}
+
+	// Trần giờ chơi trong ngày chỉ áp cho vị thành niên.
+	if !IsMinor(member, at) {
+		return nil
 	}
 
 	// Trần giờ chơi trong ngày áp cả ngày, không chỉ trong khung giờ cấm, nên
@@ -485,23 +485,22 @@ func (s *CurfewService) EnforceNow(sessions *SessionService, wsHub *hub.Hub) err
 	}
 
 	var active []model.MachineSession
-	if err := s.db.Where("is_active = ? AND member_id IS NOT NULL", true).Find(&active).Error; err != nil {
+	if err := s.db.Where("is_active = ?", true).Find(&active).Error; err != nil {
 		return err
 	}
 
 	for _, sess := range active {
+		// Khung giờ giới nghiêm trả máy MỌI khách; trần giờ trong ngày chỉ trả
+		// máy khách vị thành niên.
 		var member model.Member
-		if err := s.db.Where("id = ?", *sess.MemberID).First(&member).Error; err != nil {
-			continue
-		}
-		if !IsMinor(&member, at) {
-			continue
-		}
+		minor := sess.MemberID != nil &&
+			s.db.Where("id = ?", *sess.MemberID).First(&member).Error == nil &&
+			IsMinor(&member, at)
 
 		policy := windowPolicy
 		reason := "curfew_window"
 		if policy == nil {
-			if s.MinutesPlayedToday(member.ID, at) < dayPolicy.MaxMinorHours*60 {
+			if !minor || s.MinutesPlayedToday(member.ID, at) < dayPolicy.MaxMinorHours*60 {
 				continue
 			}
 			policy = dayPolicy
@@ -545,12 +544,28 @@ func (s *CurfewService) EnforceNow(sessions *SessionService, wsHub *hub.Hub) err
 	return nil
 }
 
-// curfewWarnBefore là số phút báo trước cho khách vị thành niên trước khi
-// EnforceNow trả máy: đủ để lưu game, thoát trận.
-const curfewWarnBefore = 10
+// curfewWarnMarks là các mốc báo trước (phút) cho khách vị thành niên trước khi
+// EnforceNow trả máy, từ xa tới gần. Mốc đầu cũng là tầm dò xa nhất.
+var curfewWarnMarks = []int{30, 15, 10, 5}
+
+// curfewWarnBefore là tầm báo trước xa nhất (mốc đầu của curfewWarnMarks).
+var curfewWarnBefore = curfewWarnMarks[0]
+
+// curfewWarnMark trả về mốc báo ứng với số phút còn lại: mốc nhỏ nhất còn >=
+// left. Khách nhận một lời báo cho mỗi mốc, kể cả khi tác vụ trễ vài phút.
+func curfewWarnMark(left int) int {
+	mark := curfewWarnMarks[0]
+	for _, m := range curfewWarnMarks {
+		if left <= m {
+			mark = m
+		}
+	}
+	return mark
+}
 
 type curfewWarning struct {
 	reason  string // cùng tên lý do với curfew:enforced
+	left    int    // số phút còn lại trước khi trả máy
 	title   string
 	message string
 }
@@ -599,14 +614,15 @@ func curfewWarningFor(window *model.CurfewPolicy, windowMin int, dayPolicy *mode
 	if window != nil && (!capSoon || windowMin <= capLeft) {
 		return &curfewWarning{
 			reason: "curfew_window",
+			left:   windowMin,
 			title:  "Sắp tới giờ giới nghiêm",
-			message: fmt.Sprintf("Khách dưới 18 tuổi không được chơi từ %s đến %s. Máy sẽ tự trả sau khoảng %d phút, hãy lưu game trước.",
-				gioNganGon(window.CurfewStart), gioNganGon(window.CurfewEnd), windowMin),
+			message: curfewWindowMessage(window, windowMin),
 		}
 	}
 	if capSoon {
 		return &curfewWarning{
 			reason: "max_minor_hours",
+			left:   capLeft,
 			title:  "Sắp hết giờ chơi trong ngày",
 			message: fmt.Sprintf("Khách dưới 18 tuổi chỉ được chơi %d giờ mỗi ngày. Máy sẽ tự trả sau khoảng %d phút, hãy lưu game trước.",
 				dayPolicy.MaxMinorHours, capLeft),
@@ -615,10 +631,30 @@ func curfewWarningFor(window *model.CurfewPolicy, windowMin int, dayPolicy *mode
 	return nil
 }
 
-// WarnUpcoming báo trước cho khách vị thành niên đang chơi khi EnforceNow sắp
-// trả máy của họ. Nó gửi đúng lệnh remote:message mà nút "Gửi thông báo" ở quầy
+// curfewNoticeForAll là lời báo khung giờ giới nghiêm sắp tới cho khách không
+// phải vị thành niên (người lớn, khách vãng lai): máy của họ không bị trả.
+func curfewNoticeForAll(window *model.CurfewPolicy, windowMin int) *curfewWarning {
+	if window == nil {
+		return nil
+	}
+	return &curfewWarning{
+		reason: "curfew_window",
+		left:   windowMin,
+		title:  "Sắp tới giờ giới nghiêm",
+		message: curfewWindowMessage(window, windowMin),
+	}
+}
+
+// curfewWindowMessage là lời báo giờ giới nghiêm sắp tới, giống nhau cho mọi khách.
+func curfewWindowMessage(window *model.CurfewPolicy, windowMin int) string {
+	return fmt.Sprintf("Còn khoảng %d phút nữa tới giờ giới nghiêm (%s đến %s), máy sẽ tự động thoát và không đăng nhập lại được nữa.",
+		windowMin, gioNganGon(window.CurfewStart), gioNganGon(window.CurfewEnd))
+}
+
+// WarnUpcoming báo trước giờ giới nghiêm cho mọi máy đang chơi, và báo trả máy
+// cho khách vị thành niên khi EnforceNow sắp trả máy của họ. Nó gửi đúng lệnh remote:message mà nút "Gửi thông báo" ở quầy
 // dùng, nên máy trạm hiện lời báo trong hộp thông báo sẵn có, không cần bản
-// client mới. Mỗi phiên nhận một lần cho mỗi lý do; máy chưa nối WebSocket thì
+// client mới. Mỗi phiên nhận một lần cho mỗi lý do ở mỗi mốc 30, 15, 10, 5 phút; máy chưa nối WebSocket thì
 // phút sau gửi lại.
 func (s *CurfewService) WarnUpcoming(wsHub *hub.Hub) error {
 	at := utils.VietnamTime()
@@ -644,27 +680,32 @@ func (s *CurfewService) WarnUpcoming(wsHub *hub.Hub) error {
 	}
 
 	var active []model.MachineSession
-	if err := s.db.Where("is_active = ? AND member_id IS NOT NULL", true).Find(&active).Error; err != nil {
+	if err := s.db.Where("is_active = ?", true).Find(&active).Error; err != nil {
 		return err
 	}
 	for _, sess := range active {
+		// Mọi máy đang chơi (kể cả khách vãng lai, người lớn) đều nhận lời báo
+		// khung giờ giới nghiêm; riêng khách vị thành niên nhận lời báo bị trả máy
+		// và cả lời báo hết giờ chơi trong ngày.
 		var member model.Member
-		if err := s.db.Where("id = ?", *sess.MemberID).First(&member).Error; err != nil {
-			continue
-		}
-		if !IsMinor(&member, at) {
-			continue
-		}
+		minor := sess.MemberID != nil &&
+			s.db.Where("id = ?", *sess.MemberID).First(&member).Error == nil &&
+			IsMinor(&member, at)
 
-		played := 0
-		if dayPolicy != nil {
-			played = s.MinutesPlayedToday(member.ID, at)
+		var w *curfewWarning
+		if minor {
+			played := 0
+			if dayPolicy != nil {
+				played = s.MinutesPlayedToday(member.ID, at)
+			}
+			w = curfewWarningFor(window, windowMin, dayPolicy, played)
+		} else {
+			w = curfewNoticeForAll(window, windowMin)
 		}
-		w := curfewWarningFor(window, windowMin, dayPolicy, played)
 		if w == nil {
 			continue
 		}
-		key := sess.ID + "|" + w.reason
+		key := fmt.Sprintf("%s|%s|%d", sess.ID, w.reason, curfewWarnMark(w.left))
 		if s.warned[key] {
 			still[key] = true
 			continue

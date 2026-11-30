@@ -27,8 +27,12 @@ func TestUpcomingWindow(t *testing.T) {
 	require.NotNil(t, p)
 	assert.Equal(t, 3, min)
 
-	p, _ = svc.upcomingWindow(policies, fri(21, 45, 0))
-	assert.Nil(t, p, "còn 15 phút: chưa báo")
+	p, min = svc.upcomingWindow(policies, fri(21, 45, 0))
+	require.NotNil(t, p)
+	assert.Equal(t, 15, min)
+
+	p, _ = svc.upcomingWindow(policies, fri(21, 29, 0))
+	assert.Nil(t, p, "còn 31 phút: chưa báo")
 
 	p, _ = svc.upcomingWindow(policies, fri(22, 5, 0))
 	assert.Nil(t, p, "đã trong khung: EnforceNow trả máy, không báo nữa")
@@ -60,8 +64,8 @@ func TestCurfewWarningFor(t *testing.T) {
 	w := curfewWarningFor(window, 7, nil, 0)
 	require.NotNil(t, w)
 	assert.Equal(t, "curfew_window", w.reason)
-	assert.Contains(t, w.message, "từ 22:00 đến 06:00")
-	assert.Contains(t, w.message, "khoảng 7 phút")
+	assert.Contains(t, w.message, "(22:00 đến 06:00), máy sẽ tự động thoát")
+	assert.Contains(t, w.message, "Còn khoảng 7 phút")
 	assert.NotContains(t, w.message, ":00:00", "không hiện phần giây")
 
 	w = curfewWarningFor(nil, 0, day, 112)
@@ -70,7 +74,10 @@ func TestCurfewWarningFor(t *testing.T) {
 	assert.Contains(t, w.message, "2 giờ mỗi ngày")
 	assert.Contains(t, w.message, "khoảng 8 phút")
 
-	assert.Nil(t, curfewWarningFor(nil, 0, day, 100), "còn 20 phút: chưa báo")
+	assert.Nil(t, curfewWarningFor(nil, 0, day, 85), "còn 35 phút: chưa báo")
+	w = curfewWarningFor(nil, 0, day, 100)
+	require.NotNil(t, w, "còn 20 phút: báo ở mốc 30")
+	assert.Equal(t, 20, w.left)
 	assert.Nil(t, curfewWarningFor(nil, 0, day, 120), "đã hết giờ: EnforceNow trả máy")
 	assert.Nil(t, curfewWarningFor(nil, 0, nil, 0))
 
@@ -84,4 +91,19 @@ func TestCurfewWarningFor(t *testing.T) {
 	w = curfewWarningFor(window, 5, day, 30) // trần còn 90 phút
 	require.NotNil(t, w)
 	assert.Equal(t, "curfew_window", w.reason)
+}
+
+func TestCurfewWarnMark(t *testing.T) {
+	for left, want := range map[int]int{30: 30, 29: 30, 16: 30, 15: 15, 11: 15, 10: 10, 6: 10, 5: 5, 1: 5} {
+		assert.Equal(t, want, curfewWarnMark(left), "còn %d phút", left)
+	}
+}
+
+func TestCurfewNoticeForAll(t *testing.T) {
+	assert.Nil(t, curfewNoticeForAll(nil, 0))
+	w := curfewNoticeForAll(&model.CurfewPolicy{CurfewStart: "22:00:00", CurfewEnd: "06:00:00"}, 15)
+	require.NotNil(t, w)
+	assert.Equal(t, 15, w.left)
+	assert.Contains(t, w.message, "15 phút")
+	assert.Contains(t, w.message, "22:00 đến 06:00")
 }
