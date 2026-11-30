@@ -6,23 +6,11 @@
 				<el-tag v-if="session.role === 'admin'" type="warning" size="small" effect="dark">Quản trị</el-tag>
 				<el-tag v-else-if="session.role === 'combo'" type="info" size="small" effect="dark">Combo</el-tag>
 			</div>
-			<div class="header-right">
-				<el-badge :value="unreadCount" :hidden="unreadCount === 0" class="notif-badge">
-					<el-button text circle @click="toggleNotif">
-						<el-icon><Bell /></el-icon>
-					</el-button>
-				</el-badge>
-				<el-button text circle @click="$emit('navigate', 'settings')">
-					<el-icon><Setting /></el-icon>
-				</el-button>
-			</div>
 		</header>
 
 		<main class="dash-main">
 			<TimerWidget :role="session.role" :session="session.session" :now="now" :name="session.displayName" />
 			<BalanceDisplay :role="session.role" :memberInfo="session.memberInfo" />
-
-			<NotificationList ref="notifRef" :visible="showNotif" @update:unreadCount="unreadCount = $event" />
 
 			<div class="actions-grid">
 				<button
@@ -37,6 +25,8 @@
 					<span>{{ a.label }}</span>
 				</button>
 			</div>
+
+			<NotificationList />
 		</main>
 
 		<footer class="dash-footer">
@@ -50,7 +40,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Setting, Bell, Timer, Coin, Chicken, ChatDotSquare, Calendar, Star, Trophy, Loading, Ticket } from '@element-plus/icons-vue'
+import { Timer, Connection, Lock, Cpu, Monitor, InfoFilled, Coin, Chicken, ChatDotSquare, Calendar, Star, Trophy, Loading, Ticket } from '@element-plus/icons-vue'
 import { useSessionStore } from '../stores/session.store'
 import { useUiStore } from '../stores/ui.store'
 import TimerWidget from '../components/TimerWidget.vue'
@@ -65,18 +55,8 @@ const emit = defineEmits<{
 const session = useSessionStore()
 const ui = useUiStore()
 const now = ref(Date.now())
-const showNotif = ref(false)
-const unreadCount = ref(0)
-const notifRef = ref<InstanceType<typeof NotificationList> | null>(null)
 
 let timer: number
-
-function toggleNotif() {
-	showNotif.value = !showNotif.value
-	if (showNotif.value) {
-		notifRef.value?.load()
-	}
-}
 
 function handlePlaytime() {
 	ElMessage.info('Phiên quản trị - không tính giờ')
@@ -102,6 +82,13 @@ const ACTIONS = [
 	{ key: 'chat', icon: ChatDotSquare, label: 'Hỗ trợ', color: '#3fb950', run: () => emit('navigate', 'chat') },
 	{ key: 'attendance', icon: Calendar, label: 'Điểm danh', color: '#4c7dff', roles: ['member'], feature: 'attendance_enabled', run: () => emit('navigate', 'attendance') },
 	{ key: 'feedback', icon: Star, label: 'Đánh giá', color: '#d9a441', notRoles: ['admin'], feature: 'feedback_enabled', run: () => emit('navigate', 'feedback') },
+	// Các phần của trang Cài đặt cũ, mỗi phần một ô mở cửa sổ phụ riêng.
+	// `netLines`: chỉ khi quán đặt từ hai đường mạng trở lên.
+	{ key: 'network', icon: Connection, label: 'Đổi đường mạng', color: '#3fb950', netLines: true, run: () => emit('navigate', 'network') },
+	{ key: 'password', icon: Lock, label: 'Đổi mật khẩu', color: '#f0603d', run: () => emit('navigate', 'password') },
+	{ key: 'device', icon: Cpu, label: 'Cấu hình thiết bị', color: '#7b5cff', roles: ['admin'], run: () => emit('navigate', 'device') },
+	{ key: 'display', icon: Monitor, label: 'Màn hình & chuột', color: '#4c7dff', run: () => emit('navigate', 'display') },
+	{ key: 'info', icon: InfoFilled, label: 'Thông tin', color: '#8b949e', run: () => emit('navigate', 'info') },
 ] as const
 
 const visibleActions = computed(() =>
@@ -111,6 +98,7 @@ const visibleActions = computed(() =>
 		if ('notRoles' in a && a.notRoles && a.notRoles.includes(role as never)) return false
 		if ('feature' in a && a.feature && !ui.enabled(a.feature)) return false
 		if ('qrCombo' in a && a.qrCombo && !coComboQR.value) return false
+		if ('netLines' in a && a.netLines && !coDuongMang.value) return false
 		return true
 	})
 )
@@ -118,7 +106,7 @@ const visibleActions = computed(() =>
 // Ô mở cửa sổ phụ: cửa sổ đó hiện lên sau một nhịp (thanh này chạy lại .exe để gõ cửa).
 // Ô vừa bấm quay vòng tới khi cửa sổ lên trước — thanh này mất tiêu điểm — để khách biết
 // máy đã nhận mà không bấm thêm lần nữa. Không thấy mất tiêu điểm thì thôi quay sau hạn.
-const MO_CUA_SO_PHU = new Set(['topup', 'combo', 'order', 'games', 'chat', 'attendance', 'feedback'])
+const MO_CUA_SO_PHU = new Set(['topup', 'combo', 'order', 'games', 'chat', 'attendance', 'feedback', 'network', 'password', 'device', 'display', 'info'])
 const QUAY_TOI_DA_MS = 2500
 const dangMo = ref('')
 let hanQuay: number | undefined
@@ -148,7 +136,16 @@ async function taiComboQR() {
 	} catch { coComboQR.value = false }
 }
 
+// Ô Đổi đường mạng: cùng điều kiện với phần đó ở trang con (Windows + từ hai đường).
+const coDuongMang = ref(false)
+async function taiDuongMang() {
+	try {
+		coDuongMang.value = !!JSON.parse(await (window as any).go?.main?.App?.GetNetworkLines())?.supported
+	} catch { coDuongMang.value = false }
+}
+
 onMounted(() => {
+	taiDuongMang()
 	window.addEventListener('blur', thoiQuay)
 	session.loadData()
 	ui.load()
@@ -266,10 +263,5 @@ onUnmounted(() => {
 	text-align: center;
 	padding: 8px 0;
 	border-top: 1px solid var(--vnet-border);
-}
-
-.notif-badge .el-badge__content {
-	top: 8px;
-	right: 6px;
 }
 </style>

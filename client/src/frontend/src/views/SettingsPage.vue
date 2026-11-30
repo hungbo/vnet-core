@@ -1,16 +1,8 @@
 <template>
 	<div class="settings-page">
-		<!--
-			Ba cột thật, không phải hai nút rồi chèn một <div width:80px> cho cân —
-			cái chèn đó lệch ngay khi nhãn nút đổi độ dài.
-		-->
+		<!-- Mỗi phần chạy trong cửa sổ phụ riêng: không có nút Quay lại, đóng bằng nút X. -->
 		<header class="settings-header">
-			<el-button text @click="$emit('back')">
-				<el-icon><ArrowLeft /></el-icon>
-				Quay lại
-			</el-button>
-			<h3>Cài đặt</h3>
-			<span />
+			<h3>{{ tieuDe }}</h3>
 		</header>
 
 		<div class="settings-body">
@@ -21,7 +13,7 @@
 				ra bốn thanh cuộn lồng nhau, và cái ở ngoài thì không bao giờ
 				cuộn. Khối thường thì cả trang cuộn chung một lần.
 			-->
-			<section class="settings-card">
+			<section v-if="section === 'password'" class="settings-card">
 				<h4>Đổi mật khẩu</h4>
 				<el-form :model="pinForm" label-position="top">
 					<el-form-item label="Mật khẩu cũ">
@@ -48,7 +40,7 @@
 				vụ nền cũng đọc từ đó. Cho sửa ở giao diện nghĩa là hai nguồn cho
 				cùng một giá trị, rồi máy chủ thấy một mã còn dịch vụ khai một mã.
 			-->
-			<section v-if="laQuanTri" class="settings-card">
+			<section v-if="section === 'device' && laQuanTri" class="settings-card">
 				<h4>Cấu hình thiết bị</h4>
 				<el-form label-position="top">
 					<el-form-item label="Địa chỉ server">
@@ -70,11 +62,11 @@
 				</p>
 			</section>
 
-			<DisplaySettings />
+			<DisplaySettings v-if="section === 'display'" />
 
-			<NetworkLineSettings />
+			<NetworkLineSettings v-if="section === 'network'" />
 
-			<section class="settings-card">
+			<section v-if="section === 'info'" class="settings-card">
 				<h4>Cập nhật ứng dụng</h4>
 
 				<p class="update-notes">Đang dùng bản {{ version || '—' }}</p>
@@ -93,19 +85,13 @@
 					<el-button :loading="checking" @click="checkUpdate">Kiểm tra cập nhật</el-button>
 				</div>
 			</section>
-
-			<div class="logout-section">
-				<el-button type="danger" size="large" @click="$emit('logout')">
-					Đăng xuất
-				</el-button>
-			</div>
 		</div>
 	</div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, onMounted } from 'vue'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { useBaoSanSang } from '../utils/panelReady'
 import { ElMessage } from 'element-plus'
 import { useSessionStore } from '../stores/session.store'
 import DisplaySettings from '../components/DisplaySettings.vue'
@@ -114,10 +100,18 @@ import NetworkLineSettings from '../components/NetworkLineSettings.vue'
 declare const window: any
 const api = () => window.go?.main?.App
 
-const emit = defineEmits<{
-	back: []
-	logout: []
-}>()
+// Mỗi ô ở màn chính mở đúng một phần: network | password | device | display | info.
+const props = defineProps<{ section: string }>()
+const TIEU_DE: Record<string, string> = {
+	network: 'Đổi đường mạng',
+	password: 'Đổi mật khẩu',
+	device: 'Cấu hình thiết bị',
+	display: 'Màn hình & chuột',
+	info: 'Thông tin',
+}
+const tieuDe = computed(() => TIEU_DE[props.section] || 'Cài đặt')
+
+const baoSanSang = useBaoSanSang()
 
 const changingPin = ref(false)
 
@@ -176,6 +170,7 @@ async function changePin() {
 }
 
 onMounted(() => {
+	baoSanSang()
 	api().GetServerURL().then((u: string) => { serverUrl.value = u }).catch(() => {})
 	api().GetMachineCode().then((c: string) => { maMay.value = c }).catch(() => {})
 	api().GetVersion().then((v: string) => { version.value = v }).catch(() => {})
@@ -205,22 +200,9 @@ onMounted(() => {
 }
 
 .settings-header {
-	display: grid;
-	grid-template-columns: 1fr auto 1fr;
-	align-items: center;
 	padding: 10px var(--vnet-gap);
 	background: var(--vnet-surface);
 	border-bottom: 1px solid var(--vnet-border);
-}
-
-/* Ô lưới mặc định kéo giãn con hết cột 1fr, nên nút rộng cả cột và chữ "Quay lại"
-   nằm giữa cột chứ không sát mép trái. Nút lùi ra sát mép cửa sổ, đệm trái bằng đúng
-   khoảng lề: mũi tên thẳng hàng với mép các khối bên dưới, nền khi rê chuột không bị
-   cắt. */
-.settings-header > .el-button {
-	justify-self: start;
-	margin-left: calc(-1 * var(--vnet-gap));
-	padding-left: var(--vnet-gap);
 }
 
 .settings-header h3 {
@@ -254,11 +236,5 @@ onMounted(() => {
 	font-weight: 600;
 	color: var(--vnet-text);
 	margin-bottom: 14px;
-}
-
-.logout-section {
-	display: flex;
-	justify-content: center;
-	padding: 16px 0;
 }
 </style>

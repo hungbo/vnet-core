@@ -49,6 +49,7 @@
 			<FeedbackDialog v-else-if="windowMode === 'feedback'" :key="'feedback' + lanMo" standalone />
 			<GameMenu v-else-if="windowMode === 'games'" :key="'games' + lanMo" />
 			<NoticeDialog v-else-if="windowMode === 'notice'" :key="'notice' + lanMo" />
+			<SettingsPage v-else-if="CAI_DAT.includes(windowMode)" :key="windowMode + lanMo" :section="windowMode" />
 			<ChatWidget v-else key="support" fullPage standalone />
 		</KeepAlive>
 	</div>
@@ -76,11 +77,6 @@
 				@logout="handleLogout"
 			/>
 
-			<SettingsPage
-				v-else-if="currentView === 'settings'"
-				@back="currentView = 'dashboard'"
-				@logout="handleLogout"
-			/>
 		</template>
 	</div>
 </template>
@@ -127,7 +123,10 @@ const childReady = ref(false)
 // PANEL_SAN_SANG (utils/panelReady.ts). Hộp thông báo không cần: nó nhỏ và không tải gì.
 const TEN_MAN: Record<string, string> = {
 	order: 'Đồ ăn', support: 'Hỗ trợ', topup: 'Nạp tiền', combo: 'Mua combo', attendance: 'Điểm danh', feedback: 'Đánh giá', games: 'Game',
+	network: 'Đổi đường mạng', password: 'Đổi mật khẩu', device: 'Cấu hình thiết bị', display: 'Màn hình & chuột', info: 'Thông tin',
 }
+// Các phần của trang Cài đặt cũ: mỗi phần một cửa sổ phụ (SettingsPage hiện đúng phần đó).
+const CAI_DAT = ['network', 'password', 'device', 'display', 'info']
 // Màn nào quên báo, hoặc máy chủ treo, thì lớp chờ cũng không che khách quá chừng này.
 const CHO_TOI_DA_MS = 3000
 const dangMo = ref(true)
@@ -149,6 +148,7 @@ provide(PANEL_SAN_SANG, xongCho)
 // trình .exe nữa; bấm lần hai chỉ đánh thức cửa sổ đang chạy.
 const EXTERNAL_WINDOWS: Record<string, string> = {
 	order: 'order', chat: 'support', topup: 'topup', combo: 'combo', attendance: 'attendance', feedback: 'feedback', games: 'games',
+	network: 'network', password: 'password', device: 'device', display: 'display', info: 'info',
 }
 
 function navigateTo(view: string) {

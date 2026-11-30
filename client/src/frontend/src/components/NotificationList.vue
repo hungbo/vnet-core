@@ -1,5 +1,5 @@
 <template>
-	<el-card v-if="visible" shadow="never" class="notif-panel">
+	<el-card shadow="never" class="notif-panel">
 		<template #header>
 			<div class="notif-header">
 				<span>Thông báo</span>
@@ -16,14 +16,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { EventsOn } from '../../wailsjs/runtime/runtime'
 
 declare const window: any
 const api = () => window.go?.main?.App
-
-const props = defineProps<{
-	visible: boolean
-}>()
 
 const emit = defineEmits<{
 	close: []
@@ -79,11 +76,22 @@ async function markAllRead() {
 	} catch { /* ignore */ }
 }
 
+// Khung luôn hiện dưới các ô chức năng: tải ngay khi dựng, và tải lại khi máy chủ
+// đẩy thông báo mới, để khách thấy tin mà không phải bấm gì.
+let boNghe: (() => void) | undefined
+onMounted(() => {
+	load()
+	boNghe = EventsOn('vnet:notification:new', load)
+})
+onUnmounted(() => boNghe?.())
+
 defineExpose({ load })
 </script>
 
 <style scoped>
 .notif-panel {
+	/* Nằm trong cột flex cuộn được của màn chính: không cho co lại thành một vạch. */
+	flex-shrink: 0;
 	width: 100%;
 	max-width: 100%;
 	max-height: 320px;

@@ -975,6 +975,11 @@ var panelTitles = map[string]string{
 	"attendance": "VNET · Điểm danh",
 	"feedback":   "VNET · Đánh giá",
 	"games":      "VNET · Game",
+	"network":    "VNET · Đổi đường mạng",
+	"password":   "VNET · Đổi mật khẩu",
+	"device":     "VNET · Cấu hình thiết bị",
+	"display":    "VNET · Màn hình & chuột",
+	"info":       "VNET · Thông tin",
 	noticeMode:   "VNET · Thông báo",
 }
 
@@ -1146,7 +1151,8 @@ func (a *App) OpenWindow(mode string) error {
 		return nil
 	}
 	switch mode {
-	case "order", "support", "topup", "combo", "attendance", "feedback", "games", "prewarm":
+	case "order", "support", "topup", "combo", "attendance", "feedback", "games", "prewarm",
+		"network", "password", "device", "display", "info":
 	default:
 		return fmt.Errorf("cửa sổ %q không hợp lệ", mode)
 	}
