@@ -182,6 +182,16 @@ func (a *App) SetNetworkLine(gateway string) error {
 	if !coDuongMang(danhSachDuongMang(currentPolicy().NetworkLines), gateway) {
 		return errors.New("đường mạng này không có trong danh sách của quán")
 	}
+	if a.windowMode != "" {
+		// Cửa sổ phụ không nói chuyện với dịch vụ nền: thanh chính đưa đường này vào báo
+		// cáo của nó (panelmsg.go). Ghi cả ở đây để GetNetworkLines của cửa sổ này trả đúng.
+		if err := guiThanhChinh(lenhDoiDuong + gateway); err != nil {
+			return errors.New("không chuyển được lệnh đổi đường mạng: " + err.Error())
+		}
+		datDuongMangMuon(gateway)
+		log.Printf("[đường mạng] %s chọn gateway %s (chuyển cho thanh chính)", a.username, gateway)
+		return nil
+	}
 	if !dangNoiDichVu() {
 		return errors.New("dịch vụ VNET trên máy chưa chạy, không đổi được đường mạng")
 	}

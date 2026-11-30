@@ -245,6 +245,19 @@ func (d *displayCtl) resetIfTouched(redock func()) (changed bool, err error) {
 	return d.restoreBase(redock)
 }
 
+// theoDoi chạy ở thanh chính ngay trước khi mở ô Màn hình & chuột trong cửa sổ phụ. Cửa
+// sổ phụ là tiến trình khác và bị giết lúc hết phiên (closeChildWindows), nên nó không tự
+// trả màn hình về được: thanh chính nhớ mốc TRƯỚC khi khách đổi gì và coi như đã đổi, để
+// lần khoá máy/đăng xuất sau resetIfTouched so lại với mốc (khớp thì không làm gì).
+func (d *displayCtl) theoDoi() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if _, err := d.begin(); err != nil {
+		return
+	}
+	d.touched = true
+}
+
 // restoreBase trả độ phân giải, tần số, tốc độ chuột và độ chính xác con trỏ về mốc;
 // gọi khi đã giữ d.mu. Chưa có mốc hoặc mọi thứ đã đúng mốc thì không làm gì.
 // changed báo ĐỘ PHÂN GIẢI có đổi thật không, để nơi gọi biết cửa sổ cần đo lại.
@@ -425,6 +438,17 @@ func lechManHinh(w, h, mw, mh int) bool {
 // dấu hiệu đủ để rẽ nhánh. Các lệnh cửa sổ của Wails dùng được từ goroutine bất kỳ
 // (OnStartup cũng chạy trong goroutine); ApplyWindowState vốn là phương thức Wails.
 func (a *App) fitWindowToDisplay() {
+	if a.windowMode != "" {
+		// Ô Màn hình & chuột chạy trong cửa sổ phụ: căn lại chính nó, còn thanh chính ở
+		// tiến trình khác thì nhờ nó tự dán lại vào mép phải.
+		if a.ctx != nil {
+			a.canhGiuaPanel(a.ctx, a.panelModeNow())
+		}
+		if err := guiThanhChinh(lenhCanLaiThanh); err != nil {
+			log.Printf("[display] không nhờ được thanh chính căn lại: %v", err)
+		}
+		return
+	}
 	if a.refitFullscreen() {
 		return
 	}

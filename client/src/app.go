@@ -1156,6 +1156,9 @@ func (a *App) OpenWindow(mode string) error {
 	default:
 		return fmt.Errorf("cửa sổ %q không hợp lệ", mode)
 	}
+	if mode == "display" {
+		displays.theoDoi()
+	}
 	return a.spawnWindow(mode)
 }
 

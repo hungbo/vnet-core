@@ -50,6 +50,8 @@ func main() {
 	// cửa thanh đang chạy, thanh đọc cờ trong SecondInstanceData. Khai báo để Parse
 	// không từ chối nó.
 	flag.String("open", "", "mở màn hình trên thanh điều khiển đang chạy: games")
+	// Cửa sổ phụ nhờ thanh chính làm việc của nó theo cùng cách (panelmsg.go).
+	flag.String("dock", "", "lệnh cửa sổ phụ gửi thanh điều khiển đang chạy: line:<gateway> | redock")
 	// Nội dung thông báo của quầy cho --window notice (notice.go): base64 của một Notice.
 	thongBao := flag.String("notice", "", "nội dung hộp thông báo, đi kèm --window notice")
 	flag.Parse()
@@ -180,6 +182,10 @@ func runDock() {
 			// đang phủ kín thì giữ nguyên, màn khoá native thì được đưa lên trước (xem
 			// ShowWindow).
 			OnSecondInstanceLaunch: func(d options.SecondInstanceData) {
+				if lenh := lenhChoThanh(d.Args); lenh != "" {
+					app.nhanLenhCuaSoPhu(lenh)
+					return
+				}
 				if moBangTuThamSo(d.Args) == "games" {
 					app.moMenuGameTuLoiTat()
 					return
@@ -394,6 +400,9 @@ func runChildWindow(mode, thongBao string) {
 	// Mọi màn hình phụ chạy chung MỘT tiến trình (xem App.panelMode). Lần đầu
 	// được gọi là "prewarm": dựng ẩn ngay khi khách đăng nhập, chờ sẵn.
 	app.windowMode = "panel"
+	// Startup của cửa sổ phụ không chạy vòng nền nào, nên chính sách (danh sách đường
+	// mạng của quán) chỉ có từ tệp dịch vụ nền ghi.
+	loadPolicyFile()
 	title := panelTitles[mode]
 	hidden := false
 	if mode == "prewarm" {

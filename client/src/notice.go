@@ -35,6 +35,11 @@ const (
 
 	noticeFlag = "--notice="
 
+	// Cỡ cố định của năm ô Cài đặt (đổi đường mạng, mật khẩu…): vài ô nhập, không cần
+	// 70% màn hình như Nạp tiền hay Hỗ trợ.
+	caiDatW = 520
+	caiDatH = 580
+
 	// Cỡ tối thiểu của cửa sổ phụ (đặt ở runChildWindow).
 	panelMinW = 640
 	panelMinH = 480
@@ -202,6 +207,11 @@ func canhGiuaCoDinh(ctx context.Context, w, h int) {
 func (a *App) canhGiuaPanel(ctx context.Context, mode string) {
 	if mode == noticeMode {
 		canhGiuaCoDinh(ctx, noticeW, noticeH)
+		return
+	}
+	switch mode {
+	case "network", "password", "device", "display", "info":
+		canhGiuaCoDinh(ctx, caiDatW, caiDatH)
 		return
 	}
 	// Vừa là hộp thông báo thì cỡ tối thiểu đã bị hạ; trả về như lúc dựng cửa sổ.
