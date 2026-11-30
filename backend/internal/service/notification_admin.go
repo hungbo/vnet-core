@@ -104,8 +104,20 @@ func (s *NotificationAdminService) Update(id string, req *UpdateNotificationRequ
 	if req.Content != nil {
 		updates["content"] = *req.Content
 	}
+	// Đổi tiêu đề hay nội dung là một tin mới với người nhận: hộp thư của họ giữ bản
+	// sao lúc được gửi, và Dispatch bỏ qua ai đã có trong sổ người nhận. Không xoá sổ
+	// thì sửa rồi bấm Gửi lại chỉ tới hội viên mới đăng ký, còn người cũ không thấy gì.
+	doiNoiDung := (req.Title != nil && *req.Title != n.Title) || (req.Content != nil && *req.Content != n.Content)
 	if len(updates) > 0 {
-		if err := s.db.Model(&n).Updates(updates).Error; err != nil {
+		if err := s.db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&n).Updates(updates).Error; err != nil {
+				return err
+			}
+			if doiNoiDung {
+				return tx.Where("notification_id = ?", id).Delete(&model.NotificationRecipient{}).Error
+			}
+			return nil
+		}); err != nil {
 			return nil, err
 		}
 	}

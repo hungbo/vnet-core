@@ -71,3 +71,43 @@ func TestNotificationAdminService_Dispatch_SkipsAlreadySent(t *testing.T) {
 	assert.Equal(t, 0, count)
 	assert.NoError(t, mock.ExpectationsWereMet())
 }
+
+// Sửa nội dung một thông báo đã gửi rồi bấm Gửi lại từng chỉ tới hội viên mới đăng ký:
+// Dispatch bỏ qua ai đã có trong sổ người nhận. Đổi tiêu đề hay nội dung phải xoá sổ đó.
+func TestNotificationAdminService_Update_DoiNoiDungThiXoaSoNguoiNhan(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := NewNotificationAdminService(db, hub.New(nil), NewAuditService(db))
+
+	mock.ExpectQuery(`SELECT \* FROM "notifications" WHERE id = \$1`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "type", "title", "content"}).AddRow("n1", "info", "test", "cũ"))
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE "notifications" SET`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`DELETE FROM "notification_recipients" WHERE notification_id = \$1`).
+		WithArgs("n1").
+		WillReturnResult(sqlmock.NewResult(0, 3769))
+	mock.ExpectCommit()
+
+	moi := "Khuyến mãi Noel"
+	_, err := svc.Update("n1", &UpdateNotificationRequest{Title: &moi})
+
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Chỉ đổi loại (hoặc lưu lại y nguyên) thì người đã nhận vẫn đúng là đã nhận: giữ sổ.
+func TestNotificationAdminService_Update_KhongDoiNoiDungThiGiuSo(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := NewNotificationAdminService(db, hub.New(nil), NewAuditService(db))
+
+	mock.ExpectQuery(`SELECT \* FROM "notifications" WHERE id = \$1`).
+		WillReturnRows(sqlmock.NewRows([]string{"id", "type", "title", "content"}).AddRow("n1", "info", "test", "cũ"))
+	mock.ExpectBegin()
+	mock.ExpectExec(`UPDATE "notifications" SET`).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+
+	loai, tieuDe, noiDung := "promo", "test", "cũ"
+	_, err := svc.Update("n1", &UpdateNotificationRequest{Type: &loai, Title: &tieuDe, Content: &noiDung})
+
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
