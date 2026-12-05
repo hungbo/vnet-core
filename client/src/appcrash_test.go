@@ -190,3 +190,26 @@ func TestCrashWatch_ImageLeftover(t *testing.T) {
 		t.Fatalf("sự kiện cũ trong image không được gửi: %+v", got)
 	}
 }
+
+// Trường đọc từ máy khách không tin được: không chèn được dòng báo giả, không dài vô hạn, không lộ tên tài khoản Windows.
+func TestCrashFieldsSanitized(t *testing.T) {
+	x := `<Event><System><Provider Name='Application Error'/><EventID>1000</EventID><TimeCreated SystemTime='2026-12-05T07:20:11Z'/><EventRecordID>9</EventRecordID></System><EventData><Data Name='AppName'>a.exe&#10;Nguồn: giả</Data><Data Name='ModuleName'>` + strings.Repeat("m", 500) + `</Data><Data Name='AppPath'>C:\Users\nguyenvana\AppData\Local\Game\a.exe</Data><Data Name='ModulePath'>C:\Users\nguyenvana</Data></EventData></Event>`
+	cs := parseCrashEvents([]byte(x))
+	if len(cs) != 1 || strings.ContainsAny(cs[0].App, "\n\r") || len([]rune(cs[0].Module)) != truongToiDa {
+		t.Fatalf("chưa làm sạch: %+v", cs)
+	}
+	msg, detail := crashMessage(cs[0])
+	if strings.Contains(msg, "\n") || strings.Contains(detail, "nguyenvana") || !strings.Contains(detail, `C:\Users\…\AppData\Local\Game\a.exe`) {
+		t.Fatalf("tin nhắn/chi tiết:\n%q\n%s", msg, detail)
+	}
+	if !strings.Contains(detail, `C:\Users\…`) {
+		t.Fatalf("đường dẫn chỉ có thư mục hồ sơ: %s", detail)
+	}
+	_, d := exitMessage("a.exe", `C:\Users\khach\Desktop\b.exe`, 0xC0000005, time.Minute)
+	if strings.Contains(d, "khach") {
+		t.Fatalf("lộ tên tài khoản: %s", d)
+	}
+	if !laTepHeThong(`\\?\C:\Windows\System32\svchost.exe`) {
+		t.Fatal(`tiền tố \\?\ vẫn là thư mục Windows`)
+	}
+}

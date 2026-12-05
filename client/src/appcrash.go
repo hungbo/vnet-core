@@ -91,7 +91,7 @@ func parseCrashEvents(out []byte) []appCrash {
 			if key == "" && i < len(names) {
 				key = names[i]
 			}
-			f[key] = strings.TrimSpace(d.Value)
+			f[key] = sachTruong(d.Value)
 		}
 		at, _ := time.Parse(time.RFC3339Nano, e.System.TimeCreated.SystemTime)
 		res = append(res, appCrash{
@@ -104,10 +104,45 @@ func parseCrashEvents(out []byte) []appCrash {
 	return res
 }
 
-// laTepHeThong: tệp chạy nằm trong thư mục Windows (explorer, dịch vụ hệ thống…): không phải việc của quán.
+// laTepHeThong: tệp chạy nằm trong thư mục Windows (explorer, dịch vụ hệ thống…): không phải việc của quán. Chỉ để bớt
+// báo thừa: lọt qua thì chỉ là thêm một dòng báo.
 func laTepHeThong(path string) bool {
 	p := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(path), "/", `\`))
+	p = strings.TrimPrefix(strings.TrimPrefix(p, `\\?\`), `\\.\`)
 	return len(p) > 3 && p[1] == ':' && strings.HasPrefix(p[2:], `\windows\`)
+}
+
+// truongToiDa: trường đọc từ nhật ký Windows hay từ tiến trình là dữ liệu của máy khách, không tin được: cắt ngắn.
+const truongToiDa = 260
+
+// sachTruong bỏ ký tự điều khiển (xuống dòng giả dạng một dòng báo khác) và cắt còn truongToiDa ký tự.
+func sachTruong(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, strings.TrimSpace(s))
+	if r := []rune(s); len(r) > truongToiDa {
+		s = string(r[:truongToiDa])
+	}
+	return s
+}
+
+// anNguoiDung thay tên tài khoản Windows trong đường dẫn hồ sơ (C:\Users\<tên>\…) bằng "…": đường dẫn đủ để biết game nào.
+func anNguoiDung(path string) string {
+	p := sachTruong(path)
+	l := strings.ToLower(strings.ReplaceAll(p, "/", `\`))
+	i := strings.Index(l, `:\users\`)
+	if i < 0 {
+		return p
+	}
+	start := i + len(`:\users\`)
+	end := strings.IndexAny(p[start:], `\/`)
+	if end < 0 {
+		return p[:start] + "…"
+	}
+	return p[:start] + "…" + p[start+end:]
 }
 
 // crashMessage dựng dòng báo lỗi cho một sự kiện: tin nhắn ngắn (máy chủ gộp các lần giống nhau theo nó) và chi tiết.
@@ -118,7 +153,7 @@ func crashMessage(c appCrash) (string, string) {
 			fmt.Fprintf(&b, "%s: %s\n", k, v)
 		}
 	}
-	add("Tệp chạy", c.AppPath)
+	add("Tệp chạy", anNguoiDung(c.AppPath))
 	add("Phiên bản", c.AppVersion)
 	if c.Hang {
 		add("Lúc", c.At.Local().Format("2006-01-02 15:04:05"))
@@ -126,7 +161,7 @@ func crashMessage(c appCrash) (string, string) {
 		return fmt.Sprintf("%s bị treo, Windows đã tắt", c.App), b.String()
 	}
 	code := strings.ToUpper(c.Code)
-	add("Tệp gây lỗi", c.ModulePath)
+	add("Tệp gây lỗi", anNguoiDung(c.ModulePath))
 	add("Phiên bản tệp gây lỗi", c.ModVersion)
 	add("Mã lỗi", "0x"+code+ntstatusHint(c.Code))
 	add("Vị trí", c.Offset)
@@ -173,8 +208,8 @@ func exitCodeLaSap(code uint32) bool {
 // exitMessage dựng dòng báo lỗi cho một ứng dụng tắt với mã sập.
 func exitMessage(exe, path string, code uint32, chay time.Duration) (string, string) {
 	detail := fmt.Sprintf("Tệp chạy: %s\nMã thoát: 0x%08X%s\nĐã chạy: %s\nNguồn: VNET client theo dõi ứng dụng trên cùng màn hình\n",
-		path, code, ntstatusHint(fmt.Sprintf("%x", code)), chay.Round(time.Second))
-	return fmt.Sprintf("%s tự tắt với mã lỗi 0x%08X", exe, code), detail
+		anNguoiDung(path), code, ntstatusHint(fmt.Sprintf("%x", code)), chay.Round(time.Second))
+	return fmt.Sprintf("%s tự tắt với mã lỗi 0x%08X", sachTruong(exe), code), detail
 }
 
 // crashWatch nhớ những sự kiện đã gửi. Chỉ gửi sự kiện xảy ra từ lúc dịch vụ bật (since): nhật ký trong image có thể còn
