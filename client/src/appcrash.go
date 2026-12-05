@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Báo game tự tắt về "Nhật ký lỗi" của admin.
@@ -118,7 +119,8 @@ const truongToiDa = 260
 // sachTruong bỏ ký tự điều khiển (xuống dòng giả dạng một dòng báo khác) và cắt còn truongToiDa ký tự.
 func sachTruong(s string) string {
 	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
+		// C0, DEL, C1 (có U+0085 NEL) và hai dấu ngắt dòng/đoạn của Unicode.
+		if unicode.IsControl(r) || r == 0x2028 || r == 0x2029 {
 			return ' '
 		}
 		return r
@@ -131,18 +133,22 @@ func sachTruong(s string) string {
 
 // anNguoiDung thay tên tài khoản Windows trong đường dẫn hồ sơ (C:\Users\<tên>\…) bằng "…": đường dẫn đủ để biết game nào.
 func anNguoiDung(path string) string {
-	p := sachTruong(path)
-	l := strings.ToLower(strings.ReplaceAll(p, "/", `\`))
-	i := strings.Index(l, `:\users\`)
-	if i < 0 {
-		return p
+	// Tìm và cắt trên CÙNG một chuỗi: "/" → "\" giữ nguyên số byte, còn chuyển chữ thường thì không (vài ký tự Unicode
+	// đổi độ dài), nên so khớp không phân biệt hoa thường từng đoạn bằng EqualFold thay vì ToLower cả chuỗi.
+	p := strings.ReplaceAll(sachTruong(path), "/", `\`)
+	const mau = `:\users\`
+	for i := 0; i+len(mau) <= len(p); i++ {
+		if !strings.EqualFold(p[i:i+len(mau)], mau) {
+			continue
+		}
+		start := i + len(mau)
+		end := strings.IndexByte(p[start:], '\\')
+		if end < 0 {
+			return p[:start] + "…"
+		}
+		return p[:start] + "…" + p[start+end:]
 	}
-	start := i + len(`:\users\`)
-	end := strings.IndexAny(p[start:], `\/`)
-	if end < 0 {
-		return p[:start] + "…"
-	}
-	return p[:start] + "…" + p[start+end:]
+	return p
 }
 
 // crashMessage dựng dòng báo lỗi cho một sự kiện: tin nhắn ngắn (máy chủ gộp các lần giống nhau theo nó) và chi tiết.

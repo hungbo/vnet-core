@@ -213,3 +213,21 @@ func TestCrashFieldsSanitized(t *testing.T) {
 		t.Fatal(`tiền tố \\?\ vẫn là thư mục Windows`)
 	}
 }
+
+// Ký tự Unicode đổi độ dài khi chuyển chữ thường (İ) đứng trước không làm lệch chỗ cắt; ngắt dòng Unicode và C1 bị bỏ.
+func TestAnNguoiDung_UnicodeAndSeparators(t *testing.T) {
+	for in, want := range map[string]string{
+		`İİİİ\C:\Users\khach\b.exe`:    `İİİİ\C:\Users\…\b.exe`,
+		`c:/USERS/khach/Desktop/a.exe`: `c:\USERS\…\Desktop\a.exe`,
+		`C:\Users\khach`:               `C:\Users\…`,
+		`E:\Games\a.exe`:               `E:\Games\a.exe`,
+		`C:\Users\`:                    `C:\Users\…`,
+	} {
+		if got := anNguoiDung(in); got != want {
+			t.Errorf("anNguoiDung(%q) = %q, muốn %q", in, got, want)
+		}
+	}
+	if got := sachTruong("a\u2028b\u2029c\u0085d\u009be"); strings.ContainsAny(got, "\u2028\u2029\u0085\u009b") {
+		t.Fatalf("còn ký tự ngắt dòng: %q", got)
+	}
+}
