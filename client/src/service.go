@@ -70,6 +70,8 @@ func runAgent(ctx context.Context) {
 	go runShortcutKeeper(ctx)
 	// Chép metadata Riot từ Game Disk vào ProgramData (riotmeta.go).
 	go runRiotMetaKeeper(ctx)
+	// Game sập/treo theo nhật ký Windows → Nhật ký lỗi của admin (appcrash.go).
+	go runAppCrashWatcher(ctx)
 	if osIsWindows {
 		go runAutoUpdate(ctx, cfg)
 	}

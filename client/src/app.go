@@ -189,6 +189,9 @@ func (a *App) Startup(ctx context.Context) {
 	go runWallpaper(aCtx, a.cfg)
 	go runStartupApps(aCtx, a)
 	go runCloseApps(aCtx, a)
+	// Ứng dụng trên cùng tắt với mã sập → Nhật ký lỗi của admin (appcrash.go). Ở giao diện vì chỉ phiên của khách thấy
+	// cửa sổ trên cùng.
+	go runGameExitWatcher(aCtx, exeBaseName(exe))
 	// Màn hình khoá phải phủ kín cả khi game nhả chế độ màn hình riêng của nó (display_app.go).
 	go a.giuManHinhKhoaPhuKin(aCtx)
 
