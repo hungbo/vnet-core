@@ -16,7 +16,7 @@ const columns = defineModel<UI.TableColumnCheck[]>('columns', {
         <template #icon>
           <icon-ant-design-setting-outlined class="text-icon" />
         </template>
-        {{ $t('common.columnSetting') }}
+        <span class="lt-sm:hidden">{{ $t('common.columnSetting') }}</span>
       </ElButton>
     </template>
     <VueDraggable v-model="columns" :animation="150" filter=".none_draggable" class="h-[200px] overflow-y-auto">

@@ -245,7 +245,7 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
             <ElRadioButton value="rules">{{ $t('vnetPages.webblock.rulesTab') }}</ElRadioButton>
             <ElRadioButton value="violations">{{ $t('vnetPages.webblock.violationsTab') }}</ElRadioButton>
           </ElRadioGroup>
-          <div v-if="tab === 'rules'" style="display: flex; gap: 8px">
+          <div v-if="tab === 'rules'" style="display: flex; flex-wrap: wrap; gap: 8px">
             <ElInput
               v-model="search"
               :placeholder="$t('vnetPages.webblock.searchDomain')"

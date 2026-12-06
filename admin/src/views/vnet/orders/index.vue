@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h, ref, watch } from 'vue';
+import { createReusableTemplate } from '@vueuse/core';
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus';
 import dayjs from 'dayjs';
 import { useI18n } from 'vue-i18n';
@@ -24,6 +25,8 @@ const { enabledMethods, paymentLabel } = usePaymentMethods();
 // xoá (orders.delete), tạo đơn ở quầy (orders.create).
 const { hasAuth } = useAuth();
 const appStore = useAppStore();
+// Điện thoại hiện thẻ thay cho bảng; nút thao tác viết một lần, dùng ở cả hai nơi.
+const [DefineActions, ReuseActions] = createReusableTemplate<{ row: any }>();
 // Menu "Khác" chỉ hiện khi dòng đó còn ít nhất một mục được phép.
 function hasMore(row: any) {
   const dangXuLy = row.status !== 'completed' && row.status !== 'cancelled';
@@ -629,9 +632,15 @@ function openBatchPay() {
 
 async function afterBatch() {
   // Bỏ chọn để bảng tải lại theo thời gian thực như bình thường (đang tạm dừng
-  // trong lúc có dòng được chọn).
+  // trong lúc có dòng được chọn). Điện thoại không có bảng: xoá thẳng danh sách.
   tableRef.value?.clearSelection();
+  checkedRowKeys.value = [];
   await fetchData();
+}
+
+// Ô tích trên thẻ ở điện thoại, thay cho cột chọn của bảng.
+function toggleChecked(id: string, on: boolean) {
+  checkedRowKeys.value = on ? [...checkedRowKeys.value, id] : checkedRowKeys.value.filter(k => k !== id);
 }
 
 async function submitBatchPay() {
@@ -719,6 +728,90 @@ watch(
 
 <template>
   <div class="page-fill">
+    <DefineActions v-slot="{ row }">
+      <div class="order-actions">
+        <template v-if="row.order_type === 'topup'">
+          <template v-if="row.status === 'pending' && hasAuth(['orders.confirm', 'orders.cancel'])">
+            <!-- Đơn nạp QR tự duyệt khi ngân hàng báo tiền về; máy chủ từ chối duyệt tay. -->
+            <ElTag v-if="row.payment_method === 'qr'" size="small" type="warning">
+              {{ $t('vnetPages.orders.waitingQr') }}
+            </ElTag>
+            <ElButton
+              v-else-if="hasAuth('orders.confirm')"
+              size="small"
+              type="success"
+              :loading="approvingId === row.id"
+              :disabled="approvingId !== ''"
+              @click="handleApproveTopup(row)"
+            >
+              {{ $t('vnetPages.orders.approve') }}
+            </ElButton>
+            <ElButton v-if="hasAuth('orders.cancel')" size="small" type="danger" plain @click="handleRejectTopup(row)">
+              {{ $t('vnetPages.orders.reject') }}
+            </ElButton>
+          </template>
+        </template>
+        <template v-else>
+          <ElButton
+            v-if="row.status === 'pending' && hasAuth('orders.confirm')"
+            size="small"
+            type="primary"
+            @click="handleConfirm(row)"
+          >
+            {{ $t('vnetPages.orders.confirm') }}
+          </ElButton>
+          <ElButton
+            v-if="row.status === 'confirmed' && hasAuth('orders.pay')"
+            size="small"
+            type="success"
+            @click="handleComplete(row)"
+          >
+            {{ $t('vnetPages.orders.pay') }}
+          </ElButton>
+          <ElButton
+            v-if="row.status !== 'completed' && row.status !== 'cancelled' && hasAuth('orders.cancel')"
+            size="small"
+            type="danger"
+            plain
+            @click="handleCancel(row)"
+          >
+            {{ $t('vnetPages.orders.cancel') }}
+          </ElButton>
+          <ElDropdown v-if="hasMore(row)" trigger="click" @command="(cmd: string) => onMoreCommand(cmd, row)">
+            <ElButton size="small" :loading="printBusy.startsWith(row.id)">
+              {{ $t('vnetPages.orders.more') }}
+            </ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <template v-if="row.status !== 'completed' && row.status !== 'cancelled'">
+                  <ElDropdownItem v-if="hasAuth('orders.update')" command="edit">
+                    {{ $t('vnetPages.orders.editOrder') }}
+                  </ElDropdownItem>
+                  <ElDropdownItem v-if="hasAuth('orders.split')" command="split">
+                    {{ $t('vnetPages.orders.splitOrder') }}
+                  </ElDropdownItem>
+                </template>
+                <template v-if="hasAuth('orders.print')">
+                  <ElDropdownItem
+                    command="preview"
+                    :divided="
+                      row.status !== 'completed' &&
+                      row.status !== 'cancelled' &&
+                      hasAuth(['orders.update', 'orders.split'])
+                    "
+                  >
+                    {{ $t('vnetPages.orders.preview') }}
+                  </ElDropdownItem>
+                  <ElDropdownItem command="receipt">{{ $t('vnetPages.orders.print') }}</ElDropdownItem>
+                  <ElDropdownItem command="stations">{{ $t('vnetPages.orders.printStations') }}</ElDropdownItem>
+                </template>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+        </template>
+      </div>
+    </DefineActions>
+
     <ElCard class="fill-card">
       <template #header>
         <div class="flex items-center justify-between">
@@ -799,6 +892,7 @@ watch(
         </ElButton>
       </div>
       <ElTable
+        v-if="!appStore.isMobile"
         ref="tableRef"
         v-loading="loading"
         :data="data"
@@ -816,96 +910,47 @@ watch(
         -->
         <ElTableColumn :label="$t('vnetPages.common.action')" width="260" fixed="right" align="center">
           <template #default="{ row }">
-            <div class="order-actions">
-              <template v-if="row.order_type === 'topup'">
-                <template v-if="row.status === 'pending' && hasAuth(['orders.confirm', 'orders.cancel'])">
-                  <!-- Đơn nạp QR tự duyệt khi ngân hàng báo tiền về; máy chủ từ chối duyệt tay. -->
-                  <ElTag v-if="row.payment_method === 'qr'" size="small" type="warning">
-                    {{ $t('vnetPages.orders.waitingQr') }}
-                  </ElTag>
-                  <ElButton
-                    v-else-if="hasAuth('orders.confirm')"
-                    size="small"
-                    type="success"
-                    :loading="approvingId === row.id"
-                    :disabled="approvingId !== ''"
-                    @click="handleApproveTopup(row)"
-                  >
-                    {{ $t('vnetPages.orders.approve') }}
-                  </ElButton>
-                  <ElButton
-                    v-if="hasAuth('orders.cancel')"
-                    size="small"
-                    type="danger"
-                    plain
-                    @click="handleRejectTopup(row)"
-                  >
-                    {{ $t('vnetPages.orders.reject') }}
-                  </ElButton>
-                </template>
-              </template>
-              <template v-else>
-                <ElButton
-                  v-if="row.status === 'pending' && hasAuth('orders.confirm')"
-                  size="small"
-                  type="primary"
-                  @click="handleConfirm(row)"
-                >
-                  {{ $t('vnetPages.orders.confirm') }}
-                </ElButton>
-                <ElButton
-                  v-if="row.status === 'confirmed' && hasAuth('orders.pay')"
-                  size="small"
-                  type="success"
-                  @click="handleComplete(row)"
-                >
-                  {{ $t('vnetPages.orders.pay') }}
-                </ElButton>
-                <ElButton
-                  v-if="row.status !== 'completed' && row.status !== 'cancelled' && hasAuth('orders.cancel')"
-                  size="small"
-                  type="danger"
-                  plain
-                  @click="handleCancel(row)"
-                >
-                  {{ $t('vnetPages.orders.cancel') }}
-                </ElButton>
-                <ElDropdown v-if="hasMore(row)" trigger="click" @command="(cmd: string) => onMoreCommand(cmd, row)">
-                  <ElButton size="small" :loading="printBusy.startsWith(row.id)">
-                    {{ $t('vnetPages.orders.more') }}
-                  </ElButton>
-                  <template #dropdown>
-                    <ElDropdownMenu>
-                      <template v-if="row.status !== 'completed' && row.status !== 'cancelled'">
-                        <ElDropdownItem v-if="hasAuth('orders.update')" command="edit">
-                          {{ $t('vnetPages.orders.editOrder') }}
-                        </ElDropdownItem>
-                        <ElDropdownItem v-if="hasAuth('orders.split')" command="split">
-                          {{ $t('vnetPages.orders.splitOrder') }}
-                        </ElDropdownItem>
-                      </template>
-                      <template v-if="hasAuth('orders.print')">
-                        <ElDropdownItem
-                          command="preview"
-                          :divided="
-                            row.status !== 'completed' &&
-                            row.status !== 'cancelled' &&
-                            hasAuth(['orders.update', 'orders.split'])
-                          "
-                        >
-                          {{ $t('vnetPages.orders.preview') }}
-                        </ElDropdownItem>
-                        <ElDropdownItem command="receipt">{{ $t('vnetPages.orders.print') }}</ElDropdownItem>
-                        <ElDropdownItem command="stations">{{ $t('vnetPages.orders.printStations') }}</ElDropdownItem>
-                      </template>
-                    </ElDropdownMenu>
-                  </template>
-                </ElDropdown>
-              </template>
-            </div>
+            <ReuseActions :row="row" />
           </template>
         </ElTableColumn>
       </ElTable>
+      <!--
+        Điện thoại: mỗi đơn một thẻ. Bảng 13 cột rộng ~1850px, nút xác nhận/thu tiền
+        nằm tận cuối. Bấm mã đơn để xem chi tiết như trên bảng.
+      -->
+      <div v-else v-loading="loading" class="mobile-list">
+        <ElEmpty v-if="!data.length" :image-size="60" />
+        <div v-for="row in data" :key="row.id" class="mobile-item">
+          <div class="mobile-item__head">
+            <span class="flex items-center gap-8px">
+              <ElCheckbox
+                :model-value="checkedRowKeys.includes(row.id)"
+                @change="(v: any) => toggleChecked(row.id, Boolean(v))"
+              />
+              <ElLink type="primary" :underline="false" @click="viewDetail(row)">
+                <strong>{{ row.order_code }}</strong>
+              </ElLink>
+            </span>
+            <ElTag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</ElTag>
+          </div>
+          <div>
+            <strong>{{ formatPrice(row.final_amount) }}</strong>
+            <span v-if="row.discount_amount > 0" class="text-12px text-[var(--el-text-color-secondary)]">
+              (-{{ formatPrice(row.discount_amount) }})
+            </span>
+            <template v-if="row.payment_method">· {{ paymentLabel(row.payment_method) }}</template>
+          </div>
+          <div class="mobile-item__meta">
+            <span>
+              {{ row.order_type === 'topup' ? $t('vnetPages.orders.topup') : $t('vnetPages.orders.product') }}
+            </span>
+            <span v-if="row.member_username || row.member_name">{{ row.member_username || row.member_name }}</span>
+            <span v-if="row.machine_code">{{ row.machine_code }}</span>
+            <span>{{ row.created_at ? dayjs(row.created_at).format('DD/MM HH:mm') : '' }}</span>
+          </div>
+          <ReuseActions :row="row" />
+        </div>
+      </div>
       <div class="mt-16px flex justify-end">
         <ElPagination
           v-if="mobilePagination.total"
@@ -1228,5 +1273,9 @@ watch(
 
 .order-actions :deep(.el-button + .el-button) {
   margin-left: 0;
+}
+
+.mobile-item .order-actions {
+  justify-content: flex-start;
 }
 </style>

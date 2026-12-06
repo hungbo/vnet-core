@@ -144,7 +144,7 @@ function handleDropdown(key: DropdownKey) {
     </template>
     <div class="flex items-center">
       <SvgIcon icon="ph:user-circle" class="mr-5px text-icon-large" />
-      <span class="text-16px font-medium">{{ authStore.userInfo.username }}</span>
+      <span class="text-16px font-medium lt-sm:hidden">{{ authStore.userInfo.username }}</span>
     </div>
   </ElDropdown>
 

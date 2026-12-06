@@ -925,7 +925,7 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
     <ElCard class="fill-card">
       <template #header>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
-          <div style="display: flex; align-items: center; gap: 8px">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
             <ElTag :type="info.role ? 'success' : 'info'">
               {{ $t(`vnetPages.games.role_${info.role || 'off'}`) }}
             </ElTag>
@@ -936,7 +936,7 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
               · {{ $t('vnetPages.games.upstream') }}: {{ info.upstream_url }}
             </span>
           </div>
-          <div style="display: flex; gap: 8px">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
             <ElInput
               v-model="search"
               :placeholder="$t('vnetPages.games.searchPlaceholder')"

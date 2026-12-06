@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { createReusableTemplate } from '@vueuse/core';
 import { ElMessageBox } from 'element-plus';
 import dayjs from 'dayjs';
 import { useI18n } from 'vue-i18n';
 import client from '@/api/client';
+import { useAppStore } from '@/store/modules/app';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { useAuth } from '@/hooks/business/auth';
 import { coTheHuy, coTheThanhToan, coTheXacNhan, tongTien, useOrderBatch } from '@/hooks/business/order-batch';
@@ -25,6 +27,13 @@ const { t: $t } = useI18n();
 // chú máy (machines.update), xem đơn (orders.view), xác nhận đơn (orders.confirm),
 // huỷ đơn (orders.cancel), thu tiền đơn (orders.pay).
 const { hasAuth } = useAuth();
+const appStore = useAppStore();
+
+// Điện thoại hiện thẻ thay cho bảng; trạng thái, hội viên và nút thao tác viết một
+// lần, dùng ở cả hai nơi.
+const [DefineStatus, ReuseStatus] = createReusableTemplate<{ row: any }>();
+const [DefineMember, ReuseMember] = createReusableTemplate<{ row: any }>();
+const [DefineActions, ReuseActions] = createReusableTemplate<{ row: any }>();
 
 // Ba số nằm bên phải tiêu đề bảng chứ không thành hàng thẻ riêng: nhường chỗ cho
 // bảng máy. Bỏ số "Đang chơi" — đếm dòng "Đang sử dụng" trong bảng là ra.
@@ -306,6 +315,45 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-fill">
+    <DefineStatus v-slot="{ row }">
+      <div class="machine-status">
+        <ElTag :type="statusTags[row.status]?.type ?? 'info'" size="small">
+          {{ statusTags[row.status] ? $t(statusTags[row.status].label) : row.status }}
+        </ElTag>
+        <MachineOpenOrdersTag :orders="row.open_orders" />
+      </div>
+    </DefineStatus>
+    <DefineMember v-slot="{ row }">
+      <ElLink v-if="row.member_id" type="primary" :underline="false" @click="openMemberDetail(row)">
+        {{ row.member_name || '-' }}
+      </ElLink>
+      <span v-else>{{ row.member_name }}</span>
+      <div v-if="row.owing" class="machine-owing">
+        {{ $t('vnetPages.dashboard.owing', { names: row.owing }) }}
+      </div>
+    </DefineMember>
+    <DefineActions v-slot="{ row }">
+      <div class="row-actions">
+        <MachineRemoteActions
+          :machine="{ id: row.machine_id, machine_code: row.machine_code }"
+          :member-id="row.member_id"
+        />
+        <!-- Phiên khách vãng lai không có hội viên: không có ví để nạp. -->
+        <ElButton
+          v-if="hasAuth('members.topup')"
+          size="small"
+          type="success"
+          :disabled="!row.member_id"
+          @click="openTopup(row)"
+        >
+          {{ $t('vnetPages.dashboard.topUp') }}
+        </ElButton>
+        <ElButton v-if="hasAuth('orders.view')" size="small" @click="openOrders(row)">
+          {{ $t('vnetPages.dashboard.orders') }}
+        </ElButton>
+      </div>
+    </DefineActions>
+
     <!-- Máy đang hoạt động chiếm trọn chiều ngang: đây là bảng nhân viên nhìn
          nhiều nhất, cột hẹp thì mã máy dài như DESKTOP-TA2SVLV bị cắt. -->
     <ElCard class="fill-card">
@@ -331,6 +379,7 @@ onBeforeUnmount(() => {
       <!-- row-key: tải lại theo thời gian thực đổi thứ tự dòng; khoá theo vị trí thì
            hộp thoại điều khiển từ xa đang mở của một dòng nhảy sang máy khác. -->
       <ElTable
+        v-if="!appStore.isMobile"
         ref="tableRef"
         :data="activeMachines"
         row-key="machine_id"
@@ -350,23 +399,12 @@ onBeforeUnmount(() => {
         <ElTableColumn prop="machine_code" :label="$t('vnetPages.dashboard.machine')" min-width="160" sortable />
         <ElTableColumn prop="status" :label="$t('vnetPages.common.status')" min-width="170" sortable>
           <template #default="{ row }">
-            <div class="machine-status">
-              <ElTag :type="statusTags[row.status]?.type ?? 'info'" size="small">
-                {{ statusTags[row.status] ? $t(statusTags[row.status].label) : row.status }}
-              </ElTag>
-              <MachineOpenOrdersTag :orders="row.open_orders" />
-            </div>
+            <ReuseStatus :row="row" />
           </template>
         </ElTableColumn>
         <ElTableColumn prop="member_name" :label="$t('vnetPages.dashboard.member')" min-width="180" sortable>
           <template #default="{ row }">
-            <ElLink v-if="row.member_id" type="primary" :underline="false" @click="openMemberDetail(row)">
-              {{ row.member_name || '-' }}
-            </ElLink>
-            <span v-else>{{ row.member_name }}</span>
-            <div v-if="row.owing" class="machine-owing">
-              {{ $t('vnetPages.dashboard.owing', { names: row.owing }) }}
-            </div>
+            <ReuseMember :row="row" />
           </template>
         </ElTableColumn>
         <ElTableColumn prop="started_at" :label="$t('vnetPages.dashboard.startTime')" min-width="140" sortable>
@@ -392,28 +430,45 @@ onBeforeUnmount(() => {
         </ElTableColumn>
         <ElTableColumn :label="$t('vnetPages.dashboard.actions')" width="280" fixed="right">
           <template #default="{ row }">
-            <div class="row-actions">
-              <MachineRemoteActions
-                :machine="{ id: row.machine_id, machine_code: row.machine_code }"
-                :member-id="row.member_id"
-              />
-              <!-- Phiên khách vãng lai không có hội viên: không có ví để nạp. -->
-              <ElButton
-                v-if="hasAuth('members.topup')"
-                size="small"
-                type="success"
-                :disabled="!row.member_id"
-                @click="openTopup(row)"
-              >
-                {{ $t('vnetPages.dashboard.topUp') }}
-              </ElButton>
-              <ElButton v-if="hasAuth('orders.view')" size="small" @click="openOrders(row)">
-                {{ $t('vnetPages.dashboard.orders') }}
-              </ElButton>
-            </div>
+            <ReuseActions :row="row" />
           </template>
         </ElTableColumn>
       </ElTable>
+      <!--
+        Điện thoại: mỗi máy một thẻ. Bảng 8 cột rộng ~1400px phải kéo ngang mới tới nút.
+        Không có ô tích chọn: nút trên tiêu đề vẫn thông báo tới mọi máy đang bật.
+      -->
+      <div v-else class="mobile-list">
+        <ElEmpty v-if="!activeMachines.length" :image-size="60" />
+        <div
+          v-for="row in activeMachines"
+          :key="row.machine_id"
+          class="mobile-item"
+          :class="{ 'mobile-item--alert': row.open_orders }"
+        >
+          <div class="mobile-item__head">
+            <strong>{{ row.machine_code }}</strong>
+            <ReuseStatus :row="row" />
+          </div>
+          <div v-if="row.member_name || row.owing">
+            <ReuseMember :row="row" />
+          </div>
+          <div v-if="row.started_at" class="mobile-item__meta">
+            <span>{{ $t('vnetPages.dashboard.startTime') }} {{ formatTime(row.started_at) }}</span>
+            <span>{{ $t('vnetPages.dashboard.duration') }} {{ formatPlayed(row.started_at, null, now) }}</span>
+            <span v-if="row.status === 'in_use'">
+              {{ $t('vnetPages.dashboard.remaining') }} {{ formatRemainingHMS(row.affordable_until, now) }}
+            </span>
+          </div>
+          <MachineNoteCell
+            :machine-id="row.machine_id"
+            :note="row.note"
+            :readonly="!hasAuth('machines.update')"
+            @saved="note => (row.note = note)"
+          />
+          <ReuseActions :row="row" />
+        </div>
+      </div>
     </ElCard>
 
     <MemberTopupDialog

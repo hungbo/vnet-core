@@ -5,7 +5,64 @@
   max-width: calc(100vw - 16px);
 }
 
+/*
+ * Danh sách dạng thẻ thay cho bảng trên điện thoại. Trang tự chọn bằng
+ * v-if="appStore.isMobile", nên các lớp này chỉ có mặt ở màn hẹp.
+ *   <div class="mobile-list">
+ *     <div class="mobile-item [mobile-item--alert]">
+ *       <div class="mobile-item__head">tên · thẻ trạng thái</div>
+ *       <div class="mobile-item__meta">số phụ, chữ xám</div>
+ *       <div class="row-actions">nút</div>
+ */
+.mobile-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+}
+
+/* Cùng màu với dòng cảnh báo của bảng (máy còn đơn chưa thu tiền…). */
+.mobile-item--alert {
+  border-color: var(--el-color-danger-light-5);
+  background-color: var(--el-color-danger-light-9);
+}
+
+.mobile-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 15px;
+}
+
+.mobile-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
 @media (max-width: 639.98px) {
+  /* Safari trên iPhone tự phóng to trang khi chạm vào ô nhập chữ dưới 16px (ElInput mặc định
+     14px) và giữ nguyên mức phóng to sau khi rời ô: gõ mật khẩu đăng nhập xong là header cùng nút
+     menu đã ra ngoài màn hình. Ô nhập 16px thì Safari không phóng to; người dùng vẫn chụm hai
+     ngón để phóng to được. */
+  input:not([type='checkbox'], [type='radio']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
   .el-dialog {
     --el-dialog-margin-top: 8px;
   }
@@ -56,6 +113,22 @@
   .el-pagination {
     flex-wrap: wrap;
     row-gap: 8px;
+  }
+
+  /* Thông báo nổi (đơn chờ duyệt…) mặc định nằm đè lên header, che nút menu và tài khoản:
+     đẩy xuống dưới header và cho rộng hết màn. */
+  .el-notification {
+    --el-notification-width: calc(100vw - 16px);
+    margin-top: 48px;
+  }
+
+  .el-notification.right {
+    right: 8px;
+  }
+
+  /* Lớp do base-layout gắn vào body khi ngăn kéo menu đang mở. */
+  .mobile-menu-open .el-notification {
+    visibility: hidden;
   }
 
   /* Ô khoảng ngày mặc định 350px, bảng chọn hai tháng cạnh nhau 646px: thu ô lại, xếp hai tháng chồng lên nhau. */

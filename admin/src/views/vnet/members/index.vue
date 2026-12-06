@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { createReusableTemplate } from '@vueuse/core';
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import dayjs from 'dayjs';
 import { useI18n } from 'vue-i18n';
 import client from '@/api/client';
 import { useWebSocketStore } from '@/store/modules/ws';
+import { useAppStore } from '@/store/modules/app';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { useUIPaginatedTable } from '@/hooks/common/table';
 import { vnetTransform } from '@/hooks/common/vnet-table';
@@ -18,6 +20,10 @@ import MemberTopupDialog from './modules/member-topup-dialog.vue';
 
 const { t: $t } = useI18n();
 const { hasAuth } = useAuth();
+const appStore = useAppStore();
+
+// Điện thoại hiện thẻ thay cho bảng; nút thao tác viết một lần, dùng ở cả hai nơi.
+const [DefineActions, ReuseActions] = createReusableTemplate<{ row: any }>();
 
 const search = ref('');
 // Loại tài khoản: hội viên thường do quầy tạo, hoặc tài khoản combo sinh ra khi
@@ -129,7 +135,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
       prop: 'group',
       label: $t('vnetPages.members.group'),
       width: 100,
-      formatter: (row: any) => row.group?.name || memberGroups.value.find(g => g.id === row.group_id)?.name || '-'
+      formatter: groupName
     },
     {
       prop: 'is_active',
@@ -143,6 +149,10 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     }
   ]
 });
+
+function groupName(row: any) {
+  return row.group?.name || memberGroups.value.find(g => g.id === row.group_id)?.name || '-';
+}
 
 function searchData() {
   getData();
@@ -448,6 +458,61 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-fill">
+    <DefineActions v-slot="{ row }">
+      <div class="row-actions">
+        <!-- Chỉ hiện khi đang bị tạm khoá vì nhập sai mật khẩu (locked_until còn hiệu lực). -->
+        <ElButton
+          v-if="row.locked_until && hasAuth('members.update')"
+          size="small"
+          type="warning"
+          :title="$t('vnetPages.members.lockedUntil', { time: dayjs(row.locked_until).format('HH:mm:ss') })"
+          @click="handleUnlockLogin(row)"
+        >
+          {{ $t('vnetPages.members.unlockLogin') }}
+        </ElButton>
+        <!-- Tài khoản combo do hệ thống sinh khi bán gói: chỉ được đặt lại mật khẩu. -->
+        <ElButton
+          v-if="row.role === 'combo' && hasAuth('members.reset_password')"
+          size="small"
+          @click="handleResetPassword(row)"
+        >
+          {{ $t('vnetPages.members.resetPassword') }}
+        </ElButton>
+        <template v-else-if="row.role !== 'combo'">
+          <ElButton v-if="hasAuth('members.topup')" size="small" type="success" @click="openTopup(row)">
+            {{ $t('vnetPages.members.topUp') }}
+          </ElButton>
+          <ElButton v-if="hasAuth('members.refund')" size="small" type="warning" plain @click="openRefund(row)">
+            {{ $t('vnetPages.members.refund') }}
+          </ElButton>
+          <!-- Tặng tiền gọi POST /members/:id/topup (payment_method bonus_balance). -->
+          <ElButton v-if="hasAuth('members.topup')" size="small" type="primary" plain @click="openGift(row)">
+            {{ $t('vnetPages.members.gift') }}
+          </ElButton>
+          <ElButton v-if="hasAuth('members.update')" size="small" @click="openEdit(row)">
+            {{ $t('vnetPages.common.edit') }}
+          </ElButton>
+          <ElDropdown
+            v-if="hasAuth(['members.reset_password', 'members.delete'])"
+            trigger="click"
+            @command="(cmd: string) => onMoreCommand(cmd, row)"
+          >
+            <ElButton size="small">{{ $t('vnetPages.members.more') }}</ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem v-if="hasAuth('members.reset_password')" command="reset">
+                  {{ $t('vnetPages.members.resetPassword') }}
+                </ElDropdownItem>
+                <ElDropdownItem v-if="hasAuth('members.delete')" command="delete" divided class="danger-item">
+                  {{ $t('vnetPages.common.delete') }}
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+        </template>
+      </div>
+    </DefineActions>
+
     <ElCard class="fill-card">
       <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
@@ -482,6 +547,7 @@ onBeforeUnmount(() => {
       </div>
 
       <ElTable
+        v-if="!appStore.isMobile"
         v-loading="loading"
         :data="data"
         border
@@ -498,61 +564,34 @@ onBeforeUnmount(() => {
         -->
         <ElTableColumn :label="$t('vnetPages.common.action')" width="400" fixed="right" align="center">
           <template #default="{ row }">
-            <div class="row-actions">
-              <!-- Chỉ hiện khi đang bị tạm khoá vì nhập sai mật khẩu (locked_until còn hiệu lực). -->
-              <ElButton
-                v-if="row.locked_until && hasAuth('members.update')"
-                size="small"
-                type="warning"
-                :title="$t('vnetPages.members.lockedUntil', { time: dayjs(row.locked_until).format('HH:mm:ss') })"
-                @click="handleUnlockLogin(row)"
-              >
-                {{ $t('vnetPages.members.unlockLogin') }}
-              </ElButton>
-              <!-- Tài khoản combo do hệ thống sinh khi bán gói: chỉ được đặt lại mật khẩu. -->
-              <ElButton
-                v-if="row.role === 'combo' && hasAuth('members.reset_password')"
-                size="small"
-                @click="handleResetPassword(row)"
-              >
-                {{ $t('vnetPages.members.resetPassword') }}
-              </ElButton>
-              <template v-else-if="row.role !== 'combo'">
-                <ElButton v-if="hasAuth('members.topup')" size="small" type="success" @click="openTopup(row)">
-                  {{ $t('vnetPages.members.topUp') }}
-                </ElButton>
-                <ElButton v-if="hasAuth('members.refund')" size="small" type="warning" plain @click="openRefund(row)">
-                  {{ $t('vnetPages.members.refund') }}
-                </ElButton>
-                <!-- Tặng tiền gọi POST /members/:id/topup (payment_method bonus_balance). -->
-                <ElButton v-if="hasAuth('members.topup')" size="small" type="primary" plain @click="openGift(row)">
-                  {{ $t('vnetPages.members.gift') }}
-                </ElButton>
-                <ElButton v-if="hasAuth('members.update')" size="small" @click="openEdit(row)">
-                  {{ $t('vnetPages.common.edit') }}
-                </ElButton>
-                <ElDropdown
-                  v-if="hasAuth(['members.reset_password', 'members.delete'])"
-                  trigger="click"
-                  @command="(cmd: string) => onMoreCommand(cmd, row)"
-                >
-                  <ElButton size="small">{{ $t('vnetPages.members.more') }}</ElButton>
-                  <template #dropdown>
-                    <ElDropdownMenu>
-                      <ElDropdownItem v-if="hasAuth('members.reset_password')" command="reset">
-                        {{ $t('vnetPages.members.resetPassword') }}
-                      </ElDropdownItem>
-                      <ElDropdownItem v-if="hasAuth('members.delete')" command="delete" divided class="danger-item">
-                        {{ $t('vnetPages.common.delete') }}
-                      </ElDropdownItem>
-                    </ElDropdownMenu>
-                  </template>
-                </ElDropdown>
-              </template>
-            </div>
+            <ReuseActions :row="row" />
           </template>
         </ElTableColumn>
       </ElTable>
+      <!--
+        Điện thoại: mỗi hội viên một thẻ, nút Nạp/Sửa… ngay dưới tên thay vì ở cột
+        thao tác rộng 400px cuối bảng.
+      -->
+      <div v-else v-loading="loading" class="mobile-list">
+        <ElEmpty v-if="!data.length" :image-size="60" />
+        <div v-for="row in data" :key="row.id" class="mobile-item">
+          <div class="mobile-item__head">
+            <ElLink type="primary" :underline="false" @click="viewDetail(row)">
+              <strong>{{ row.username }}</strong>
+            </ElLink>
+            <ElTag v-if="!row.is_active" type="danger" size="small">
+              {{ $t('vnetPages.members.isActive') }}: {{ $t('vnetPages.common.no') }}
+            </ElTag>
+          </div>
+          <div v-if="row.full_name || row.phone">{{ [row.full_name, row.phone].filter(Boolean).join(' · ') }}</div>
+          <div class="mobile-item__meta">
+            <span>{{ $t('vnetPages.members.balance') }} {{ formatAmount(row.balance) }}</span>
+            <span>{{ $t('vnetPages.members.bonus') }} {{ formatAmount(row.bonus_balance) }}</span>
+            <span>{{ $t('vnetPages.members.group') }} {{ groupName(row) }}</span>
+          </div>
+          <ReuseActions :row="row" />
+        </div>
+      </div>
 
       <div class="mt-16px flex justify-center">
         <ElPagination
@@ -721,6 +760,10 @@ onBeforeUnmount(() => {
   justify-content: center;
   align-items: center;
   gap: 6px;
+}
+
+.mobile-item .row-actions {
+  justify-content: flex-start;
 }
 
 .row-actions :deep(.el-button + .el-button) {

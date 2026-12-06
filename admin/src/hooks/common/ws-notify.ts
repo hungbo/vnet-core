@@ -3,6 +3,7 @@ import { ElNotification } from 'element-plus';
 import type { NotificationHandle } from 'element-plus';
 import client from '@/api/client';
 import { useWebSocketStore } from '@/store/modules/ws';
+import { useAppStore } from '@/store/modules/app';
 import { useAuth } from '@/hooks/business/auth';
 import { useRouterPush } from '@/hooks/common/router';
 import { formatPrice } from '@/utils/money';
@@ -29,6 +30,11 @@ export function useWsNotify() {
   const wsStore = useWebSocketStore();
   const { hasAuth } = useAuth();
   const { routerPushByKey } = useRouterPush();
+  const appStore = useAppStore();
+
+  // Điện thoại: thông báo ở đáy màn. Ở trên thì nó che header và thanh tìm kiếm của
+  // trang, mà nhắc đơn chờ cứ 5 giây lại hiện nên đóng đi cũng không yên.
+  const viTri = () => (appStore.isMobile ? 'bottom-right' : 'top-right');
 
   function play(src: string) {
     const audio = new Audio(src);
@@ -43,6 +49,7 @@ export function useWsNotify() {
     play(isTopup ? '/audio/deposit.mp3' : '/audio/order.mp3');
 
     const notification = ElNotification({
+      position: viTri(),
       title: $t(isTopup ? 'vnetPages.realtime.topupTitle' : 'vnetPages.realtime.orderTitle'),
       message: $t(isTopup ? 'vnetPages.realtime.topupBody' : 'vnetPages.realtime.orderBody', {
         code: data?.order_code ?? '',
@@ -121,6 +128,7 @@ export function useWsNotify() {
       nhacHop?.close();
       nhacChu = chu;
       const hop = ElNotification({
+        position: viTri(),
         title: $t('vnetPages.realtime.pendingTitle'),
         message: chu,
         type: 'warning',
@@ -147,6 +155,7 @@ export function useWsNotify() {
 
   function onSessionAutoEnded(data: any) {
     ElNotification({
+      position: viTri(),
       title: $t('vnetPages.realtime.sessionEndedTitle'),
       message: $t('vnetPages.realtime.sessionEndedBody', {
         machine: data?.machine_code ?? '',
@@ -160,6 +169,7 @@ export function useWsNotify() {
   function onCurfewEnforced(data: any) {
     play('/audio/alarm.mp3');
     ElNotification({
+      position: viTri(),
       title: $t('vnetPages.realtime.curfewTitle'),
       message: $t('vnetPages.realtime.curfewBody', { machine: data?.machine_code ?? '' }),
       type: 'warning',
@@ -183,6 +193,7 @@ export function useWsNotify() {
 
     const offline = data?.reason === 'offline';
     const notification = ElNotification({
+      position: viTri(),
       title: $t('vnetPages.realtime.unpaidLeftTitle', { machine: data?.machine_code ?? '' }),
       message: $t(offline ? 'vnetPages.realtime.unpaidLeftOffline' : 'vnetPages.realtime.unpaidLeftEnded', {
         member: data?.member_name || $t('vnetPages.realtime.guest'),

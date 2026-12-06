@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, watch, watchEffect } from 'vue';
+import { useRoute } from 'vue-router';
 import { AdminLayout, LAYOUT_SCROLL_EL_ID } from '@sa/materials';
 import type { LayoutMode } from '@sa/materials';
 import { useAppStore } from '@/store/modules/app';
@@ -27,6 +28,24 @@ const { childLevelMenus, isActiveFirstLevelMenuHasChildren } = setupMixMenuConte
 useWsNotify();
 // Quyền vừa sửa ở trang Phân quyền: tải lại nút bấm và menu tại chỗ.
 usePermissionSync();
+
+// Điện thoại: menu là ngăn kéo phủ lên trang. Chọn trang xong thì đóng nó, không thì trang vừa
+// mở vẫn nằm sau ngăn kéo và phải chạm ra ngoài mới thấy.
+const route = useRoute();
+watch(
+  () => route.fullPath,
+  () => {
+    if (appStore.isMobile) appStore.setSiderCollapse(true);
+  }
+);
+
+// Thông báo nổi (z-index ~2000) nằm trên ngăn kéo menu (~100) và che các mục cuối danh sách:
+// ẩn chúng trong lúc menu điện thoại đang mở (xem mobile.css).
+const MOBILE_MENU_OPEN_CLASS = 'mobile-menu-open';
+watchEffect(() => {
+  document.body.classList.toggle(MOBILE_MENU_OPEN_CLASS, appStore.isMobile && !appStore.siderCollapse);
+});
+onBeforeUnmount(() => document.body.classList.remove(MOBILE_MENU_OPEN_CLASS));
 
 const GlobalMenu = defineAsyncComponent(() => import('../modules/global-menu/index.vue'));
 
@@ -120,13 +139,13 @@ function getSiderCollapsedWidth() {
     :full-content="appStore.fullContent"
     :fixed-top="themeStore.fixedHeaderAndTab"
     :header-height="themeStore.header.height"
-    :tab-visible="themeStore.tab.visible"
+    :tab-visible="themeStore.tab.visible && !appStore.isMobile"
     :tab-height="themeStore.tab.height"
     :content-class="appStore.contentXScrollable ? 'overflow-x-hidden' : ''"
     :sider-visible="siderVisible"
     :sider-width="siderWidth"
     :sider-collapsed-width="siderCollapsedWidth"
-    :footer-visible="themeStore.footer.visible"
+    :footer-visible="themeStore.footer.visible && !appStore.isMobile"
     :footer-height="themeStore.footer.height"
     :fixed-footer="themeStore.footer.fixed"
     :right-footer="themeStore.footer.right"
