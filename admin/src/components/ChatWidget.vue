@@ -320,4 +320,16 @@ async function openNewRoom() {
   flex: 1;
   min-height: 0;
 }
+
+/* Điện thoại: 60vw chỉ còn ~225px, chật tới mức không đọc nổi tin. Phủ hết màn dưới
+   header; !important vì vị trí kéo thả nằm ở style inline. */
+@media (max-width: 639.98px) {
+  .chat-panel {
+    left: 8px !important;
+    top: 64px !important;
+    width: calc(100vw - 16px);
+    height: calc(100vh - 72px);
+    max-height: none;
+  }
+}
 </style>

@@ -73,7 +73,8 @@ function refresh() {
       <template #icon>
         <icon-mdi-refresh class="text-icon" :class="{ 'animate-spin': loading }" />
       </template>
-      {{ $t('common.refresh') }}
+      <!-- Điện thoại: chỉ để biểu tượng, đỡ một hàng nút trên mỗi trang. -->
+      <span class="lt-sm:hidden">{{ $t('common.refresh') }}</span>
     </ElButton>
     <TableColumnSetting v-model:columns="columns" />
     <slot name="suffix"></slot>

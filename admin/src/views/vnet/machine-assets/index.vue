@@ -183,7 +183,7 @@ useRealtimeRefresh(['machine-assets', 'machines'], load);
       <template #header>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
           <span style="color: #909399; font-size: 14px">{{ $t('vnetPages.assets.hint') }}</span>
-          <div style="display: flex; gap: 8px">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
             <ElSelect
               v-model="machineFilter"
               filterable

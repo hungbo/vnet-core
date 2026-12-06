@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, h, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { VNodeChild } from 'vue';
 import { useRouter } from 'vue-router';
+import { createReusableTemplate } from '@vueuse/core';
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import dayjs from 'dayjs';
 import { useI18n } from 'vue-i18n';
 import client from '@/api/client';
 import { useWebSocketStore } from '@/store/modules/ws';
+import { useAppStore } from '@/store/modules/app';
 import { useUIPaginatedTable } from '@/hooks/common/table';
 import { vnetTransform } from '@/hooks/common/vnet-table';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
@@ -311,6 +314,28 @@ const selectedMachines = computed(() =>
 
 function clearSelection() {
   tableRef.value?.clearSelection();
+  selectedRows.value = [];
+}
+
+// --- Điện thoại: thẻ thay cho bảng --------------------------------------------
+// Bảng 9 cột rộng ~1600px, nút điều khiển nằm tận cuối. Ô trên thẻ vẽ bằng đúng
+// formatter của cột bảng, nên sửa cột là thẻ theo. Cột bị tắt ở "Cài đặt cột" thì
+// thẻ cũng không hiện ô đó.
+const appStore = useAppStore();
+const [DefineActions, ReuseActions] = createReusableTemplate<{ row: any }>();
+const formatters = computed(() => new Map<string, any>(columns.value.map((c: any) => [c.prop, c.formatter])));
+const CellNode = (props: { node: VNodeChild }) => props.node;
+
+function cell(prop: string, row: any) {
+  return formatters.value.get(prop)?.(row);
+}
+
+function isSelected(row: any) {
+  return selectedRows.value.some((r: any) => r.id === row.id);
+}
+
+function toggleSelected(row: any, on: boolean) {
+  selectedRows.value = on ? [...selectedRows.value, row] : selectedRows.value.filter((r: any) => r.id !== row.id);
 }
 
 // Bảng chỉ giữ một trang, nên "mọi máy đang bật" phải tải đủ danh sách lúc bấm.
@@ -556,6 +581,23 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-fill">
+    <DefineActions v-slot="{ row }">
+      <div class="machine-actions">
+        <MachineRemoteActions
+          :machine="row as any"
+          :member-id="(row as any).session?.member_id"
+          :extra-items="hardwareItem"
+          @command="(cmd: string) => cmd === 'hardware' && openHardware(row)"
+        />
+        <ElButton v-if="hasAuth('machines.update')" size="small" @click="openEdit(row)">
+          {{ $t('vnetPages.common.edit') }}
+        </ElButton>
+        <ElButton v-if="hasAuth('machines.delete')" size="small" type="danger" @click="handleDelete(row)">
+          {{ $t('vnetPages.common.delete') }}
+        </ElButton>
+      </div>
+    </DefineActions>
+
     <ElCard class="fill-card">
       <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
@@ -600,6 +642,7 @@ onBeforeUnmount(() => {
       <!-- row-key: bảng tự tải lại theo thời gian thực; khoá theo vị trí thì hộp thoại
            điều khiển từ xa đang mở của một dòng nhảy sang máy khác khi thứ tự đổi. -->
       <ElTable
+        v-if="!appStore.isMobile"
         ref="tableRef"
         v-loading="loading"
         :data="data"
@@ -620,23 +663,39 @@ onBeforeUnmount(() => {
         -->
         <ElTableColumn :label="$t('vnetPages.common.action')" width="220" fixed="right">
           <template #default="{ row }">
-            <div class="machine-actions">
-              <MachineRemoteActions
-                :machine="row as any"
-                :member-id="(row as any).session?.member_id"
-                :extra-items="hardwareItem"
-                @command="(cmd: string) => cmd === 'hardware' && openHardware(row)"
-              />
-              <ElButton v-if="hasAuth('machines.update')" size="small" @click="openEdit(row)">
-                {{ $t('vnetPages.common.edit') }}
-              </ElButton>
-              <ElButton v-if="hasAuth('machines.delete')" size="small" type="danger" @click="handleDelete(row)">
-                {{ $t('vnetPages.common.delete') }}
-              </ElButton>
-            </div>
+            <ReuseActions :row="row" />
           </template>
         </ElTableColumn>
       </ElTable>
+      <div v-else v-loading="loading" class="mobile-list">
+        <ElEmpty v-if="!data.length" :image-size="60" />
+        <div
+          v-for="row in data"
+          :key="row.id"
+          class="mobile-item"
+          :class="{ 'mobile-item--alert': (row as any).open_orders }"
+        >
+          <div class="mobile-item__head">
+            <span class="flex items-center gap-8px">
+              <ElCheckbox
+                v-if="hasAuth('machines.remote') || hasAuth('machines.update')"
+                :model-value="isSelected(row)"
+                @change="(v: any) => toggleSelected(row, Boolean(v))"
+              />
+              <strong>{{ row.machine_code }}</strong>
+            </span>
+            <CellNode :node="cell('status', row)" />
+          </div>
+          <div class="mobile-item__meta">
+            <CellNode :node="cell('group', row)" />
+            <span v-if="row.ip_address">{{ row.ip_address }}</span>
+          </div>
+          <CellNode v-if="(row as any).session" :node="cell('session', row)" />
+          <CellNode v-if="(row as any).user_is_admin || (row as any).extra_network" :node="cell('warnings', row)" />
+          <CellNode :node="cell('note', row)" />
+          <ReuseActions :row="row" />
+        </div>
+      </div>
 
       <div class="mt-16px flex justify-center">
         <ElPagination

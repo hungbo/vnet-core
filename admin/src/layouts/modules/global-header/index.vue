@@ -43,7 +43,7 @@ const { isFullscreen, toggle } = useFullscreen();
       </div>
       <ChatIcon />
       <LangSwitch
-        v-if="themeStore.header.multilingual.visible"
+        v-if="themeStore.header.multilingual.visible && !appStore.isMobile"
         :lang="appStore.locale"
         :lang-options="appStore.localeOptions"
         @change-lang="appStore.changeLocale"
@@ -53,7 +53,7 @@ const { isFullscreen, toggle } = useFullscreen();
         :is-dark="themeStore.darkMode"
         @switch="themeStore.toggleThemeScheme"
       />
-      <div>
+      <div v-if="!appStore.isMobile">
         <ThemeButton />
       </div>
       <UserAvatar />

@@ -776,7 +776,7 @@ async function handleStockSave() {
                 </ElTableColumn>
               </ElTable>
               <!-- Thêm/xoá nguyên liệu gọi /products/:id/ingredients → products.ingredients -->
-              <div v-if="hasAuth('products.ingredients')" style="display: flex; gap: 8px">
+              <div v-if="hasAuth('products.ingredients')" style="display: flex; flex-wrap: wrap; gap: 8px">
                 <ElSelect
                   v-model="newIngredient.ingredient_id"
                   :placeholder="$t('vnetPages.products.addIngredient')"
@@ -812,7 +812,7 @@ async function handleStockSave() {
                   </template>
                 </ElTableColumn>
               </ElTable>
-              <div style="display: flex; gap: 8px">
+              <div style="display: flex; flex-wrap: wrap; gap: 8px">
                 <ElSelect
                   v-model="newOption.ingredient_id"
                   :placeholder="$t('vnetPages.products.addOption')"
