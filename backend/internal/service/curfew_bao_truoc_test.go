@@ -94,7 +94,7 @@ func TestCurfewWarningFor(t *testing.T) {
 }
 
 func TestCurfewWarnMark(t *testing.T) {
-	for left, want := range map[int]int{30: 30, 29: 30, 16: 30, 15: 15, 11: 15, 10: 10, 6: 10, 5: 5, 1: 5} {
+	for left, want := range map[int]int{30: 30, 29: 30, 15: 30, 10: 30, 6: 30, 5: 5, 1: 5} {
 		assert.Equal(t, want, curfewWarnMark(left), "còn %d phút", left)
 	}
 }

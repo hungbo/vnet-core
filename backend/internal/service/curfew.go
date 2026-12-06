@@ -546,7 +546,7 @@ func (s *CurfewService) EnforceNow(sessions *SessionService, wsHub *hub.Hub) err
 
 // curfewWarnMarks là các mốc báo trước (phút) cho khách vị thành niên trước khi
 // EnforceNow trả máy, từ xa tới gần. Mốc đầu cũng là tầm dò xa nhất.
-var curfewWarnMarks = []int{30, 15, 10, 5}
+var curfewWarnMarks = []int{30, 5}
 
 // curfewWarnBefore là tầm báo trước xa nhất (mốc đầu của curfewWarnMarks).
 var curfewWarnBefore = curfewWarnMarks[0]
@@ -654,7 +654,7 @@ func curfewWindowMessage(window *model.CurfewPolicy, windowMin int) string {
 // WarnUpcoming báo trước giờ giới nghiêm cho mọi máy đang chơi, và báo trả máy
 // cho khách vị thành niên khi EnforceNow sắp trả máy của họ. Nó gửi đúng lệnh remote:message mà nút "Gửi thông báo" ở quầy
 // dùng, nên máy trạm hiện lời báo trong hộp thông báo sẵn có, không cần bản
-// client mới. Mỗi phiên nhận một lần cho mỗi lý do ở mỗi mốc 30, 15, 10, 5 phút; máy chưa nối WebSocket thì
+// client mới. Mỗi phiên nhận một lần cho mỗi lý do ở mỗi mốc 30 và 5 phút; máy chưa nối WebSocket thì
 // phút sau gửi lại.
 func (s *CurfewService) WarnUpcoming(wsHub *hub.Hub) error {
 	at := utils.VietnamTime()
