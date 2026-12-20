@@ -7,9 +7,9 @@ import (
 	"unicode"
 )
 
-// Chính sách máy trạm C1–C3 (hình nền, ứng dụng tự chạy, Alt+K): phần thuần, dùng chung cho mọi hệ điều hành. Máy chủ đã
-// lọc các danh sách này (service/client_extras.go), nhưng đây là chỗ cuối cùng trước khi tải ảnh, chạy tệp hay tắt tiến
-// trình thật nên máy trạm kiểm lại theo đúng luật đó và không tin thẳng chuỗi nhận về.
+// Chính sách máy trạm C1–C2 (hình nền, ứng dụng tự chạy): phần thuần, dùng chung cho mọi hệ điều hành. Máy chủ đã lọc các
+// danh sách này (service/client_extras.go), nhưng đây là chỗ cuối cùng trước khi tải ảnh hay chạy tệp nên máy trạm kiểm
+// lại theo đúng luật đó và không tin thẳng chuỗi nhận về.
 
 const (
 	maxWallpapers    = 20
@@ -56,15 +56,11 @@ func danhSachHinhNen(raw string) []string {
 	return out
 }
 
-// moTaCaiDatMayTram là một câu ngắn về phần C1–C3 của chính sách, để nhật ký của dịch vụ và của giao diện nói rõ chúng nhận
+// moTaCaiDatMayTram là một câu ngắn về phần C1–C2 của chính sách, để nhật ký của dịch vụ và của giao diện nói rõ chúng nhận
 // được gì (không in đường dẫn hay tên tệp, chỉ số lượng).
 func moTaCaiDatMayTram(p clientPolicy) string {
-	altK := "tắt"
-	if p.CloseHotkey {
-		altK = "bật"
-	}
-	return fmt.Sprintf("hình nền %d ảnh (đổi mỗi %ds), ứng dụng tự chạy %d, Alt+K %s",
-		len(danhSachHinhNen(p.Wallpapers)), p.WallpaperIntervalSeconds, len(danhSachUngDungKhoiDong(p.StartupApps)), altK)
+	return fmt.Sprintf("hình nền %d ảnh (đổi mỗi %ds), ứng dụng tự chạy %d",
+		len(danhSachHinhNen(p.Wallpapers)), p.WallpaperIntervalSeconds, len(danhSachUngDungKhoiDong(p.StartupApps)))
 }
 
 // khoangTrinhChieuMay ép thời gian đổi ảnh về khoảng hợp lệ; 0 là không trình chiếu.
@@ -178,7 +174,7 @@ func resolveStartupApp(gameRoot, entry string, programFiles []string) (exe, dir 
 	return exe, exe[:strings.LastIndex(exe, `\`)], nil
 }
 
-// ---- Alt+K: đóng ứng dụng --------------------------------------------------
+// ---- Ứng dụng khách đang mở ("Xem ứng dụng" ở trang quản trị) ---------------
 
 // openApp là một tiến trình đang có cửa sổ hiện trên màn hình của khách.
 type openApp struct {
@@ -186,8 +182,8 @@ type openApp struct {
 	Name string // chữ thường, không đuôi .exe
 }
 
-// protectedApps: tiến trình của Windows và của khung desktop mà Alt+K KHÔNG BAO GIỜ đóng, không phụ thuộc cài đặt của quán:
-// đóng chúng là mất thanh tác vụ hay bàn phím cảm ứng chứ không phải "đóng ứng dụng". Tên máy trạm VNET thêm lúc chạy.
+// protectedApps: tiến trình của Windows và của khung desktop, không phải ứng dụng của khách: không liệt kê, không cho tắt từ
+// xa (khongDuocTat). Tắt chúng là mất thanh tác vụ hay bàn phím cảm ứng. Tên máy trạm VNET thêm lúc chạy.
 var protectedApps = map[string]bool{
 	"explorer": true, "dwm": true, "winlogon": true, "csrss": true, "wininit": true, "services": true, "lsass": true,
 	"svchost": true, "ctfmon": true, "searchhost": true, "searchapp": true, "searchui": true,
@@ -196,22 +192,9 @@ var protectedApps = map[string]bool{
 	"vnet": true, "vnet-client": true, "vnetagent": true,
 }
 
-// danhSachLoaiTruDong: "Discord.exe, steam" → tập {"discord","steam"}; tên không hợp lệ bị bỏ.
-func danhSachLoaiTruDong(csv string) map[string]bool {
-	out := map[string]bool{}
-	for _, raw := range strings.FieldsFunc(csv, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' || r == ';' }) {
-		name, err := safeProcessName(raw)
-		if err != nil {
-			continue
-		}
-		out[strings.ToLower(name)] = true
-	}
-	return out
-}
-
-// chonDeDong chọn những tiến trình Alt+K đóng: mọi ứng dụng có cửa sổ trừ tiến trình được bảo vệ, chính máy trạm
-// (selfPID, selfName) và danh sách loại trừ của quán. Mỗi PID chỉ một lần.
-func chonDeDong(apps []openApp, exclude map[string]bool, selfPID uint32, selfName string) []openApp {
+// ungDungCuaKhach lọc còn ứng dụng của khách: mọi ứng dụng có cửa sổ trừ protectedApps và chính máy trạm (selfPID,
+// selfName). Mỗi PID chỉ một lần.
+func ungDungCuaKhach(apps []openApp, selfPID uint32, selfName string) []openApp {
 	self := strings.ToLower(strings.TrimSuffix(selfName, ".exe"))
 	seen := map[uint32]bool{}
 	var out []openApp
@@ -219,7 +202,7 @@ func chonDeDong(apps []openApp, exclude map[string]bool, selfPID uint32, selfNam
 		name := strings.ToLower(strings.TrimSuffix(a.Name, ".exe"))
 		switch {
 		case a.PID == 0 || a.PID == selfPID || seen[a.PID]:
-		case name == "" || protectedApps[name] || exclude[name] || (self != "" && name == self):
+		case name == "" || protectedApps[name] || (self != "" && name == self):
 		default:
 			seen[a.PID] = true
 			out = append(out, a)

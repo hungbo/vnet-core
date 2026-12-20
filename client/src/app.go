@@ -184,11 +184,10 @@ func (a *App) Startup(ctx context.Context) {
 	exe, _ := os.Executable()
 	log.Printf("[ui] phiên bản %s, tệp %s, PID %d, chính sách từ policy.json: %s", version, exe, os.Getpid(), moTaCaiDatMayTram(currentPolicy()))
 	go runUILinkClient(aCtx, a)
-	// Chính sách C1–C3: hình nền, ứng dụng tự chạy khi khách đăng nhập, phím nóng Alt+K. Chạy trong giao diện vì chúng
-	// là việc của phiên khách.
+	// Chính sách C1–C2: hình nền, ứng dụng tự chạy khi khách đăng nhập. Chạy trong giao diện vì chúng là việc của phiên
+	// khách.
 	go runWallpaper(aCtx, a.cfg)
 	go runStartupApps(aCtx, a)
-	go runCloseApps(aCtx, a)
 	// Ứng dụng trên cùng tắt với mã sập → Nhật ký lỗi của admin (appcrash.go). Ở giao diện vì chỉ phiên của khách thấy
 	// cửa sổ trên cùng.
 	go runGameExitWatcher(aCtx, exeBaseName(exe))

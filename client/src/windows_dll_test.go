@@ -12,8 +12,8 @@ import (
 // và panic trong một goroutine nền làm sập CẢ tiến trình giao diện. Máy phát triển là macOS nên không chạy được các tệp
 // *_windows.go; bài kiểm này đọc mã nguồn và chỉ nhận đúng các DLL hệ thống đang dùng.
 //
-// (Lỗi thật đã xảy ra: closeapps_windows.go khai "akUser32.dll" — tiền tố ak của tên biến bị lọt vào tên DLL — nên bật Alt+K
-// là giao diện sập.) Thêm DLL mới thì thêm tên thật của nó vào đây.
+// (Lỗi thật đã xảy ra: openapps_windows.go từng khai "akUser32.dll" — tiền tố ak của tên biến bị lọt vào tên DLL — nên bật
+// Alt+K, tính năng nay đã bỏ, là giao diện sập.) Thêm DLL mới thì thêm tên thật của nó vào đây.
 var systemDLLs = map[string]bool{
 	"user32.dll": true, "kernel32.dll": true, "gdi32.dll": true, "shell32.dll": true,
 	"ole32.dll": true, "msimg32.dll": true, "powrprof.dll": true,

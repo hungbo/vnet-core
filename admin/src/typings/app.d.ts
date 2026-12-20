@@ -1428,10 +1428,6 @@ declare namespace App {
           hiddenShortcuts: string;
           hiddenShortcutsPlaceholder: string;
           hiddenShortcutsHint: string;
-          riotMetadataTitle: string;
-          riotMetadataSource: string;
-          riotMetadataPlaceholder: string;
-          riotMetadataHint: string;
           localAdminTitle: string;
           localAdminHint: string;
           localAdminUsername: string;

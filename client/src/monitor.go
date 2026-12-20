@@ -44,8 +44,8 @@ func chuanTenTienTrinh(name string) string {
 	return strings.ToLower(strings.TrimSuffix(name, ".exe"))
 }
 
-// khongDuocTat: tên cấm tắt từ xa (camTat) hoặc là phần của Windows và khung desktop mà Alt+K cũng không đóng
-// (protectedApps). Tắt explorer từ xa là khách mất thanh tác vụ chứ không phải "đóng ứng dụng".
+// khongDuocTat: tên cấm tắt từ xa (camTat) hoặc là phần của Windows và khung desktop (protectedApps).
+// Tắt explorer từ xa là khách mất thanh tác vụ chứ không phải "đóng ứng dụng".
 func khongDuocTat(name string) bool {
 	k := chuanTenTienTrinh(name)
 	return k == "" || camTat[k] || protectedApps[k]
@@ -56,7 +56,7 @@ func khongDuocTat(name string) bool {
 // trình thì cả trăm dòng dịch vụ nền che mất thứ nhân viên cần tìm.
 func likeUngDungDangMo() []procInfo {
 	exe, _ := os.Executable()
-	apps := chonDeDong(osListOpenApps(), nil, uint32(os.Getpid()), filepath.Base(exe))
+	apps := ungDungCuaKhach(osListOpenApps(), uint32(os.Getpid()), filepath.Base(exe))
 	return locUngDung(apps, likeTienTrinh())
 }
 

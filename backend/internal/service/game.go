@@ -824,7 +824,7 @@ func MenuChoMayTramCu(items []GameMenuItem) []GameMenuItem {
 	return out
 }
 
-// RiotMetadataSource: giá trị mặc định của riot_metadata_source khi admin để trống:
+// RiotMetadataSource: riot_metadata_source gửi cho máy trạm:
 // <client_root>\<game>\_vnet\ProgramData\Riot Games của game bật đầu tiên (theo tên) mà thư mục trên
 // GAME_ROOT CỦA QUÁN NÀY có bản chụp. "" nếu không phải quán hoặc chưa có.
 //

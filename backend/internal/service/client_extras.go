@@ -7,16 +7,14 @@ import (
 	"unicode"
 )
 
-// Cài đặt máy trạm thêm (roadmap C1–C4): hình nền và trình chiếu, ứng dụng tự chạy khi khách đăng nhập, phím nóng Alt+K
-// đóng ứng dụng, và logo trên menu game. Hình nền, danh sách chạy và Alt+K đi xuống máy qua ClientPolicy trong phản
-// hồi nhịp tim; tên quán và logo đi qua GET /api/game-menu.
+// Cài đặt máy trạm thêm (roadmap C1, C2, C4): hình nền và trình chiếu, ứng dụng tự chạy khi khách đăng nhập, và logo trên
+// menu game. Hình nền và danh sách chạy đi xuống máy qua ClientPolicy trong phản hồi nhịp tim; tên quán và logo đi qua
+// GET /api/game-menu.
 
 const (
 	WallpaperURLsKey     = "wallpaper_urls"             // mỗi dòng một đường dẫn /uploads/...
 	WallpaperIntervalKey = "wallpaper_interval_seconds" // 0: không trình chiếu, dùng ảnh đầu tiên
 	StartupAppsKey       = "startup_apps"               // mỗi dòng một tệp .exe, xem chuanHoaUngDungKhoiDong
-	CloseHotkeyKey       = "close_hotkey"               // "true": Alt+K đóng ứng dụng đang mở
-	CloseExcludeKey      = "close_exclude"              // tên tiến trình KHÔNG bị Alt+K đóng
 	MenuLogoKey          = "menu_logo"                  // nhóm general: đường dẫn /uploads/... của logo menu
 
 	maxWallpapers        = 20
@@ -127,7 +125,7 @@ func chuanHoaUngDungKhoiDong(raw string) []string {
 	return out
 }
 
-// kiemTraCaiDatMayTramThem từ chối giá trị sai của các khoá C1–C3 ngay lúc lưu, kèm số dòng: để quản trị viên sửa chứ
+// kiemTraCaiDatMayTramThem từ chối giá trị sai của các khoá C1–C2 ngay lúc lưu, kèm số dòng: để quản trị viên sửa chứ
 // không để dòng sai biến mất lặng lẽ.
 func kiemTraCaiDatMayTramThem(in map[string]interface{}) error {
 	str := func(key string) (string, bool, error) {

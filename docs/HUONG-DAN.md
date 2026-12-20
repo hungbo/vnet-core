@@ -1219,7 +1219,7 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 | **Nạp tiền** | **Mệnh giá nạp** — danh sách số tiền hiện trên máy khách |
 | **Thanh toán** | **Phương thức thanh toán** quán nhận — danh sách hiện ở mọi chỗ thu tiền (thanh toán đơn, nạp tiền, mua gói). Mặc định có **Tiền mặt**, **Chuyển khoản**, **Ví điện tử**; thêm bằng **Thêm phương thức**, bật/tắt ở cột **Đang dùng** |
 | **Tính năng** | Bật/tắt **Cho phép điểm danh** và **Cho phép đánh giá dịch vụ** |
-| **Máy trạm** | Máy trạm làm gì khi phần mềm bị tắt (khởi động lại hay tắt máy), mất kết nối bao lâu thì khoá, bao lâu thì khởi động lại, **không ai đăng nhập bao lâu thì tắt máy hoặc cho ngủ chờ**, **Chặn ứng dụng**, **Ẩn lối tắt trên desktop**, **Metadata Riot** (máy diskless chơi Liên Minh) và **tài khoản quản trị máy trạm** cho cả quán (để trống mật khẩu là giữ nguyên). Máy trạm nhận giá trị mới trong khoảng 15 giây |
+| **Máy trạm** | Máy trạm làm gì khi phần mềm bị tắt (khởi động lại hay tắt máy), mất kết nối bao lâu thì khoá, bao lâu thì khởi động lại, **không ai đăng nhập bao lâu thì tắt máy hoặc cho ngủ chờ**, **Chặn ứng dụng**, **Ẩn lối tắt trên desktop** và **tài khoản quản trị máy trạm** cho cả quán (để trống mật khẩu là giữ nguyên). Máy trạm nhận giá trị mới trong khoảng 15 giây |
 
 **Điều dễ nhầm.**
 - **Nợ tối đa** là thứ quyết định khách nợ được bao nhiêu trước khi bị chặn mở máy.
@@ -1309,7 +1309,7 @@ Vai trò nhân viên mặc định chỉ có `games.view`; quản lý và chủ 
 - **Mỗi lần chỉ tải một game**, game **Ưu tiên** số lớn tải trước. Một game tải treo (không có thêm dữ liệu đúng trong 10 phút) bị đánh dấu **Lỗi** để nhường game khác, rồi tự thử lại sau 5 phút, 10, 20... tối đa 1 giờ một lần. Master publish bản mới thì lượt tải bản cũ bị huỷ và tính lại từ đầu. Game tắt **Tự cập nhật** mà lỗi thì dòng lỗi dặn *"Bấm Tải ngay để thử lại"*.
 - Trạng thái **Lỗi** luôn kèm nguyên nhân bằng tiếng Việt ngay dưới nhãn. Ở master, lỗi hay gặp là *"không đọc được thư mục"* hoặc lần publish hỏng; ở quán là *"Tải bị treo"* hoặc không gọi được master. Quán không gọi được master thì lỗi chỉ nằm trong nhật ký máy chủ (`[game] đọc catalog của master: ...`), trang vẫn hiện nguyên trạng thái cũ.
 - Cột **Lượt chơi** đếm số lần khách bấm **Chơi** mở được game trên menu của máy trạm (client từ bản 1.0.19); nhân viên mở game cũng được đếm.
-- Game dùng launcher riêng như Liên Minh (Riot) cần thêm việc ngoài thư mục game: trạng thái cài đặt Riot nằm ở `C:\ProgramData\Riot Games`. Xem ô **Metadata Riot** ở **Cài đặt → Máy trạm**, và ô **Icon** khi tệp chạy chỉ là launcher chung.
+- Game dùng launcher riêng như Liên Minh (Riot) cần thêm việc ngoài thư mục game: trạng thái cài đặt Riot nằm ở `C:\ProgramData\Riot Games`. Quán tải game Riot qua VNET thì máy trạm tự chép phần đó về mỗi máy, không phải đặt gì. Xem thêm ô **Icon** khi tệp chạy chỉ là launcher chung.
 
 ### Sao lưu
 

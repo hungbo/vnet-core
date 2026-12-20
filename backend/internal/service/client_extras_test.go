@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -82,17 +83,19 @@ func TestKhoangTrinhChieu(t *testing.T) {
 func TestClientPolicyFrom_CaiDatThem(t *testing.T) {
 	p := clientPolicyFrom(map[string]string{
 		WallpaperURLsKey: "/uploads/a.jpg\n/uploads/bad.gif", WallpaperIntervalKey: "5",
-		StartupAppsKey: "Tools\\a.exe\nevil.bat", CloseHotkeyKey: "true", CloseExcludeKey: "Discord.exe, steam",
+		StartupAppsKey: "Tools\\a.exe\nevil.bat",
 	})
 	assert.Equal(t, "/uploads/a.jpg", p.Wallpapers)
 	assert.Equal(t, int64(minWallpaperInterval), p.WallpaperIntervalSeconds)
 	assert.Equal(t, `Tools\a.exe`, p.StartupApps)
-	assert.True(t, p.CloseHotkey)
-	assert.Equal(t, "discord,steam", p.CloseExclude)
 
 	empty := clientPolicyFrom(map[string]string{})
 	assert.Empty(t, empty.Wallpapers)
-	assert.False(t, empty.CloseHotkey, "mặc định TẮT: không tự đóng ứng dụng của khách khi chưa ai bật")
+
+	// Alt+K đã bỏ: giá trị còn sót trong database không được xuống máy trạm (client cũ thấy thiếu trường là tắt).
+	raw, err := json.Marshal(clientPolicyFrom(map[string]string{"close_hotkey": "true", "close_exclude": "discord"}))
+	assert.NoError(t, err)
+	assert.NotContains(t, string(raw), "close_")
 }
 
 func TestLogoMenu(t *testing.T) {
