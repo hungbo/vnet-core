@@ -261,6 +261,7 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
               v-model="search"
               :placeholder="$t('vnetPages.webblock.searchDomain')"
               clearable
+              class="dt-search"
               style="width: 200px"
               @keyup.enter="load"
               @clear="load"
