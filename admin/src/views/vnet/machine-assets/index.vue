@@ -232,7 +232,13 @@ useRealtimeRefresh(['machine-assets', 'machines'], load);
             <span style="font-family: ui-monospace, Menlo, Consolas, monospace">{{ row.serial || '-' }}</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="status" :label="$t('vnetPages.assets.statusLabel')" width="120" sortable>
+        <ElTableColumn
+          prop="status"
+          class-name="dt-corner"
+          :label="$t('vnetPages.assets.statusLabel')"
+          width="120"
+          sortable
+        >
           <template #default="{ row }"><component :is="statusTag(row.status)" /></template>
         </ElTableColumn>
         <ElTableColumn :label="$t('vnetPages.assets.photos')" width="110">

@@ -50,6 +50,7 @@ const { columns, columnChecks, data, loading, pagination, getData } = useUIPagin
     },
     {
       prop: 'menuName',
+      className: 'dt-title',
       label: $t('page.manage.menu.menuName'),
       minWidth: 120,
       formatter: row => {
@@ -80,6 +81,7 @@ const { columns, columnChecks, data, loading, pagination, getData } = useUIPagin
     { prop: 'routePath', label: $t('page.manage.menu.routePath'), minWidth: 120 },
     {
       prop: 'status',
+      className: 'dt-corner',
       label: $t('page.manage.menu.menuStatus'),
       width: 80,
       formatter: row => {
@@ -122,7 +124,7 @@ const { columns, columnChecks, data, loading, pagination, getData } = useUIPagin
 
 <template>
   <div ref="wrapperRef" class="flex-col-stretch gap-16px overflow-hidden lt-sm:overflow-auto">
-    <ElCard class="card-wrapper sm:flex-1-hidden">
+    <ElCard class="fill-card card-wrapper sm:flex-1-hidden">
       <template #header>
         <div class="flex items-center justify-between">
           <p>{{ $t('page.manage.menu.title') }}</p>

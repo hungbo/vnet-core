@@ -44,7 +44,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     }),
   transform: vnetTransform,
   columns: () => [
-    { prop: 'source', label: $t('vnetPages.errorLogs.source'), width: 110, sortable: 'custom' },
+    { prop: 'source', className: 'dt-corner', label: $t('vnetPages.errorLogs.source'), width: 110, sortable: 'custom' },
     {
       prop: 'kind',
       label: $t('vnetPages.errorLogs.kind'),
@@ -54,6 +54,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     },
     {
       prop: 'message',
+      className: 'dt-title',
       label: $t('vnetPages.errorLogs.message'),
       minWidth: 320,
       showOverflowTooltip: true,

@@ -182,6 +182,7 @@ const { columns, columnChecks, data, getData, loading } = useUITable({
     { prop: 'name', label: $t('vnetPages.machineGroups.name'), minWidth: 150, sortable: true },
     {
       prop: 'color',
+      className: 'dt-corner',
       label: $t('vnetPages.machineGroups.color'),
       width: 100,
       formatter: (row: any) =>
@@ -304,7 +305,7 @@ async function handleDelete(row: any) {
 <template>
   <div class="page-fill">
     <ElCard class="fill-card">
-      <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
+      <div class="dt-toolbar flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElInput
             v-model="search"
@@ -407,7 +408,7 @@ async function handleDelete(row: any) {
 
       <div v-loading="priceLoading">
         <template v-if="priceTab === 'tier'">
-          <div style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap">
+          <div class="dt-toolbar" style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap">
             <ElSelect
               v-model="tierForm.member_group_id"
               :placeholder="$t('vnetPages.machineGroups.pickTier')"
@@ -457,7 +458,7 @@ async function handleDelete(row: any) {
             <ElTableColumn :label="$t('vnetPages.machineGroups.tier')" min-width="120">
               <template #default="{ row }">{{ row.member_group_name || '-' }}</template>
             </ElTableColumn>
-            <ElTableColumn :label="$t('vnetPages.machineGroups.pricePerHour')" width="130">
+            <ElTableColumn :label="$t('vnetPages.machineGroups.pricePerHour')" class-name="dt-corner" width="130">
               <template #default="{ row }">{{ formatMoney(row.price_per_hour) }}</template>
             </ElTableColumn>
             <ElTableColumn :label="$t('vnetPages.machineGroups.minDurationShort')" width="90">
@@ -497,7 +498,10 @@ async function handleDelete(row: any) {
         </template>
 
         <template v-else>
-          <div style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center">
+          <div
+            class="dt-toolbar"
+            style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center"
+          >
             <ElSelect v-model="timeForm.day_of_week" style="width: 130px">
               <ElOption v-for="d in DAYS" :key="d" :label="dayLabel(d)" :value="d" />
             </ElSelect>
@@ -527,7 +531,7 @@ async function handleDelete(row: any) {
                 </span>
               </template>
             </ElTableColumn>
-            <ElTableColumn :label="$t('vnetPages.machineGroups.pricePerHour')" width="130">
+            <ElTableColumn :label="$t('vnetPages.machineGroups.pricePerHour')" class-name="dt-corner" width="130">
               <template #default="{ row }">{{ formatMoney(row.price_per_hour) }}</template>
             </ElTableColumn>
             <ElTableColumn :label="$t('vnetPages.common.action')" width="80">

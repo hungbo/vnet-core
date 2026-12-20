@@ -250,7 +250,13 @@ onMounted(() => {
             <span style="font-family: ui-monospace, Menlo, Consolas, monospace">{{ row.code }}</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="status" :label="$t('vnetPages.counts.statusLabel')" width="130" sortable="custom">
+        <ElTableColumn
+          prop="status"
+          class-name="dt-corner"
+          :label="$t('vnetPages.counts.statusLabel')"
+          width="130"
+          sortable="custom"
+        >
           <template #default="{ row }"><component :is="statusTag(row.status)" /></template>
         </ElTableColumn>
         <ElTableColumn :label="$t('vnetPages.counts.lines')" width="110">
@@ -297,8 +303,18 @@ onMounted(() => {
       width="760px"
     >
       <div v-loading="detailLoading">
-        <div v-if="isOpen && hasAuth('inventory_counts.count')" style="display: flex; gap: 8px; margin-bottom: 16px">
-          <ElSelect v-model="pickProduct" filterable :placeholder="$t('vnetPages.counts.pickProduct')" style="flex: 1">
+        <div
+          v-if="isOpen && hasAuth('inventory_counts.count')"
+          class="dt-toolbar"
+          style="display: flex; gap: 8px; margin-bottom: 16px"
+        >
+          <ElSelect
+            v-model="pickProduct"
+            class="dt-full"
+            filterable
+            :placeholder="$t('vnetPages.counts.pickProduct')"
+            style="flex: 1"
+          >
             <ElOption
               v-for="p in products"
               :key="p.id"

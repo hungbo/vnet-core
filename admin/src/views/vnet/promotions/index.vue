@@ -224,6 +224,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     },
     {
       prop: 'is_active',
+      className: 'dt-corner',
       label: $t('vnetPages.promotions.isActive'),
       width: 90,
       sortable: 'custom',
@@ -444,7 +445,7 @@ watch(dialogVisible, open => {
 <template>
   <div class="page-fill">
     <ElCard class="fill-card">
-      <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
+      <div class="dt-toolbar flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElInput
             v-model="search"
@@ -622,6 +623,7 @@ watch(dialogVisible, open => {
       <!-- Ô nhập chỉ để thêm (POST) hoặc sửa (PUT) ô thưởng. -->
       <div
         v-if="hasAuth(['lucky_spin.create', 'lucky_spin.update'])"
+        class="dt-toolbar"
         style="display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center"
       >
         <ElInput v-model="rewardForm.name" :placeholder="$t('vnetPages.promotions.rewardName')" style="width: 170px" />
@@ -678,7 +680,13 @@ watch(dialogVisible, open => {
         >
           <template #default="{ row }">{{ row.max_per_day || 0 }}</template>
         </ElTableColumn>
-        <ElTableColumn prop="is_active" :label="$t('vnetPages.promotions.isActive')" width="90" sortable>
+        <ElTableColumn
+          prop="is_active"
+          class-name="dt-corner"
+          :label="$t('vnetPages.promotions.isActive')"
+          width="90"
+          sortable
+        >
           <template #default="{ row }">
             <ElTag :type="row.is_active ? 'success' : 'info'" size="small">
               {{ row.is_active ? $t('vnetPages.common.yes') : $t('vnetPages.common.no') }}

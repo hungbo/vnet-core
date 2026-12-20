@@ -258,6 +258,7 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
             <!-- Thêm luật = POST rồi PUT lịch/phạm vi máy, nên cần cả create lẫn update -->
             <ElButton
               v-if="hasAuth('website_rules.create') && hasAuth('website_rules.update')"
+              class="dt-first"
               type="primary"
               @click="openCreate"
             >
@@ -301,13 +302,19 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
         <ElTableColumn prop="category" :label="$t('vnetPages.webblock.category')" width="130" sortable>
           <template #default="{ row }">{{ row.category || '-' }}</template>
         </ElTableColumn>
-        <ElTableColumn :label="$t('vnetPages.webblock.schedule')" min-width="220">
+        <ElTableColumn :label="$t('vnetPages.webblock.schedule')" class-name="dt-wide" min-width="220">
           <template #default="{ row }">{{ scheduleText(row) }}</template>
         </ElTableColumn>
         <ElTableColumn :label="$t('vnetPages.webblock.scope')" min-width="150">
           <template #default="{ row }">{{ groupText(row) }}</template>
         </ElTableColumn>
-        <ElTableColumn prop="is_active" :label="$t('vnetPages.webblock.active')" width="100" sortable>
+        <ElTableColumn
+          prop="is_active"
+          class-name="dt-corner"
+          :label="$t('vnetPages.webblock.active')"
+          width="100"
+          sortable
+        >
           <template #default="{ row }">
             <ElSwitch
               :model-value="row.is_active"
@@ -348,7 +355,13 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
           <ElTableColumn prop="machine_code" :label="$t('vnetPages.webblock.machine')" width="140" sortable="custom">
             <template #default="{ row }">{{ row.machine_code || '-' }}</template>
           </ElTableColumn>
-          <ElTableColumn prop="domain" :label="$t('vnetPages.webblock.domain')" min-width="200" sortable="custom">
+          <ElTableColumn
+            prop="domain"
+            class-name="dt-title"
+            :label="$t('vnetPages.webblock.domain')"
+            min-width="200"
+            sortable="custom"
+          >
             <template #default="{ row }">
               <span style="font-family: ui-monospace, Menlo, Consolas, monospace">{{ row.domain }}</span>
             </template>

@@ -347,7 +347,13 @@ function formatTime(v?: string) {
       >
         <template #default="{ row }">{{ formatSize(row.size_bytes, row.approx_size_mb) }}</template>
       </ElTableColumn>
-      <ElTableColumn prop="available" :label="$t('vnetPages.hubGames.hubStatus')" width="140" sortable>
+      <ElTableColumn
+        prop="available"
+        class-name="dt-corner"
+        :label="$t('vnetPages.hubGames.hubStatus')"
+        width="140"
+        sortable
+      >
         <template #default="{ row }">
           <ElTag v-if="row.available" type="success" size="small">
             {{ $t('vnetPages.hubGames.available', { v: row.version }) }}
@@ -355,7 +361,13 @@ function formatTime(v?: string) {
           <ElTag v-else type="warning" size="small">{{ $t('vnetPages.hubGames.unavailable') }}</ElTag>
         </template>
       </ElTableColumn>
-      <ElTableColumn :label="$t('vnetPages.hubGames.atCafe')" width="190" sortable :sort-by="(r: any) => tabOf(r)">
+      <ElTableColumn
+        :label="$t('vnetPages.hubGames.atCafe')"
+        class-name="dt-wide"
+        width="190"
+        sortable
+        :sort-by="(r: any) => tabOf(r)"
+      >
         <template #default="{ row }">
           <ElTag :type="stateOf(row).type" size="small">
             {{ $t(`vnetPages.hubGames.states.${stateOf(row).key}` as any) }}

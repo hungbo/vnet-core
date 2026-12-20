@@ -51,6 +51,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
   columns: () => [
     {
       prop: 'type',
+      className: 'dt-corner',
       label: $t('vnetPages.notifications.type'),
       width: 120,
       sortable: 'custom',
@@ -59,12 +60,14 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     },
     {
       prop: 'title',
+      className: 'dt-title',
       label: $t('vnetPages.notifications.title'),
       minWidth: 200,
       sortable: 'custom'
     },
     {
       prop: 'content',
+      className: 'dt-wide dt-plain',
       label: $t('vnetPages.notifications.content'),
       minWidth: 300,
       showOverflowTooltip: true,

@@ -176,7 +176,7 @@ watch(dialogVisible, open => {
 <template>
   <div class="page-fill">
     <ElCard class="fill-card">
-      <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
+      <div class="dt-toolbar flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElInput
             v-model="search"

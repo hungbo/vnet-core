@@ -66,7 +66,13 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
   transform: vnetTransform,
   columns: () => [
     { prop: 'machine_code', label: $t('vnetPages.windowsKeys.machine'), width: 150, sortable: 'custom' },
-    { prop: 'machine_status', label: $t('vnetPages.windowsKeys.machineStatus'), width: 110, sortable: 'custom' },
+    {
+      prop: 'machine_status',
+      className: 'dt-corner',
+      label: $t('vnetPages.windowsKeys.machineStatus'),
+      width: 110,
+      sortable: 'custom'
+    },
     { prop: 'key_masked', label: $t('vnetPages.windowsKeys.key'), minWidth: 260 },
     {
       prop: 'edition',
@@ -269,7 +275,7 @@ function importTagType(status: string): any {
 
       <ElAlert type="info" :closable="false" class="mb-12px" :title="$t('vnetPages.windowsKeys.hint')" />
 
-      <div class="mb-12px flex flex-wrap items-center justify-between gap-8px">
+      <div class="dt-toolbar mb-12px flex flex-wrap items-center justify-between gap-8px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElInput
             v-model="search"
@@ -414,7 +420,7 @@ function importTagType(status: string): any {
           <ElTableColumn prop="line" :label="$t('vnetPages.windowsKeys.line')" width="70" />
           <ElTableColumn prop="machine_code" :label="$t('vnetPages.windowsKeys.machine')" width="140" />
           <ElTableColumn prop="key_masked" :label="$t('vnetPages.windowsKeys.key')" min-width="220" />
-          <ElTableColumn :label="$t('vnetPages.windowsKeys.result')" width="170">
+          <ElTableColumn :label="$t('vnetPages.windowsKeys.result')" class-name="dt-corner" width="170">
             <template #default="{ row }">
               <ElTag :type="importTagType(row.status)" size="small">
                 {{ $t(`vnetPages.windowsKeys.importStatus.${row.status}` as any) }}

@@ -51,6 +51,7 @@ const { columns, columnChecks, data, getData, getDataByPage, loading, mobilePagi
     { prop: 'userName', label: $t('page.manage.user.userName'), minWidth: 100 },
     {
       prop: 'userGender',
+      className: 'dt-hide',
       label: $t('page.manage.user.userGender'),
       width: 100,
       formatter: row => {
@@ -84,6 +85,7 @@ const { columns, columnChecks, data, getData, getDataByPage, loading, mobilePagi
     },
     {
       prop: 'status',
+      className: 'dt-corner',
       label: $t('page.manage.user.userStatus'),
       align: 'center',
       formatter: row => {
@@ -219,7 +221,7 @@ function edit(id: number) {
 <template>
   <div class="min-h-500px flex-col-stretch gap-16px overflow-hidden lt-sm:overflow-auto">
     <UserSearch v-model:model="searchParams" @reset="resetSearchParams" @search="getDataByPage" />
-    <ElCard class="card-wrapper sm:flex-1-hidden">
+    <ElCard class="fill-card card-wrapper sm:flex-1-hidden">
       <template #header>
         <div class="flex items-center justify-between">
           <p>{{ $t('page.manage.user.title') }}</p>

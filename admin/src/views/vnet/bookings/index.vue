@@ -122,6 +122,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     },
     {
       prop: 'status',
+      className: 'dt-corner',
       label: $t('vnetPages.common.status'),
       width: 110,
       sortable: 'custom',
@@ -390,7 +391,7 @@ watch(dialogVisible, open => {
 <template>
   <div class="page-fill">
     <ElCard class="fill-card">
-      <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
+      <div class="dt-toolbar flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElSelect
             v-model="filterStatus"

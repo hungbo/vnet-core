@@ -487,7 +487,13 @@ useRealtimeRefresh(['orders', 'members', 'combos', 'sessions', 'machines', 'prom
         <ElTableColumn prop="at" :label="$t('vnetPages.reports.time')" width="110" sortable="custom">
           <template #default="{ row }">{{ dayjs(row.at).format('DD/MM HH:mm') }}</template>
         </ElTableColumn>
-        <ElTableColumn prop="kind" :label="$t('vnetPages.reports.kind')" width="100" sortable="custom">
+        <ElTableColumn
+          prop="kind"
+          class-name="dt-title"
+          :label="$t('vnetPages.reports.kind')"
+          width="100"
+          sortable="custom"
+        >
           <template #default="{ row }">
             <ElTag :type="kindTag[row.kind]" size="small">{{ kindLabel(row.kind) }}</ElTag>
           </template>
@@ -517,6 +523,7 @@ useRealtimeRefresh(['orders', 'members', 'combos', 'sessions', 'machines', 'prom
         </ElTableColumn>
         <ElTableColumn
           prop="amount"
+          class-name="dt-corner"
           :label="$t('vnetPages.reports.amount')"
           width="110"
           align="right"

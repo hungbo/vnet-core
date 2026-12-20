@@ -179,7 +179,13 @@ useRealtimeRefresh(['curfew'], load);
         <ElTableColumn prop="max_minor_hours" :label="$t('vnetPages.curfew.maxHours')" width="160" sortable>
           <template #default="{ row }">{{ row.max_minor_hours }}h</template>
         </ElTableColumn>
-        <ElTableColumn prop="is_active" :label="$t('vnetPages.curfew.active')" width="110" sortable>
+        <ElTableColumn
+          prop="is_active"
+          class-name="dt-corner"
+          :label="$t('vnetPages.curfew.active')"
+          width="110"
+          sortable
+        >
           <template #default="{ row }">
             <component
               :is="
