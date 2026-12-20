@@ -890,7 +890,7 @@ const local: App.I18n.Schema = {
       clientRootLocal: '独立的工作站盘符',
       clientRootLocalHint: '留空则使用上方共用的游戏目录。例如 E:\\Games2。',
       clientRootHubHint:
-        '仅当工作站看到的游戏盘符与服务器不同时才填写。此项不会移动服务器上的文件。工作站将从这里打开游戏：',
+        '仅当工作站看到的游戏盘符与服务器不同时才填写。此项不会移动服务器上的文件。',
       clientDir: '工作站：{path}',
       clientRootFolderHint:
         '留空则使用框中灰色显示的路径（工作站看到的盘符与服务器相同）。仅当工作站以其他盘符看到该上级目录时才填写。',
