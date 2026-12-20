@@ -79,7 +79,7 @@ Tách làm hai là có lý do: nếu chỉ có giao diện thì máy trống (ch
 | Máy trạm trả ảnh chụp, danh sách tiến trình | **HTTP**, không phải WebSocket — chiều lên của WebSocket giới hạn 4 KB, ảnh thì vài trăm KB |
 | Số dư đổi, đơn mới, tin nhắn | **WebSocket** đẩy tới mọi thiết bị đang mở, không cần tải lại trang |
 
-Máy im lặng quá **45 giây** (lỡ 3 nhịp) thì hệ thống đánh dấu là ngoại tuyến.
+Ngoài nhịp tim, máy chủ hỏi từng máy **3 giây một lần** qua WebSocket và máy tự trả lời. Máy trống im quá **10 giây** thì hệ thống đánh dấu là ngoại tuyến (quầy thấy sau 10–15 giây). Máy chưa nối được WebSocket, chỉ có nhịp tim, thì chờ 45 giây. Máy đang có khách không bị đánh dấu; mất tín hiệu quá 2 phút thì phiên mới bị đóng.
 
 ---
 
@@ -1559,7 +1559,7 @@ Chạy nền, không cần ai bấm:
 |---|---|---|
 | `hardware:prune-history` | 1 giờ, **và ngay khi khởi động** | Xoá số đo phần cứng cũ hơn `HARDWARE_HISTORY_DAYS` |
 | `idempotency:prune` | 1 giờ | Dọn khoá chống-nạp-trùng quá 1 ngày |
-| `machines:mark-offline` | 5 giây | Máy im quá 45 giây → Ngoại tuyến |
+| `machines:mark-offline` | 5 giây | Máy trống im quá 10 giây → Ngoại tuyến (máy chỉ có nhịp tim HTTP: 45 giây) |
 | `bookings:expire` | 1 phút | Đánh vắng lịch quá hạn 15 phút; đóng lịch đã hết giờ |
 | `sessions:enforce-limits` | 1 phút | Trừ tiền theo phút; đóng phiên hết giờ, hết phút, hết tiền; dọn phiên sót sau khi máy khởi động lại |
 | `curfew:enforce` | 1 phút | Trả máy khách vị thành niên khi tới giờ cấm hoặc chạm trần giờ |
@@ -1620,7 +1620,7 @@ Chỉ cho đường [1.2a](#12a-cách-2--bộ-cài-windows-không-cần-docker).
 3. **Địa chỉ máy chủ đúng chưa?** Trên máy đó mở trình duyệt vào `http://<địa chỉ máy chủ>:20800/api/health`. Không ra gì thì là chuyện mạng hoặc tường lửa.
 4. **Máy chủ có thấy nhịp tim không?** `docker compose logs -f app` (bộ cài Windows: mở `C:\VNET\logs\server.log`) rồi xem có dòng nào nhắc mã máy đó.
 
-Máy chỉ cần im 45 giây là bị đánh ngoại tuyến, nên mạng chập chờn cũng đủ gây ra.
+Máy trống chỉ cần im 10 giây là bị đánh ngoại tuyến, nên mạng chập chờn cũng đủ gây ra. Máy tự về **Sẵn sàng** ở nhịp tim kế tiếp, trong vòng 15 giây.
 
 ### Bấm nút điều khiển thì báo "chưa kết nối"
 

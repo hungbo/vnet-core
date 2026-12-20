@@ -15,12 +15,17 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-// HeartbeatTimeout is how long a machine may stay silent before it is treated
-// as offline. The agent reports every 15s, so three missed reports.
-const HeartbeatTimeout = 45 * time.Second
+// Máy im bao lâu thì coi là ngoại tuyến.
+const (
+	// Máy đang trả lời ping của máy chủ (3 giây một lần, hub/signal.go): lỡ ba lần.
+	signalTimeout = 10 * time.Second
+	// Máy chỉ có nhịp tim HTTP, 15 giây một lần: chưa nối được WebSocket, hoặc máy chủ vừa khởi
+	// động và máy chưa kịp nối lại. Cũng lỡ ba lần.
+	heartbeatTimeout = 45 * time.Second
+)
 
 // offlineSessionTimeout: máy mất tín hiệu (tắt máy, rút mạng) quá ngần này mà
-// không đăng xuất thì tự đóng phiên. Rộng hơn HeartbeatTimeout (dùng để đánh
+// không đăng xuất thì tự đóng phiên. Rộng hơn hai mốc trên (dùng để đánh
 // dấu máy offline) để bỏ qua chớp mạng ngắn — đóng phiên là việc nặng hơn đổi
 // trạng thái hiển thị.
 const offlineSessionTimeout = 2 * time.Minute
@@ -144,7 +149,7 @@ func Register(s *Scheduler, db *gorm.DB, wsHub *hub.Hub, sessions *service.Sessi
 // was written on every agent report and then never read by anything, so a
 // machine that lost power stayed "available" forever.
 func markStaleMachinesOffline(db *gorm.DB, wsHub *hub.Hub) error {
-	cutoff := time.Now().Add(-HeartbeatTimeout)
+	now := time.Now()
 
 	// Máy đang có phiên chơi thì KHÔNG đụng tới, dù nhịp tim đã tắt.
 	//
@@ -152,11 +157,18 @@ func markStaleMachinesOffline(db *gorm.DB, wsHub *hub.Hub) error {
 	// vừa báo sai cho quầy, vừa gỡ mất chốt chặn mở phiên trùng máy nếu chốt đó
 	// còn đọc cột status. Phiên kết thúc thì máy tự về "available", và nếu lúc
 	// đó nhịp tim vẫn tắt thì vòng sau của tác vụ này mới đặt nó offline.
-	var stale []model.Machine
+	var quiet []model.Machine
 	if err := db.Where(`status <> ? AND last_heartbeat IS NOT NULL AND last_heartbeat < ?
-		AND id NOT IN (SELECT machine_id FROM machine_sessions WHERE is_active = true)`, "offline", cutoff).
-		Find(&stale).Error; err != nil {
+		AND id NOT IN (SELECT machine_id FROM machine_sessions WHERE is_active = true)`, "offline", now.Add(-signalTimeout)).
+		Find(&quiet).Error; err != nil {
 		return err
+	}
+	var stale []model.Machine
+	for _, m := range quiet {
+		signal, _ := wsHub.LastSignal(m.MachineCode, m.IPAddress)
+		if isSilent(now, *m.LastHeartbeat, signal) {
+			stale = append(stale, m)
+		}
 	}
 	if len(stale) == 0 {
 		return nil
@@ -171,6 +183,7 @@ func markStaleMachinesOffline(db *gorm.DB, wsHub *hub.Hub) error {
 	}
 
 	for _, m := range stale {
+		wsHub.ForgetSignal(m.MachineCode, m.IPAddress)
 		// Trạng thái của cả dàn máy là thông tin vận hành, chỉ quầy cần thấy.
 		wsHub.BroadcastToType(hub.Event{
 			Type: "machine:status",
@@ -186,6 +199,18 @@ func markStaleMachinesOffline(db *gorm.DB, wsHub *hub.Hub) error {
 	wsHub.Changed("machines", map[string]interface{}{"reason": "offline", "count": len(stale)})
 	log.Printf("[scheduler] marked %d machines offline", len(stale))
 	return nil
+}
+
+// isSilent: máy đã im quá mốc của nó chưa. signal rỗng là máy chưa trả lời ping lần nào. Nhịp tim HTTP
+// cũng là tín hiệu: WebSocket đứt vài giây mà nhịp tim vừa tới thì máy vẫn sống.
+func isSilent(now, heartbeat, signal time.Time) bool {
+	if signal.IsZero() {
+		return now.Sub(heartbeat) > heartbeatTimeout
+	}
+	if heartbeat.After(signal) {
+		signal = heartbeat
+	}
+	return now.Sub(signal) > signalTimeout
 }
 
 // expireBookings releases slots nobody showed up for. Without this an expired

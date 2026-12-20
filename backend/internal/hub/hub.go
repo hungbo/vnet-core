@@ -58,6 +58,7 @@ type Client struct {
 	send        chan []byte
 	ClientType  ClientType
 	machineCode string
+	remoteIP    string // IP của chính kết nối, không phải thứ máy trạm tự khai
 	UserID      string
 	closeOnce   sync.Once
 }
@@ -77,6 +78,8 @@ type Hub struct {
 	rooms          map[string]map[*Client]bool
 	onConnect      func(client *Client) []string
 	onDisconnect   func(client *Client)
+	signals        machineSignals
+	machinePing    time.Duration // machinePingEvery; test rút ngắn
 }
 
 func New(allowedOrigins []string) *Hub {
@@ -91,6 +94,7 @@ func New(allowedOrigins []string) *Hub {
 		clients:        make(map[*Client]bool),
 		machineClients: make(map[string][]*Client),
 		rooms:          make(map[string]map[*Client]bool),
+		machinePing:    machinePingEvery,
 	}
 }
 
@@ -242,8 +246,10 @@ func (h *Hub) HandleWS(c *gin.Context) {
 		send:        make(chan []byte, 64),
 		ClientType:  clientType,
 		machineCode: machineCode,
+		remoteIP:    c.RemoteIP(),
 		UserID:      userID,
 	}
+	h.noteSignal(client)
 
 	h.mu.Lock()
 	h.clients[client] = true
@@ -599,7 +605,11 @@ func boDuLieuKhach(data interface{}) interface{} {
 }
 
 func (h *Hub) writePump(client *Client) {
-	ticker := time.NewTicker(30 * time.Second)
+	every := pingEvery
+	if client.machineCode != "" {
+		every = h.machinePing
+	}
+	ticker := time.NewTicker(every)
 	defer func() {
 		ticker.Stop()
 		client.conn.Close()
@@ -637,6 +647,7 @@ func (h *Hub) readPump(client *Client) {
 	client.conn.SetReadLimit(4096)
 	client.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 	client.conn.SetPongHandler(func(string) error {
+		h.noteSignal(client)
 		client.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
 		return nil
 	})

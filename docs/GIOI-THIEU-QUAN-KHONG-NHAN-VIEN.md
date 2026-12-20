@@ -26,7 +26,7 @@ Bạn ở nhà, mở điện thoại, thấy sơ đồ máy nào đang có ngư�
 | Mở máy cho khách | Bấm mở ở quầy | Khách tự đăng nhập, phiên tự mở |
 | Tính tiền | Nhìn đồng hồ, ghi sổ | Trừ theo phút, tự động, mỗi phút một lượt |
 | Hết tiền | Ra tận máy nhắc | Tự đóng phiên, tự khoá màn hình |
-| Máy hỏng, treo | Đi kiểm tra | Tự báo *Ngoại tuyến* sau 45 giây mất tín hiệu |
+| Máy hỏng, treo | Đi kiểm tra | Tự báo *Ngoại tuyến* sau 10–15 giây mất tín hiệu |
 | Đặt chỗ mà không đến | Gọi điện hỏi | Tự đánh vắng sau 15 phút, tự trả máy |
 | Trẻ em chơi khuya | Đuổi về | Giới nghiêm theo ngày trong tuần + trần giờ/ngày, tự trả máy |
 | Xếp hạng thành viên | Tính tay cuối tháng | Tự xếp theo tổng chi tiêu, 15 phút một lần |
