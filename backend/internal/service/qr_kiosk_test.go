@@ -107,14 +107,11 @@ func TestQRPay_MaKiosk_DungMayDungChuoi(t *testing.T) {
 // Gõ tài khoản mà thiếu mật khẩu thì không kiểm gì thêm, không tạo mã.
 func TestQRPay_KioskCreate_ThieuMatKhau(t *testing.T) {
 	s, mock := kioskSvc(t)
+	// Vừa đọc được Hub xong: không hỏi lại.
 	s.lastSync = time.Now()
+	s.lastTry = s.lastSync
 	expectMayKiosk(mock)
-	caiDat := sqlmock.NewRows([]string{"group_name", "key", "value"}).
-		AddRow("qr_payment", "enabled", "true").AddRow("qr_payment", "bank", "mb").AddRow("qr_payment", "account_no", "0123456789")
-	mock.ExpectQuery(`SELECT \* FROM "system_settings" WHERE group_name = \$1`).WithArgs(QRPaymentGroup).WillReturnRows(caiDat)
-	mock.ExpectQuery(`SELECT \* FROM "system_settings" WHERE group_name = \$1`).WithArgs(QRPaymentGroup).
-		WillReturnRows(sqlmock.NewRows([]string{"group_name", "key", "value"}).AddRow("qr_payment", "enabled", "true"))
-	mock.ExpectQuery(`SELECT MAX\(received_at\) FROM "bank_notifications"`).WillReturnRows(sqlmock.NewRows([]string{"max"}).AddRow(time.Now()))
+	expectCaiDatQR(mock, true, "0123456789")
 
 	_, err := s.KioskCreate(KioskQRRequest{MachineCode: "MAY05", Kind: kioskKindTopup, Amount: 20000, Username: "hieu4"}, "192.168.1.205")
 	assert.ErrorContains(t, err, "nhập đủ tài khoản và mật khẩu")
