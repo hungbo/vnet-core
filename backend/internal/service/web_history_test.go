@@ -126,19 +126,25 @@ func TestGopLuotVaoWeb_GanDungPhienTheoGioCuaLuot(t *testing.T) {
 		return WebVisitInput{Domain: d, At: gio.Add(time.Duration(phut) * time.Minute), Visits: 1}
 	}
 	rows := gopLuotVaoWeb("m1", []WebVisitInput{
-		luot(5, "bao.vn"), luot(10, "bao.vn"), luot(25, "bao.vn"), luot(40, "bao.vn"), luot(70, "bao.vn"),
+		luot(16, "bao.vn"), luot(18, "bao.vn"), luot(25, "bao.vn"), luot(40, "bao.vn"), luot(70, "bao.vn"),
 	}, sessions)
 
 	require.Len(t, rows, 4)
 	assert.Equal(t, "p1", rows[0].SessionID)
 	assert.Equal(t, &an, rows[0].MemberID)
 	assert.Equal(t, 2, rows[0].Visits) // hai lượt cùng giờ, cùng phiên gộp làm một
-	assert.Equal(t, gio.Add(10*time.Minute), rows[0].LastAt)
+	assert.Equal(t, gio.Add(18*time.Minute), rows[0].LastAt)
 	assert.Equal(t, "", rows[1].SessionID) // giữa hai phiên: không có hội viên
 	assert.Nil(t, rows[1].MemberID)
 	assert.Equal(t, &binh, rows[2].MemberID)
 	assert.Equal(t, "p2", rows[3].SessionID) // sang giờ sau là dòng khác
 	assert.Equal(t, gio.Add(time.Hour), rows[3].HourStart)
+
+	// Khách đã về lúc phút 20: lượt "lúc phút 5" tới bây giờ chỉ có thể là người khác khai. Khách đang ngồi thì nhận mọi lúc.
+	rows = gopLuotVaoWeb("m1", []WebVisitInput{luot(5, "vu-khong.vn"), luot(31, "a.vn")}, sessions)
+	assert.Nil(t, rows[0].MemberID)
+	assert.Equal(t, "", rows[0].SessionID)
+	assert.Equal(t, &binh, rows[1].MemberID)
 }
 
 func TestChuanHoaTenMienVao(t *testing.T) {

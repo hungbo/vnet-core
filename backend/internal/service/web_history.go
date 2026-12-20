@@ -95,7 +95,7 @@ func chuanHoaTenMienVao(raw string) (string, bool) {
 const maxVisitsPerItem = 1000
 
 // Giờ của từng lượt do máy trạm khai, mà đúng IP chỉ chứng minh là gửi từ máy đó: khách đang ngồi cũng tự gửi được. Để tự
-// do thì họ gửi lượt lùi ngày và gán trang web cho hội viên đã ngồi máy này tuần trước. Hai mốc chặn việc đó:
+// do thì họ gửi lượt lùi ngày và gán trang web cho hội viên đã ngồi máy này tuần trước. Ba mốc chặn việc đó:
 const (
 	// Lượt cũ hơn chừng này thì bỏ. Máy trạm giữ phần chưa gửi trong bộ nhớ, đủ cho một ngày mất mạng.
 	webHistoryMaxAge = 24 * time.Hour
@@ -103,6 +103,9 @@ const (
 	// Không mất gì khi mất mạng lâu: máy im quá 2 phút là máy chủ đã đóng phiên tại nhịp tim cuối, lượt sau đó vốn không
 	// thuộc phiên nào.
 	webHistoryEndedSession = 10 * time.Minute
+	// Với phiên đã kết thúc, chỉ nhận lượt trong chừng này cuối phiên: máy trạm gửi mỗi nửa phút nên phần chưa kịp gửi không
+	// bao giờ dài hơn. Không có mốc này thì người ngồi ngay sau bịa được lượt cho cả buổi của khách vừa về.
+	webHistoryEndedTail = 5 * time.Minute
 )
 
 // Record ghi một lô của máy mang mã code, gửi từ ip. Trả số dòng đã ghi (0 khi quán tắt ghi lịch sử hoặc lô đã nhận rồi).
@@ -188,7 +191,8 @@ func gopLuotVaoWeb(machineID string, items []WebVisitInput, sessions []model.Mac
 	for _, it := range items {
 		sid, member := "", (*string)(nil)
 		for _, ss := range sessions { // mới nhất trước
-			if !ss.StartedAt.After(it.At) && (ss.EndedAt == nil || !ss.EndedAt.Before(it.At)) {
+			if !ss.StartedAt.After(it.At) && (ss.EndedAt == nil ||
+				!ss.EndedAt.Before(it.At) && ss.EndedAt.Sub(it.At) <= webHistoryEndedTail) {
 				sid, member = ss.ID, ss.MemberID
 				break
 			}
