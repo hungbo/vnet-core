@@ -1,10 +1,15 @@
 **VNET Server @VERSION@** — bản **alpha** để chạy thử, có thể còn lỗi.
 
+## Có gì mới
+
+@NEWS@
+
 ## Tải về
 
 | Tệp | Dùng để |
 |---|---|
 | **`vnet-server-setup-@VERSION@.exe`** | Cài máy chủ VNET lên Windows 64-bit (Server 2016 trở lên, hoặc Windows 10/11). Có sẵn trang quản trị và PostgreSQL, không cần Docker |
+| `vnet-server-@VERSION@.zip` | Để máy chủ đã cài tự cập nhật từ trang quản trị, không cần tải tay |
 | `SHA256SUMS.txt` | Mã SHA-256 để kiểm tệp tải về |
 
 Máy trạm cài bằng bộ cài ở Release **VNET Client** mới nhất: https://github.com/@REPO@/releases

@@ -4,28 +4,60 @@
 
 | Tag | Release | Tệp đính kèm |
 |---|---|---|
-| `server-X.Y.Z` | VNET Server X.Y.Z | `vnet-server-setup-X.Y.Z.exe`, `SHA256SUMS.txt` |
+| `server-X.Y.Z` | VNET Server X.Y.Z | `vnet-server-setup-X.Y.Z.exe`, `vnet-server-X.Y.Z.zip`, `SHA256SUMS.txt`; sau khi ký có thêm `update.json`, `update.json.sig` |
 | `client-X.Y.Z` | VNET Client X.Y.Z | `vnet-client-setup-X.Y.Z.exe`, `vnet-client-amd64.exe`, `vnet-client-arm64.exe`, `SHA256SUMS.txt` |
 
-Tên tệp không có chữ `v`. Giai đoạn alpha, mọi Release đều gắn nhãn **Pre-release**. Hai tệp `vnet-client-<kiến trúc>.exe` là tệp dùng để công bố bản cập nhật ở trang quản trị.
+Tệp `.zip` chỉ chứa `vnet-server.exe`, dành cho máy chủ đã cài tự cập nhật từ trang quản trị (xem *Ký để các quán tự cập nhật*). Tên tệp không có chữ `v`. Giai đoạn alpha, mọi Release đều gắn nhãn **Pre-release**. Hai tệp `vnet-client-<kiến trúc>.exe` là tệp dùng để công bố bản cập nhật ở trang quản trị.
 
 ## Quy trình
 
 1. Tính năng đã commit, push và qua phần *Verification* trong [AGENTS.md](../AGENTS.md).
 2. Cắt tag (annotated) trên đúng commit đó rồi push. Chỉ cắt tag của phần có thay đổi:
 
+   Lời nhắn của tag máy chủ từ dòng thứ hai trở đi là phần **có gì mới** mà chủ quán đọc trên trang quản trị và trong Release. Viết cho chủ quán, không viết cho người lập trình.
+
    ```bash
-   git tag -a server-1.1.18 -m "server 1.1.18"
+   git tag -a server-1.1.18 -m "server 1.1.18" -m "- Thêm nút A ở trang B
+   - Sửa lỗi C"
    git tag -a client-1.0.20 -m "client 1.0.20"
    git push origin server-1.1.18 client-1.0.20
    ```
 
 3. Theo dõi ở tab **Actions** → *Release*. Server là phần lâu nhất (dựng trang quản trị, tải PostgreSQL ~320 MB khi cache trống).
 4. Mở trang Releases, tải bộ cài về, so SHA-256, cài thử lên một máy.
-5. Bản ổn thì bỏ nhãn: `gh release edit server-1.1.18 --prerelease=false`.
-6. Máy trạm đã cài: công bố bản cập nhật ở trang quản trị → **Cập nhật máy khách**, dùng `vnet-client-amd64.exe` và SHA-256 trong `SHA256SUMS.txt` (xem [HUONG-DAN.md](HUONG-DAN.md)).
+5. Bản máy chủ đã thử xong thì ký để các quán tự cập nhật (mục dưới).
+6. Bản ổn thì bỏ nhãn: `gh release edit server-1.1.18 --prerelease=false`.
+7. Máy trạm đã cài: công bố bản cập nhật ở trang quản trị → **Cập nhật máy khách**, dùng `vnet-client-amd64.exe` và SHA-256 trong `SHA256SUMS.txt` (xem [HUONG-DAN.md](HUONG-DAN.md)).
 
 Tag chỉ chạy workflow nằm **trong commit mà nó trỏ tới**. Các tag cắt trước khi có `release.yml` (đến `server-1.1.17` và `client-1.0.19`) sẽ không có Release.
+
+## Ký để các quán tự cập nhật
+
+Máy chủ ở quán chỉ mời cài bản có chữ ký đúng khoá của chủ VNET. Chưa ký thì không quán nào thấy bản đó, kể cả khi Release đã đăng. Nhãn Pre-release không ảnh hưởng.
+
+```bash
+cd backend && go run ./cmd/ky-phat-hanh 1.1.36
+```
+
+Lệnh tải zip từ Release, kiểm băm, số bản và cách dựng, cho xem lại nội dung, hỏi xác nhận rồi hỏi mật khẩu khoá. Xong thì đăng `update.json` và `update.json.sig` lên đúng Release đó.
+
+- **Bộ cài đã đổi từ bản ký trước** (`installer/`, `scripts/build-server-windows.sh`): lệnh hỏi quán có bắt buộc chạy bộ cài không. Đổi PostgreSQL hay cấu hình dịch vụ thì trả lời có: quán ở bản thấp hơn sẽ được báo phải dùng bộ cài thay vì nút Cập nhật.
+- **Rút lại một bản lỗi:** `gh release delete-asset server-1.1.36 update.json.sig --repo hungbo/vnet-core --yes`. Quán nào đã cài thì phát bản sửa có số cao hơn; không có đường lùi số bản.
+- **Database chỉ được THÊM trong một bản:** khi bản mới không khoẻ, quán tự quay về exe cũ trên database đã nâng. Muốn xoá hay đổi kiểu cột thì làm ở bản sau, khi bản trước đã thôi dùng cột đó.
+
+### Khoá ký
+
+Tạo một lần duy nhất, trên máy của chủ VNET:
+
+```bash
+cd backend && go run ./cmd/ky-phat-hanh tao-khoa
+```
+
+Lệnh tạo hai khoá trong `~/.vnet-khoa` (`phat-hanh` và `du-phong`), mỗi khoá tự đặt mật khẩu, rồi in hai dòng khoá **công khai** để dán vào `backend/internal/serverupdate/keys.go`. Khoá có hiệu lực từ bản phát hành đầu tiên mang nó.
+
+- Cất `du-phong` ở chỗ khác (USB), xoá khỏi máy. Mất khoá chính thì ký bằng `-khoa <đường dẫn khoá dự phòng>`.
+- Khoá riêng và mật khẩu không bao giờ vào repo, GitHub hay tin nhắn. Mất cả hai khoá thì phải đi cài tay ở từng quán một bản mang khoá mới.
+- Bật đăng nhập hai lớp cho tài khoản GitHub: chữ ký không che được trường hợp máy dựng của GitHub bị cài mã lạ trước khi ký.
 
 ## Chạy thử mà không phát hành
 

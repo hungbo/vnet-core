@@ -1,7 +1,8 @@
 #!/bin/bash
 set -e
 
-# Bộ cài máy chủ VNET cho Windows: dist/vnet-server-setup-<phiên bản>.exe
+# Bộ cài máy chủ VNET cho Windows: dist/vnet-server-setup-<phiên bản>.exe, kèm dist/vnet-server-<phiên bản>.zip
+# (một mình vnet-server.exe) cho máy chủ đã cài tự cập nhật.
 #
 # Một tệp chứa đủ thứ để quán "bật lên là dùng" trên Windows Server mà không
 # cần Docker (Server 2019 không chạy được container Linux):
@@ -24,7 +25,7 @@ if ! command -v go >/dev/null 2>&1; then
     fi
   done
 fi
-for tool in go pnpm makensis curl unzip; do
+for tool in go pnpm makensis curl zip unzip; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "Thiếu $tool. makensis: brew install makensis (hoặc apt install nsis)." >&2
     exit 1
@@ -45,6 +46,7 @@ CACHE=${VNET_BUILD_CACHE:-$HOME/.cache/vnet-build}
 STAGE="$ROOT/dist/vnet-server-windows"
 ICON="$ROOT/client/src/build/windows/icon.ico"
 OUT="$ROOT/dist/vnet-server-setup-$VERSION.exe"
+UPDATE_ZIP="$ROOT/dist/vnet-server-$VERSION.zip"
 
 # Số phiên bản dạng a.b.c.d cho thông tin tệp của Windows; "dev" thành 0.0.0.0.
 WIN_VER=$(echo "$VERSION" | sed 's/^v//')
@@ -137,6 +139,10 @@ rm -f cmd/server/rsrc_windows_*.syso
 build vnet-migrate "" migrate
 build vnet-seed "" seed
 
+# Gói tự cập nhật: đúng một tệp, tên cố định (internal/serverupdate/download.go tìm theo tên này).
+rm -f "$UPDATE_ZIP"
+(cd "$STAGE" && zip -q -9 "$UPDATE_ZIP" vnet-server.exe)
+
 # ---------------------------------------------------------------- gom tệp
 echo "-> Gom PostgreSQL..."
 # Chỉ phần máy chủ: bỏ pgAdmin, StackBuilder, tài liệu và header (~700 MB).
@@ -155,5 +161,5 @@ LC_ALL=en_US.UTF-8 makensis -V2 \
   "$ROOT/installer/vnet-server.nsi"
 
 echo "=== Done: $OUT ==="
-ls -lh "$OUT"
-shasum -a 256 "$OUT"
+ls -lh "$OUT" "$UPDATE_ZIP"
+shasum -a 256 "$OUT" "$UPDATE_ZIP"

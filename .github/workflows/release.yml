@@ -90,7 +90,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: server-setup
-          path: dist/vnet-server-setup-*.exe
+          path: |
+            dist/vnet-server-setup-*.exe
+            dist/vnet-server-*.zip
           if-no-files-found: error
           retention-days: 3
 
@@ -198,9 +200,21 @@ jobs:
       - name: Tạo Release
         run: |
           set -euo pipefail
-          (cd out && sha256sum "vnet-server-setup-$VERSION.exe" > SHA256SUMS.txt)
+          (cd out && sha256sum "vnet-server-setup-$VERSION.exe" "vnet-server-$VERSION.zip" > SHA256SUMS.txt)
+          # "Có gì mới" là lời nhắn của tag, bỏ dòng đầu. Đọc qua API vì actions/checkout không giữ đối tượng tag.
+          # cmd/ky-phat-hanh đọc lại đúng chỗ này để đưa vào trang quản trị của quán.
+          read -r kind sha < <(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME" -q '.object.type+" "+.object.sha')
+          : > news.txt
+          if [ "$kind" = tag ]; then
+            gh api "repos/$GH_REPO/git/tags/$sha" -q .message | tail -n +2 | grep -vi '^co-authored-by:' | sed '/./,$!d' > news.txt || true
+          fi
+          if [ ! -s news.txt ]; then
+            echo "::warning::Lời nhắn của tag không có phần có gì mới"
+            echo "(chưa ghi)" > news.txt
+          fi
           sed -e "s/@VERSION@/$VERSION/g" -e "s#@REPO@#$GH_REPO#g" \
               -e '/@SHA256SUMS@/{r out/SHA256SUMS.txt' -e d -e '}' \
+              -e '/@NEWS@/{r news.txt' -e d -e '}' \
               .github/release-notes/server.md > notes.md
           gh release create "$GITHUB_REF_NAME" out/* \
             --verify-tag --prerelease \

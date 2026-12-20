@@ -48,6 +48,7 @@
 | Build client | `./scripts/` | `bash build-client.sh` |
 | Build server installer (Windows) | repo root | `bash scripts/build-server-windows.sh 1.2.0` → `dist/vnet-server-setup-1.2.0.exe` (needs `brew install makensis`) |
 | Release | repo root | push tag `server-X.Y.Z` / `client-X.Y.Z` → GitHub Actions builds the installers and posts a Pre-release; try it with a `ci/*` branch first. See `docs/PHAT-HANH.md` |
+| Offer a server release to shops | `backend/` | `go run ./cmd/ky-phat-hanh X.Y.Z` — signs it with the owner's key; unsigned releases are never offered |
 | Lint (admin) | `admin/` | `pnpm lint` |
 | Typecheck (admin) | `admin/` | `pnpm typecheck` |
 | Regenerate routes | `admin/` | `pnpm gen-route` (after adding `views/vnet/{feature}/index.vue`) |
@@ -86,6 +87,11 @@ so `golangci-lint run` uses defaults.
    mistakes; the `route.go` and `system_manage.go` halves are on you
 7. **Auto-migrate** — all models listed in `main.go` `AutoMigrate()` call; adding a new model requires adding it there.
    AutoMigrate never DROPS a column: removing a field from a model leaves the column orphaned in the database
+   What AutoMigrate cannot do (column types, partial indexes, data fix-ups) goes into `internal/migrate`, which
+   the server runs at every start: shops update by replacing `vnet-server.exe` alone. New codes in
+   `authz.Catalog` reach running shops the same way; granting them to `manager`/`staff` once is one line in
+   `internal/migrate/grants.go`. **A release may only ADD to the schema**: self-update rolls back by putting the
+   old exe on the already migrated database, so drop or retype a column one release after it stopped being used.
 8. **WebSocket** — `gorilla/websocket` at `GET /api/ws/client` behind `AuthRequired`; the token may be passed as
    `?token=` because browsers cannot set headers on a WS upgrade. `hub.Hub` is injected into the Machine, Chat,
    Session, Order and NotificationAdmin **services** (not the handlers)
