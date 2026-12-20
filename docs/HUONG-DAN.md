@@ -900,7 +900,7 @@ Trang đầu tiên sau khi đăng nhập. Bốn con số: **Hội viên**, **Má
 
 **Để làm gì.** Danh sách khách. Tạo tài khoản, nạp tiền, xem lịch sử.
 
-**Thao tác chính.** Thêm · Sửa · **Nạp** · **Hoàn tiền** · **Reset MK** · **Xếp lại hạng** · xem tab **Giao dịch** và **Phiên chơi** của từng người.
+**Thao tác chính.** Thêm · Sửa · **Nạp** · **Hoàn tiền** · **Reset MK** · **Xếp lại hạng** · xem tab **Giao dịch**, **Phiên chơi** và **Thuê gear** của từng người.
 
 Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành niên cho giới nghiêm), **Số CMND/CCCD**, **Ảnh CMND/CCCD**, và **Ảnh giấy đồng ý của phụ huynh**.
 
@@ -959,6 +959,7 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 | Cụm | Mục | Làm gì | Quyền |
 |---|---|---|---|
 | Trang | **Phần cứng** | Bảng 50 lần máy báo số đo gần nhất: nhiệt độ CPU/GPU, %CPU, %RAM, %ổ đĩa, thời gian bật. *(Chỉ có ở trang Máy)* | `machines.view` |
+| | **Lịch sử gear** | Mở trang [Thuê gear](#thuê-gear), lọc sẵn các lượt thuê của máy này. *(Chỉ có ở trang Máy)* | `gear.view` |
 | Bật | **Bật máy (Wake-on-LAN)** | Máy chủ phát gói "đánh thức" ra mạng LAN để bật máy đang tắt | `machines.remote` |
 | Xem | **Điều khiển màn hình** | Cửa sổ xem — và nếu muốn, điều khiển — màn hình máy ngay trong trình duyệt | `machines.remote_desktop` |
 | | **Chụp màn hình** | Một ảnh màn hình khách, có nút **Tải ảnh** và **Chụp lại** | `machines.remote` |
@@ -1063,6 +1064,48 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 - Món có công thức thì bán ra **trừ nguyên liệu**, không trừ chính món đó.
 - Tắt **Theo dõi tồn kho** thì bán không giới hạn — dùng cho món làm tại chỗ.
 - Sản phẩm đã từng bán, đã có phiếu kho hoặc đang là nguyên liệu của món khác thì không xoá được. Bỏ tích kích hoạt để ngừng bán.
+
+### Thuê gear
+
+**Để làm gì.** Cho khách thuê tai nghe, chuột, bàn phím, tay cầm của quán. Trang cho biết món nào đang ở tay ai, từ mấy giờ, còn bao nhiêu tiền chưa thu, và báo động khi khách rời máy mà chưa trả đồ.
+
+**Chuẩn bị một lần** (chủ hoặc quản lý).
+1. Tab **Loại và giá** → **Thêm loại gear**: tên loại, nhóm, **Cách tính tiền**, **Giá thuê**, **Giá đền**.
+2. Tab **Từng món** → **Thêm món**: chọn loại, gõ mã dán trên từng món, mỗi dòng một mã (`TN-01`, `TN-02`…).
+
+**Thao tác chính.** Bốn tab:
+
+| Tab | Dùng để |
+|---|---|
+| **Đang thuê** | **Giao gear** · **Nhận lại** · **Thu tiền** · **Huỷ lượt**. Khách đã rời máy mà chưa trả thì dòng tô đỏ và đứng đầu |
+| **Lịch sử** | Mọi lượt thuê, kèm tổng tiền thuê, tiền đền và tiền đã giảm. Lọc theo trạng thái, loại, máy, khoảng ngày, hoặc gõ mã món, tên khách, mã đơn |
+| **Từng món** | Món nào sẵn để giao, món nào đang thuê, hỏng hay mất. Sửa tình trạng, thêm ảnh và ghi chú |
+| **Loại và giá** | Loại gear, giá thuê, giá đền, bật hoặc ngưng cho thuê |
+
+**Cho thuê một món.**
+1. **Giao gear** → chọn khách (người đang ngồi máy hiện sẵn; khách khác thì gõ tên hoặc số điện thoại) → chọn món theo mã → **Giao**.
+2. Khách trả đồ: **Nhận lại** → chọn tình trạng **Tốt**, **Cũ mòn**, **Hỏng** hoặc **Mất** → xem **Khách phải trả** → **Nhận lại**.
+3. Còn tiền chưa thu thì hộp **Thu tiền gear** tự mở ngay sau khi giao hoặc nhận lại. Bấm **Để sau** thì đơn nằm chờ thu như mọi đơn khác.
+
+**Hai cách tính tiền**, chọn riêng cho từng loại:
+- **Theo lượt** — một giá từ lúc giao tới lúc nhận lại, thuê bao lâu cũng vậy. Đơn tiền thuê lập ngay lúc giao.
+- **Theo giờ** — tính lúc nhận lại, làm tròn lên từng 30 phút, ít nhất 30 phút. Giá 10.000 ₫ một giờ mà thuê 40 phút thì thu 10.000 ₫; thuê 20 phút thì thu 5.000 ₫.
+
+**Điều dễ nhầm.**
+- **Khách rời máy không tự kết thúc lượt thuê.** Lượt còn mở cho tới khi quầy bấm **Nhận lại**. Khách đổi máy thì món đi theo khách sang máy mới.
+- **Báo động** kêu tối đa ba lượt và hiện thông báo đỏ ở mọi trang quản trị đang mở, khi khách còn giữ gear mà trả máy, hết tiền, hoặc máy tắt ngang. Bấm vào thông báo là tới tab **Đang thuê**. Mỗi phiên chơi chỉ báo một lần.
+- **Thuê theo giờ mà khách đã rời máy** thì hộp **Nhận lại** chọn sẵn tính tiền tới lúc khách rời máy. Khách vẫn cầm đồ dùng tiếp thì chọn **Bây giờ**.
+- **Khách phải có tài khoản mới thuê được.** Tài khoản gói, và tài khoản không có cả tên lẫn số điện thoại (như tài khoản tự tạo ở màn hình khoá), chỉ thuê được khi đang ngồi máy.
+- **Hỏng hoặc Mất thì thu đủ Giá đền.** Muốn thu khác số máy tính ra phải có quyền `gear.waive`, giảm thì phải ghi lý do.
+- **Huỷ lượt chỉ để sửa khi giao nhầm.** Nhân viên huỷ được trong 10 phút đầu; quá hạn thì cần `gear.waive`. Đã thu tiền thuê thì không huỷ được lượt, phải bấm **Nhận lại**.
+- **Tiền thuê và tiền đền là đơn hàng thường**, trạng thái **Đã xác nhận** ở trang [Đơn hàng](#đơn-hàng), nên vào doanh thu và đối soát ca như mọi đơn. Huỷ đơn loại này cần `gear.waive`.
+- **Đổi giá chỉ áp cho lượt giao sau đó.** Lượt đang thuê giữ giá lúc giao.
+- **Món Hỏng hoặc Mất không giao được nữa.** Sửa xong hoặc tìm lại được thì đổi tình trạng về **Tốt** ở tab **Từng món** (cần `gear.manage`).
+- **Món hoặc loại đã từng cho thuê thì không xoá được.** Đổi món sang **Ngưng dùng**, hoặc tắt **Đang cho thuê** ở loại.
+- **Trang Sản phẩm có thêm các dòng "Thuê …" và "Đền gear"** đang ngưng bán. Trang Thuê gear tự lập chúng để ghi đơn tiền; khách không thấy trên thực đơn và không bật bán được. Cứ để nguyên.
+- Chưa có tiền cọc, và khách chưa tự thuê từ máy trạm được: mọi lượt do quầy giao.
+
+Xem nhanh từ nơi khác: **Quản lý → Máy → Khác → Lịch sử gear** cho một máy, tab **Thuê gear** trong hồ sơ hội viên cho một khách.
 
 ### Danh mục
 
@@ -1387,6 +1430,7 @@ Hai cột cuối là cấp mặc định của `seed`. Trong cột *Nhân viên 
 | **Danh mục** (`categories`) | `categories.view` · `categories.create` · `categories.update` · `categories.delete` | `view` | tất cả |
 | **Sản phẩm** (`products`) | `products.view` · `products.create` · `products.update` · `products.delete` · `products.ingredients` | `view` | tất cả |
 | **Đơn hàng** (`orders`) | `orders.view` · `orders.create` · `orders.update` · `orders.delete` · `orders.status` · `orders.split` · `orders.pay` · `orders.print` | `view`, `create`, `update`, `status`, `split`, `pay`, `print` | tất cả |
+| **Thuê gear** (`gear`) | `gear.view` · `gear.rent` · `gear.manage` · `gear.waive` | `view`, `rent` | tất cả |
 | **Cập nhật game** (`games`) | `games.view` · `games.create` · `games.update` · `games.delete` | `view` | tất cả |
 | **Cập nhật máy khách** (`app_updates`) | `app_updates.view` · `app_updates.create` · `app_updates.update` · `app_updates.delete` | — | tất cả |
 | **Chặn website** (`website_rules`) | `website_rules.view` · `website_rules.create` · `website_rules.update` · `website_rules.delete` | `view` | tất cả |
@@ -1410,12 +1454,13 @@ Mã khó đoán từ tên:
 - `games.update` — **Sửa**, **Publish ngay**, **Tải ngay**, công tắc **Tự cập nhật**/**Bật** và ô **Ưu tiên** của trang [Cập nhật game](#cập-nhật-game).
 - `products.update` — gồm cả **đổi giá**. `products.ingredients` — sửa định lượng nguyên liệu của một món.
 - `orders.status` — xác nhận, duyệt, huỷ đơn và đổi trạng thái từng món; `orders.update` — sửa đơn; `orders.print` — in hoá đơn và phiếu chế biến.
+- `gear.rent` — giao, nhận lại và huỷ lượt giao nhầm trong 10 phút đầu; `gear.manage` — loại, món, giá thuê và giá đền; `gear.waive` — giảm hoặc miễn tiền thuê, tiền đền, và huỷ đơn tiền gear. Thu tiền gear vẫn là `orders.pay`.
 - `members.refresh_tiers` — nút xếp lại hạng hội viên; `members.reset_password` — đặt lại mật khẩu hội viên.
 - `sessions.switch` — chuyển phiên sang máy khác; `combos.sell` — bán gói cho hội viên; `bookings.checkin` — nhận khách đặt chỗ; `lucky_spin.spin` — quay thưởng hộ khách; `curfew.override` — miễn trừ giới nghiêm.
 - `inventory_counts.commit` / `inventory_counts.cancel` — chốt / huỷ phiếu kiểm kê. Nhân viên mặc định chỉ mở phiếu và ghi số đếm.
 - `transactions.view` — trang **Giao dịch**; `reports.view` — trang **Báo cáo**.
 - `chat.moderate` — xoá phòng chat.
-- `upload.file` — tải ảnh lên (jpg, png, gif, webp): ảnh sản phẩm, ảnh giấy tờ và giấy đồng ý của phụ huynh ở hồ sơ hội viên, ảnh kiểm tra ở trang Tài sản máy. Quản lý và nhân viên có sẵn.
+- `upload.file` — tải ảnh lên (jpg, png, gif, webp): ảnh sản phẩm, ảnh giấy tờ và giấy đồng ý của phụ huynh ở hồ sơ hội viên, ảnh kiểm tra ở trang Tài sản máy, ảnh ở trang Thuê gear. Quản lý và nhân viên có sẵn.
 - `client.admin` — cổng vào back-office: Sao lưu, Nhật ký hoạt động, Thông báo và Quản lý hệ thống đòi mã này cộng mã riêng của từng trang, xem điều dễ nhầm số 1 bên dưới.
 
 ## Điều dễ nhầm khi phân quyền
@@ -1426,7 +1471,7 @@ Mã khó đoán từ tên:
 
 **3. Tải ảnh lên cần `upload.file`.** Quản lý và nhân viên có sẵn mã này (nhóm `files`). Vai trò tự tạo thì không: thêm ảnh sản phẩm, ảnh giấy tờ hội viên hay ảnh tài sản máy sẽ bị từ chối `Insufficient permissions` cho tới khi bạn tick nhánh `files`. Máy chủ nâng cấp từ bản cũ — nơi `upload.file` còn nằm trong nhóm `system` nên `manager` và `staff` chưa có — được `migrate` cấp bù đúng một lần; ai đã tự cấp thì giữ nguyên.
 
-**4. Ẩn menu và ẩn nút không phải là chặn.** Máy chủ mới là nơi chặn: thiếu mã thì API trả 403 và trang hiện thông báo đỏ `Insufficient permissions`. Nút thì chỉ ẩn theo quyền ở **Máy**, **Bảng điều khiển** và **Đơn hàng**; ở các trang khác (Sản phẩm, Khuyến mãi, Cài đặt…) nhân viên vẫn thấy nút **Thêm**, **Sửa**, **Lưu** và bấm vào sẽ nhận lỗi đó. Ví dụ: nhân viên mở được **Cài đặt** (`settings.view`), nhưng **Lưu** bị từ chối vì thiếu `settings.edit`.
+**4. Ẩn menu và ẩn nút không phải là chặn.** Máy chủ mới là nơi chặn: thiếu mã thì API trả 403 và trang hiện thông báo đỏ `Insufficient permissions`. Nút thì chỉ ẩn theo quyền ở **Máy**, **Bảng điều khiển**, **Đơn hàng** và **Thuê gear**; ở các trang khác (Sản phẩm, Khuyến mãi, Cài đặt…) nhân viên vẫn thấy nút **Thêm**, **Sửa**, **Lưu** và bấm vào sẽ nhận lỗi đó. Ví dụ: nhân viên mở được **Cài đặt** (`settings.view`), nhưng **Lưu** bị từ chối vì thiếu `settings.edit`.
 
 **5. Ba mã chỉ che menu hoặc nút, không chặn API.** Danh sách sản phẩm và danh mục (`GET /api/products`, `/api/categories`) mở cho mọi tài khoản đã đăng nhập vì máy trạm dựng thực đơn từ đó, nên `categories.view` chỉ ẩn hiện mục **Danh mục**, còn `products.view` chỉ gác danh sách nguyên liệu của món. `orders.create` chỉ ẩn hiện nút **Thêm** ở trang Đơn hàng: API tạo đơn là cửa chung của khách và nhân viên, không kiểm mã. Mọi mã còn lại, kể cả `orders.view`, `orders.pay`, `orders.status`, đều được máy chủ kiểm.
 
