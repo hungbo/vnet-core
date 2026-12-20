@@ -306,6 +306,7 @@ func TheoDoiMayTatKhiConDon(db *gorm.DB, h *hub.Hub) {
 				memberID = *phien.MemberID
 			}
 			baoDonMoKhiRoiMay(db, h, phien.ID, memberID, &may, "offline")
+			baoGearChuaTra(db, h, phien.ID, memberID, &may, "offline")
 		})
 	})
 }

@@ -154,6 +154,7 @@ func TestSessionService_StartSession_WithCombo(t *testing.T) {
 		WillReturnResult(sqlmock.NewResult(1, 1))
 	// Đơn chưa thu tiền của khách đi theo máy vừa ngồi.
 	expectDonTheoKhach(mock, "mem1", "m1")
+	expectGearTheoKhach(mock, "mem1", "m1")
 	mock.ExpectCommit()
 
 	result, err := svc.StartSession(&StartRequest{
