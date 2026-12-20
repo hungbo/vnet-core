@@ -276,6 +276,9 @@ func entityLabel(entityType string) string {
 		"pricing":         "bảng giá",
 		"order_item":      "món trong đơn",
 		"printer":         "máy in",
+		"gear_type":       "loại gear",
+		"gear_item":       "món gear",
+		"gear_rental":     "gear",
 	}
 	if label, ok := labels[entityType]; ok {
 		return label
@@ -349,6 +352,9 @@ func actionLabel(action string) string {
 		"update_item_status":     "Cập nhật trạng thái",
 		"set_printer_products":   "Gán món cho",
 		"curfew_enforced":        "Cưỡng chế",
+		"gear_rent":              "Giao thuê",
+		"gear_return":            "Nhận lại",
+		"gear_cancel":            "Huỷ lượt thuê",
 	}
 	if label, ok := labels[action]; ok {
 		return label

@@ -17,11 +17,21 @@ func (s *OrderService) QuyenDoiTrangThai(id, status string) (string, error) {
 		}
 		return "", err
 	}
-	return quyenDoiTrangThai(order.OrderType, status), nil
+	code := quyenDoiTrangThai(order.OrderType, status)
+	// Huỷ đơn tiền gear là miễn tiền thuê hay tiền đền: việc của người có gear.waive.
+	if code == "orders.cancel" && order.OrderType != model.OrderTypeTopup {
+		if laGear, err := donCuaGear(s.db, order.ID); err != nil {
+			return "", err
+		} else if laGear {
+			return "gear.waive", nil
+		}
+	}
+	return code, nil
 }
 
 // quyenDoiTrangThai: một API đổi trạng thái làm ba việc khác nhau.
-//   - Huỷ đơn, kể cả từ chối đơn nạp: orders.cancel.
+//   - Huỷ đơn, kể cả từ chối đơn nạp: orders.cancel. Riêng đơn tiền gear thì
+//     QuyenDoiTrangThai đòi gear.waive.
 //   - "completed" của đơn món là THU TIỀN (UpdateStatus gọi settleOrder), nên đòi
 //     orders.pay như POST /orders/:id/pay. Trước đây chỉ cần quyền đổi trạng thái
 //     là thu được tiền, dù nút Thanh toán đã ẩn với người thiếu orders.pay.

@@ -124,6 +124,11 @@ var Catalog = []Permission{
 	{"orders.pay", "Thanh toán đơn", "orders"},
 	{"orders.print", "In phiếu", "orders"},
 
+	{"gear.view", "Xem trang Thuê gear và lịch sử thuê", "gear"},
+	{"gear.rent", "Giao, nhận lại gear, huỷ lượt giao nhầm", "gear"},
+	{"gear.manage", "Thêm, sửa, xoá loại và món gear (gồm giá thuê, giá đền)", "gear"},
+	{"gear.waive", "Giảm, miễn tiền thuê và tiền đền gear", "gear"},
+
 
 	{"games.view", "Xem game và trạng thái cập nhật", "games"},
 	{"games.create", "Thêm game để phân phối", "games"},
@@ -253,6 +258,7 @@ func StaffCodes() []string {
 		"products.view",
 		"orders.view", "orders.create", "orders.update", "orders.confirm", "orders.cancel", "orders.split",
 		"orders.pay", "orders.print",
+		"gear.view", "gear.rent",
 		"website_rules.view",
 		"games.view",
 		"feedback.view", "attendance.view",
