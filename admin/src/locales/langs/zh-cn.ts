@@ -1216,6 +1216,7 @@ const local: App.I18n.Schema = {
         rd_disconnected: '已断开',
         rdViewOnly: '仅查看',
         rdFullscreen: '全屏',
+        rdType: '输入要发送的文字',
         rdReconnect: '重新连接',
         rdCopied: '已复制机器上的文本',
         rdLost: '与机器的连接已断开',

@@ -1234,6 +1234,7 @@ const local: App.I18n.Schema = {
         rd_disconnected: 'Disconnected',
         rdViewOnly: 'View only',
         rdFullscreen: 'Full screen',
+        rdType: 'Type text to send',
         rdReconnect: 'Reconnect',
         rdCopied: 'Copied text from the machine',
         rdLost: 'Connection to the machine was lost',
