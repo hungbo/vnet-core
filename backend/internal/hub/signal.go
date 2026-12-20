@@ -16,7 +16,7 @@ const machinePingEvery = 3 * time.Second
 // Đầy thì không nhận mã mới: máy nào không được ghi chỉ là theo mốc chậm của nhịp tim HTTP.
 const (
 	maxMachineSignals = 1000
-	maxMachineCodeLen = 50 // bề rộng cột machine_code
+	maxMachineCodeLen = 256 // bề rộng cột machine_code
 	signalSweepEvery  = 10 * time.Second
 )
 
