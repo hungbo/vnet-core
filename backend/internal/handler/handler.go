@@ -3,6 +3,7 @@ package handler
 import (
 	"github.com/vnet/core/internal/config"
 	"github.com/vnet/core/internal/hub"
+	"github.com/vnet/core/internal/serverupdate"
 	"github.com/vnet/core/internal/service"
 	"github.com/vnet/core/pkg/jwt"
 	"gorm.io/gorm"
@@ -28,6 +29,7 @@ type Handlers struct {
 	Attendance        *AttendanceHandler
 	WebsiteBlock      *WebsiteBlockHandler
 	AppUpdate         *AppUpdateHandler
+	ServerUpdate      *ServerUpdateHandler
 	Game              *GameHandler
 	Feedback          *FeedbackHandler
 	Pricing           *PricingHandler
@@ -93,6 +95,7 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 		Attendance:        NewAttendanceHandler(service.NewAttendanceService(db, auditSvc).WithHub(wsHub)),
 		WebsiteBlock:      NewWebsiteBlockHandler(service.NewWebsiteBlockService(db, auditSvc)),
 		AppUpdate:         NewAppUpdateHandler(service.NewAppUpdateService(db, auditSvc)),
+		ServerUpdate:      NewServerUpdateHandler(service.NewServerUpdateService(serverupdate.NewClient(), wsHub)),
 		Game:              NewGameHandler(gameSvc),
 		Feedback:          NewFeedbackHandler(service.NewFeedbackService(db, auditSvc)),
 		Pricing:           NewPricingHandler(service.NewPricingService(db, auditSvc)),

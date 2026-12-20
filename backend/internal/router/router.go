@@ -615,6 +615,12 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				backups.DELETE("/:id", middleware.PermissionRequired("backups.delete"), h.Backup.Delete)
 			}
 
+			serverUpdate := protected.Group("/server-update", middleware.StaffOnly(), middleware.PermissionRequired("client.admin"))
+			{
+				serverUpdate.GET("", middleware.PermissionRequired("server_update.view"), h.ServerUpdate.Status)
+				serverUpdate.POST("/check", middleware.PermissionRequired("server_update.view"), h.ServerUpdate.Check)
+			}
+
 			chat := protected.Group("/chat")
 			{
 				chat.GET("/rooms", h.Chat.ListRooms)

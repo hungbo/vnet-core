@@ -201,6 +201,12 @@ func main() {
 		RunAtStart: true,
 		Run:        func(ctx context.Context) error { return backupSvc.RunAuto(time.Now()) },
 	})
+	sched.Add(scheduler.Job{
+		Name:       "server-update:check",
+		Interval:   6 * time.Hour,
+		RunAtStart: true,
+		Run:        h.ServerUpdate.Service().RunCheck,
+	})
 	// Mã nạp QR quá hạn thì huỷ cùng đơn nạp.
 	qrSvc := h.QRPay.Service()
 	sched.Add(scheduler.Job{
