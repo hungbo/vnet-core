@@ -41,9 +41,10 @@ export default defineConfig(configEnv => {
       port: 9725
     },
     build: {
-      // Máy quầy hay dùng Chrome cũ. Mặc định của Vite (khoảng Chrome 107) gộp top/right/bottom/left
-      // thành `inset`, Chrome dưới 87 không hiểu nên khung cuộn của menu bên trái co về 0x0 và menu mất hẳn.
-      cssTarget: 'chrome80',
+      // Máy quầy hay dùng Chrome, Cốc Cốc cũ. Mặc định của Vite là khoảng Chrome 107:
+      // - JS giữ nguyên `||=`, nhân dưới Chrome 85 báo "Unexpected token '='" và trang trắng trơn;
+      // - CSS gộp top/right/bottom/left thành `inset`, Chrome dưới 87 bỏ qua nên menu bên trái mất hẳn.
+      target: 'chrome80',
       reportCompressedSize: false,
       sourcemap: viteEnv.VITE_SOURCE_MAP === 'Y',
       commonjsOptions: {

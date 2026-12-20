@@ -1,3 +1,4 @@
+import './plugins/polyfill';
 import { createApp } from 'vue';
 import './plugins/assets';
 import './plugins/ui';
