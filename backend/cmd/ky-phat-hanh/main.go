@@ -1,11 +1,11 @@
-// ky-phat-hanh cho phép các quán cài một bản máy chủ: tải zip mà CI đã đăng, kiểm nó, ký, rồi đăng thêm bản kê
-// update.json và chữ ký lên đúng Release đó. Bản chưa qua bước này thì không quán nào thấy.
+// ky-phat-hanh cho phép các quán cài một bản máy chủ: dựng vnet-server.exe từ tag NGAY TRÊN MÁY NÀY, ký, rồi đăng
+// zip, bản kê update.json và chữ ký lên Release của tag đó. Bản chưa qua bước này thì không quán nào thấy.
 //
 //	go run ./cmd/ky-phat-hanh tao-khoa     # một lần duy nhất
 //	go run ./cmd/ky-phat-hanh 1.1.36       # mỗi lần phát hành, sau khi CI xong
 //
-// Khoá nằm trên máy của chủ VNET chứ không nằm ở GitHub: ai chiếm được tài khoản GitHub cũng không phát được mã
-// tới máy chủ của quán. Xem docs/PHAT-HANH.md.
+// Không ký tệp do CI dựng: zip và SHA256SUMS.txt trên GitHub nằm cùng một chỗ, ai chiếm được tài khoản là thay được
+// cả hai trước lúc ký. Dựng tại chỗ thì GitHub chỉ là nơi để tệp. Xem docs/PHAT-HANH.md.
 package main
 
 import (
@@ -50,7 +50,7 @@ func run() error {
 	keyDir := filepath.Join(home, ".vnet-khoa")
 	key := flag.String("khoa", filepath.Join(keyDir, "phat-hanh"), "tệp khoá riêng")
 	minFrom := flag.String("min-from", "", "bản thấp nhất được chỉ thay exe (để trống thì lệnh tự tính và hỏi)")
-	local := flag.String("zip", "", "dùng zip có sẵn trên máy thay vì tải từ GitHub (để thử)")
+	local := flag.String("zip", "", "dùng zip có sẵn trên máy thay vì dựng từ tag (để thử)")
 	noUpload := flag.Bool("khong-dang", false, "chỉ ký và để lại tệp ở thư mục hiện tại, không đăng lên GitHub")
 	flag.Parse()
 	if flag.NArg() != 1 {
@@ -76,17 +76,7 @@ func run() error {
 
 	pkg := *local
 	if pkg == "" {
-		fmt.Println("-> Tải", serverupdate.PackageName(version), "từ Release", tag)
-		if err := runCmd("gh", "release", "download", tag, "--repo", repo, "--dir", work,
-			"--pattern", serverupdate.PackageName(version), "--pattern", "SHA256SUMS.txt"); err != nil {
-			return fmt.Errorf("không tải được, CI đã chạy xong chưa? %w", err)
-		}
-		pkg = filepath.Join(work, serverupdate.PackageName(version))
-		sums, err := os.ReadFile(filepath.Join(work, "SHA256SUMS.txt"))
-		if err != nil {
-			return err
-		}
-		if err := checkSums(pkg, string(sums)); err != nil {
+		if pkg, err = buildPackage(tag, version, work, in); err != nil {
 			return err
 		}
 	}
@@ -96,16 +86,11 @@ func run() error {
 	}
 
 	if *local == "" {
-		msg, err := output("gh", "api", "repos/"+repo+"/git/ref/tags/"+tag, "-q", ".object.type+\" \"+.object.sha")
+		msg, err := output("git", "for-each-ref", "--format=%(contents)", "refs/tags/"+tag)
 		if err != nil {
 			return err
 		}
-		if kind, sha, _ := strings.Cut(strings.TrimSpace(msg), " "); kind == "tag" {
-			if msg, err = output("gh", "api", "repos/"+repo+"/git/tags/"+sha, "-q", ".message"); err != nil {
-				return err
-			}
-			m.Notes = tagNotes(msg)
-		}
+		m.Notes = tagNotes(msg)
 	}
 	if m.Notes == "" {
 		fmt.Println("\nCHÚ Ý: lời nhắn của tag không có phần \"có gì mới\", chủ quán sẽ chỉ thấy số bản.")
@@ -159,12 +144,91 @@ func run() error {
 		fmt.Println("\nĐã ký:", manifestPath, sigPath)
 		return nil
 	}
-	if err := runCmd("gh", "release", "upload", tag, manifestPath, sigPath, "--repo", repo, "--clobber"); err != nil {
+	if err := runCmd("gh", "release", "upload", tag, pkg, manifestPath, sigPath, "--repo", repo, "--clobber"); err != nil {
 		return err
 	}
 	fmt.Printf("\nXONG. Các quán thấy bản %s trong vòng 6 giờ, hoặc ngay khi bấm \"Kiểm ngay\".\nRút lại: gh release delete-asset %s %s --repo %s --yes\n",
 		version, tag, serverupdate.SignatureName, repo)
 	return nil
+}
+
+// buildPackage dựng vnet-server.exe từ tag trong repo trên máy này, trong một worktree tạm, rồi đóng thành zip.
+func buildPackage(tag, version, work string, in *bufio.Reader) (string, error) {
+	local, err := output("git", "rev-parse", "--verify", "refs/tags/"+tag+"^{commit}")
+	if err != nil {
+		return "", fmt.Errorf("máy này chưa có tag %s, thử `git fetch --tags`: %w", tag, err)
+	}
+	local = strings.TrimSpace(local)
+	// Tag trên GitHub lệch tag ở đây nghĩa là một trong hai đã bị sửa: bộ cài mọi người tải và bản quán tự cập
+	// nhật sẽ khác mã nguồn.
+	remote, err := output("git", "ls-remote", "https://github.com/"+repo+".git", "refs/tags/"+tag, "refs/tags/"+tag+"^{}")
+	if err != nil {
+		return "", err
+	}
+	if got := remoteCommit(remote); got != local {
+		return "", fmt.Errorf("tag %s trên GitHub trỏ tới %q, trên máy này là %s", tag, got, local)
+	}
+	log, err := output("git", "log", "-5", "--format=  %h %ad %an: %s", "--date=format:%d/%m %H:%M", local)
+	if err != nil {
+		return "", err
+	}
+	fmt.Printf("\nDựng từ commit %s, năm commit gần nhất:\n%s", local[:12], log)
+	if ok, err := confirm(in, "Đúng bản muốn phát hành?"); err != nil || !ok {
+		return "", errors.Join(err, errors.New("chưa dựng gì"))
+	}
+
+	src, out := filepath.Join(work, "src"), filepath.Join(work, "out")
+	if err := runCmd("git", "worktree", "add", "--quiet", "--detach", src, local); err != nil {
+		return "", err
+	}
+	defer func() { _ = runCmd("git", "worktree", "remove", "--force", src) }()
+	cmd := exec.Command("bash", filepath.Join(src, "scripts", "build-server-exe.sh"), version, out)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	// `pnpm install` chạy script prepare của simple-git-hooks, nó đẻ ra admin/.git.
+	cmd.Env = append(os.Environ(), "SKIP_INSTALL_SIMPLE_GIT_HOOKS=1")
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("dựng hỏng: %w", err)
+	}
+	pkg := filepath.Join(out, serverupdate.PackageName(version))
+	return pkg, zipExe(filepath.Join(out, serverupdate.ExeName), pkg)
+}
+
+// remoteCommit đọc kết quả ls-remote: tag có chú thích thì dòng "^{}" mới là commit.
+func remoteCommit(lsRemote string) string {
+	var plain, peeled string
+	for _, l := range strings.Split(lsRemote, "\n") {
+		f := strings.Fields(l)
+		if len(f) != 2 {
+			continue
+		}
+		if strings.HasSuffix(f[1], "^{}") {
+			peeled = f[0]
+		} else {
+			plain = f[0]
+		}
+	}
+	if peeled != "" {
+		return peeled
+	}
+	return plain
+}
+
+func zipExe(exe, dst string) error {
+	in, err := os.Open(exe)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = in.Close() }()
+	f, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	zw := zip.NewWriter(f)
+	w, err := zw.Create(serverupdate.ExeName)
+	if err == nil {
+		_, err = io.Copy(w, in)
+	}
+	return errors.Join(err, zw.Close(), f.Close())
 }
 
 // inspectPackage kiểm zip có đúng một vnet-server.exe của đúng bản này, dựng cho Windows và không mang khoá thử.
@@ -234,23 +298,6 @@ func hasField(s, want string) bool {
 		}
 	}
 	return false
-}
-
-func checkSums(path, sums string) error {
-	got, err := serverupdate.FileSHA256(path)
-	if err != nil {
-		return err
-	}
-	name := filepath.Base(path)
-	for _, line := range strings.Split(sums, "\n") {
-		if f := strings.Fields(line); len(f) == 2 && strings.TrimPrefix(f[1], "*") == name {
-			if f[0] != got {
-				return fmt.Errorf("%s có băm %s, SHA256SUMS.txt ghi %s", name, got, f[0])
-			}
-			return nil
-		}
-	}
-	return fmt.Errorf("SHA256SUMS.txt không có dòng nào của %s", name)
 }
 
 // tagNotes bỏ dòng tiêu đề ("server 1.1.36") và các dòng ký tên cuối của lời nhắn tag.

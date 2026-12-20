@@ -4,7 +4,7 @@
 
 | Tag | Release | Tệp đính kèm |
 |---|---|---|
-| `server-X.Y.Z` | VNET Server X.Y.Z | `vnet-server-setup-X.Y.Z.exe`, `vnet-server-X.Y.Z.zip`, `SHA256SUMS.txt`; sau khi ký có thêm `update.json`, `update.json.sig` |
+| `server-X.Y.Z` | VNET Server X.Y.Z | `vnet-server-setup-X.Y.Z.exe`, `SHA256SUMS.txt`; sau khi ký có thêm `vnet-server-X.Y.Z.zip`, `update.json`, `update.json.sig` |
 | `client-X.Y.Z` | VNET Client X.Y.Z | `vnet-client-setup-X.Y.Z.exe`, `vnet-client-amd64.exe`, `vnet-client-arm64.exe`, `SHA256SUMS.txt` |
 
 Tệp `.zip` chỉ chứa `vnet-server.exe`, dành cho máy chủ đã cài tự cập nhật từ trang quản trị (xem *Ký để các quán tự cập nhật*). Tên tệp không có chữ `v`. Giai đoạn alpha, mọi Release đều gắn nhãn **Pre-release**. Hai tệp `vnet-client-<kiến trúc>.exe` là tệp dùng để công bố bản cập nhật ở trang quản trị.
@@ -39,7 +39,7 @@ Máy chủ ở quán chỉ mời cài bản có chữ ký đúng khoá của ch�
 cd backend && go run ./cmd/ky-phat-hanh 1.1.36
 ```
 
-Lệnh tải zip từ Release, kiểm băm, số bản và cách dựng, cho xem lại nội dung, hỏi xác nhận rồi hỏi mật khẩu khoá. Xong thì đăng `update.json` và `update.json.sig` lên đúng Release đó.
+Lệnh dựng `vnet-server.exe` từ tag **trên máy này** (cần Go và pnpm, khoảng vài phút), cho xem commit và nội dung, hỏi xác nhận rồi hỏi mật khẩu khoá. Xong thì đăng zip, `update.json` và `update.json.sig` lên đúng Release đó. Không ký tệp do GitHub dựng: ai chiếm được tài khoản GitHub là thay được tệp đó trước lúc ký.
 
 - **Bộ cài đã đổi từ bản ký trước** (`installer/`, `scripts/build-server-windows.sh`): lệnh hỏi quán có bắt buộc chạy bộ cài không. Đổi PostgreSQL hay cấu hình dịch vụ thì trả lời có: quán ở bản thấp hơn sẽ được báo phải dùng bộ cài thay vì nút Cập nhật.
 - **Rút lại một bản lỗi:** `gh release delete-asset server-1.1.36 update.json.sig --repo hungbo/vnet-core --yes`. Quán nào đã cài thì phát bản sửa có số cao hơn; không có đường lùi số bản.
@@ -57,7 +57,7 @@ Lệnh tạo hai khoá trong `~/.vnet-khoa` (`phat-hanh` và `du-phong`), mỗi 
 
 - Cất `du-phong` ở chỗ khác (USB), xoá khỏi máy. Mất khoá chính thì ký bằng `-khoa <đường dẫn khoá dự phòng>`.
 - Khoá riêng và mật khẩu không bao giờ vào repo, GitHub hay tin nhắn. Mất cả hai khoá thì phải đi cài tay ở từng quán một bản mang khoá mới.
-- Bật đăng nhập hai lớp cho tài khoản GitHub: chữ ký không che được trường hợp máy dựng của GitHub bị cài mã lạ trước khi ký.
+- Vẫn nên bật đăng nhập hai lớp cho tài khoản GitHub: bộ cài đầy đủ do GitHub dựng và không có chữ ký này.
 
 ## Chạy thử mà không phát hành
 

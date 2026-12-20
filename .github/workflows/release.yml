@@ -90,9 +90,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: server-setup
-          path: |
-            dist/vnet-server-setup-*.exe
-            dist/vnet-server-*.zip
+          path: dist/vnet-server-setup-*.exe
           if-no-files-found: error
           retention-days: 3
 
@@ -200,9 +198,8 @@ jobs:
       - name: Tạo Release
         run: |
           set -euo pipefail
-          (cd out && sha256sum "vnet-server-setup-$VERSION.exe" "vnet-server-$VERSION.zip" > SHA256SUMS.txt)
+          (cd out && sha256sum "vnet-server-setup-$VERSION.exe" > SHA256SUMS.txt)
           # "Có gì mới" là lời nhắn của tag, bỏ dòng đầu. Đọc qua API vì actions/checkout không giữ đối tượng tag.
-          # cmd/ky-phat-hanh đọc lại đúng chỗ này để đưa vào trang quản trị của quán.
           read -r kind sha < <(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME" -q '.object.type+" "+.object.sha')
           : > news.txt
           if [ "$kind" = tag ]; then
