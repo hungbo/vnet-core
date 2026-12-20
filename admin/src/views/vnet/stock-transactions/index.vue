@@ -80,6 +80,7 @@ const stockTable = useUIPaginatedTable({
     },
     {
       prop: 'transaction_type',
+      className: 'dt-corner',
       label: $t('vnetPages.stockTransactions.transactionType'),
       width: 130,
       sortable: 'custom',

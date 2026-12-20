@@ -27,6 +27,7 @@
   padding: 10px 12px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
+  background-color: var(--el-bg-color);
 }
 
 /* Cùng màu với dòng cảnh báo của bảng (máy còn đơn chưa thu tiền…). */
@@ -63,18 +64,8 @@
     font-size: 16px !important;
   }
 
-  .el-dialog {
-    --el-dialog-margin-top: 8px;
-  }
-
   .el-card {
     --el-card-padding: 12px;
-  }
-
-  /* Tiêu đề thẻ + thanh công cụ: cho xuống dòng, không bóp thanh công cụ thành một cột. */
-  .el-card__header > div {
-    flex-wrap: wrap;
-    gap: 8px;
   }
 
   /* Form nhãn trái (label-width 100–180px) chỉ chừa ~80px cho ô nhập: đưa nhãn lên trên. */
@@ -93,62 +84,584 @@
 
   .el-form:not(.el-form--inline) .el-form-item__content {
     margin-left: 0 !important;
+    line-height: 20px;
   }
 
-  /* Cột Thao tác fixed="right" rộng 180–400px che gần hết bảng ~310px: cho nó cuộn theo bảng. */
-  .el-table
-    :is(.el-table__header-wrapper, .el-table__body-wrapper, .el-table__footer-wrapper)
-    tr
-    :is(td, th).el-table-fixed-column--right {
-    position: static !important;
+  /* Cây quyền ở Phân quyền: mỗi dòng đủ cao để chạm. */
+  .el-tree-node__content {
+    height: 38px;
   }
 
-  .el-table
-    :is(.el-table__header-wrapper, .el-table__body-wrapper, .el-table__footer-wrapper)
-    tr
-    :is(td, th).el-table-fixed-column--right::before {
+  /* --- Cỡ chạm: Element Plus mặc định 32px, nút nhỏ 24px; ngón tay cần khoảng 40px. --- */
+  :root {
+    --el-component-size: 40px;
+    --el-component-size-small: 36px;
+  }
+
+  .el-button {
+    height: auto;
+    min-height: 40px;
+  }
+
+  .el-button--small {
+    --el-button-size: 36px;
+
+    min-height: 36px;
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+
+  .el-button:is(.is-link, .is-text) {
+    min-width: 36px;
+    max-width: 100%;
+    padding: 5px 8px;
+    white-space: normal;
+  }
+
+  .el-input,
+  .el-select,
+  .el-date-editor,
+  .el-cascader {
+    --el-input-height: 40px;
+  }
+
+  .el-select__wrapper {
+    min-height: 40px;
+    font-size: 16px;
+  }
+
+  .el-select--small .el-select__wrapper {
+    min-height: 36px;
+  }
+
+  /* Dấu × bỏ một mục đã chọn (ô chọn nhiều). */
+  .el-select__wrapper .el-tag__close {
+    width: 28px;
+    height: 28px;
+    margin-right: -8px;
+    font-size: 16px;
+  }
+
+  .el-select__wrapper .el-tag {
+    height: 30px;
+  }
+
+  .el-checkbox,
+  .el-radio {
+    --el-checkbox-height: 40px;
+
+    min-height: 40px;
+  }
+
+  .el-switch {
+    height: 40px;
+  }
+
+  .el-radio-button__inner {
+    padding: 11px 14px;
+  }
+
+  .el-radio-button--small .el-radio-button__inner {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .el-select-dropdown__item,
+  .el-cascader-node {
+    height: 42px;
+    font-size: 15px;
+    line-height: 42px;
+  }
+
+  .el-dropdown-menu__item {
+    min-height: 42px;
+    padding: 5px 18px;
+    font-size: 15px;
+  }
+
+  .el-tabs__item {
+    height: 44px;
+  }
+
+  .el-tabs__nav-prev,
+  .el-tabs__nav-next {
+    width: 32px;
+    line-height: 44px;
+    text-align: center;
+  }
+
+  .el-input-number {
+    --el-input-number-width: 100%;
+
+    /* Hai nút 40px và số tiền triệu "1.000.000". */
+    min-width: 166px;
+  }
+
+  .el-input-number:is(.is-controls-right, .is-without-controls) {
+    min-width: 90px;
+  }
+
+  .el-input-number__decrease,
+  .el-input-number__increase {
+    width: 40px;
+  }
+
+  .el-input-number:not(.is-controls-right, .is-without-controls) .el-input__wrapper {
+    padding-inline: 44px;
+  }
+
+  /* Danh sách thả xuống không rộng hơn màn hình; lựa chọn dài thì xuống dòng. */
+  .el-popper {
+    max-width: calc(100vw - 16px);
+  }
+
+  .el-select-dropdown {
+    max-width: calc(100vw - 18px);
+  }
+
+  .el-select-dropdown__item {
+    overflow: hidden;
+    padding-right: 32px;
+  }
+
+  /* --- Phân trang: hai nút trước/sau lớn, bỏ ô chọn số dòng. --- */
+  .el-pagination {
+    flex-wrap: wrap;
+    justify-content: center !important;
+    row-gap: 8px;
+
+    --el-pagination-button-width: 38px;
+    --el-pagination-button-height: 40px;
+  }
+
+  .el-pagination--small {
+    --el-pagination-button-width-small: 38px;
+    --el-pagination-button-height-small: 40px;
+  }
+
+  .el-pagination__sizes,
+  .el-pagination__jump {
+    display: none !important;
+  }
+
+  /* --- Thanh công cụ đầu trang (đầu thẻ, hoặc khối gắn lớp dt-toolbar): các nhóm con tan ra thành một dòng chảy
+     chung. Ô lọc giãn kín bề ngang, hai ô một hàng; nút Thêm / Làm mới / Cột đứng cùng hàng với tiêu đề. --- */
+  :is(.el-card__header > div, .dt-toolbar) {
+    display: flex !important;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .el-space,
+  :is(.el-card__header > div, .dt-toolbar)
+    :is(div, form):not([class*='el-'], .dt-chon):has(
+      > :is(.el-input, .el-select, .el-date-editor, .el-button, .el-space)
+    ) {
+    display: contents !important;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .el-space__item {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .el-button + .el-button {
+    margin-left: 0;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) :is(.el-input, .el-select, .el-cascader, .el-date-editor:not(.el-range-editor)),
+  :is(.el-card__header > div, .dt-toolbar) .el-space__item:has(> :is(.el-input, .el-select, .el-cascader)) {
+    flex: 1 1 calc(50% - 4px);
+    width: auto !important;
+    min-width: 130px;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .el-range-editor.el-input__wrapper,
+  :is(.el-card__header > div, .dt-toolbar) .el-space__item:has(> :is(.el-range-editor, .el-radio-group)) {
+    flex: 1 1 100%;
+    width: 100% !important;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .el-space__item > :is(.el-input, .el-select, .el-cascader) {
+    width: 100% !important;
+  }
+
+  /* Có tiêu đề: tiêu đề và nhóm nút lên hàng đầu, ô lọc xuống dưới. */
+  .el-card__header > div:first-child > :is(span, p):first-child {
+    flex: 1 1 auto;
+    order: -4;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  /* Câu hướng dẫn màu xám đứng ở chỗ tiêu đề: chữ thường, chiếm một hàng riêng. */
+  .el-card__header > div:first-child > span[style*='#909399']:first-child {
+    flex-basis: 100%;
+    font-size: 13px !important;
+    font-weight: 400;
+    line-height: 18px;
+  }
+
+  .el-card__header > div:first-child:has(> :is(span, p):first-child) .el-space__item:has(> .el-button),
+  .el-card__header > div:first-child:has(> :is(span, p):first-child) > .el-button {
+    order: -3;
+  }
+
+  /* Ngắt hàng sau tiêu đề + nút, để ô lọc luôn bắt đầu ở hàng mới. */
+  .el-card__header > div:first-child:has(> :is(span, p):first-child)::after {
+    content: '';
+    flex: 0 0 100%;
+    order: -2;
+    height: 0;
+    margin-top: -8px;
+  }
+
+  /* Khoảng ngày và nhóm chọn loại đứng trước, các ô lọc còn lại ghép đôi phía dưới. */
+  :is(.el-card__header > div, .dt-toolbar) :is(.el-range-editor, .el-radio-group),
+  :is(.el-card__header > div, .dt-toolbar) .el-space__item:has(> :is(.el-range-editor, .el-radio-group)) {
+    order: -1;
+  }
+
+  /* Ô tìm chính chiếm cả hàng (dt-full) hoặc đứng cùng hàng với nút Tìm kiếm (dt-search); nút ít dùng xuống cuối (dt-last). */
+  :is(.el-card__header > div, .dt-toolbar) .dt-full {
+    flex-basis: 100% !important;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .dt-search {
+    flex-basis: 55% !important;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .dt-first {
+    order: -1;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .dt-last {
+    order: 5;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .el-input-number {
+    flex: 1 1 150px;
+    width: auto !important;
+  }
+
+  /* Cặp giờ "từ – đến" và cụm nhãn + ô số cùng đứng một hàng. */
+  .dt-toolbar .el-date-editor--time {
+    flex-basis: 38% !important;
+    min-width: 100px !important;
+  }
+
+  .dt-toolbar > div:has(> .el-input-number) {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  /* Nút chỉ có biểu tượng (Làm mới, Cột): vuông cho gọn. "Xoá hàng loạt" chỉ hiện khi đã tích chọn. */
+  .el-space__item > .el-button:has(> span > .lt-sm\:hidden) {
+    padding-inline: 12px;
+  }
+
+  .el-button:has(> span > .lt-sm\:hidden) [class*='el-icon'] + span {
+    margin-left: 0;
+  }
+
+  :is(.el-card__header > div, .dt-toolbar) .el-space__item:has(> .el-button--danger.is-disabled) {
     display: none;
   }
 
-  .el-pagination {
+  /* Thẻ chứa bảng: bỏ khung và lề, mỗi dòng đã là một thẻ riêng. */
+  .fill-card {
+    border: 0;
+    background: none;
+  }
+
+  .fill-card > .el-card__header {
+    padding: 4px 0 0;
+    border: 0;
+  }
+
+  .fill-card > .el-card__body {
+    padding: 0;
+  }
+
+  .fill-card > .el-card__header + .el-card__body {
+    padding-top: 10px;
+  }
+
+  .dt-toolbar {
+    margin-bottom: 10px !important;
+  }
+
+  /* Trang biểu mẫu dài (Cài đặt): tiêu đề và nút Lưu đứng yên trên cùng khi cuộn. */
+  .dt-dinh {
+    overflow: visible;
+  }
+
+  .dt-dinh > .el-card__header {
+    position: sticky;
+    z-index: 5;
+    top: 0;
+    padding-block: 8px;
+    border-radius: inherit;
+    background: var(--el-bg-color);
+  }
+
+  /* Trang hệ thống xếp thẻ trong khung flex cao cố định: thẻ không được co lại. */
+  .card-wrapper {
+    flex-shrink: 0;
+  }
+
+  /* Khung hướng dẫn: biểu tượng và chữ nhỏ lại, đỡ chiếm nửa màn hình. */
+  .el-alert {
+    --el-alert-padding: 8px 10px;
+    --el-alert-title-font-size: 13px;
+    --el-alert-title-with-description-font-size: 13px;
+    --el-alert-description-font-size: 13px;
+    --el-alert-icon-size: 16px;
+    --el-alert-icon-large-size: 18px;
+
+    line-height: 19px;
+  }
+
+  /* --- Hộp thoại: tấm trượt từ đáy, đầu và chân đứng yên, chỉ phần giữa cuộn. Nút Lưu luôn ở gần ngón tay.
+     --vvh / --vvt là phần màn hình còn thấy khi bàn phím hiện (plugins/mobile-viewport.ts). --- */
+  .el-overlay-dialog {
+    top: var(--vvt, 0);
+    bottom: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: var(--vvh, 100%);
+    overflow: hidden;
+  }
+
+  .el-dialog:not(.is-fullscreen) {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    width: 100% !important;
+    max-width: none;
+    max-height: calc(100% - 24px);
+    margin: 0;
+    padding: 0;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .el-dialog:not(.is-fullscreen) > .el-dialog__header {
+    flex: none;
+    padding: 12px 52px 10px 16px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .el-dialog:not(.is-fullscreen) > .el-dialog__header .el-dialog__title {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  .el-dialog__headerbtn {
+    width: 48px;
+    height: 46px;
+    font-size: 20px;
+  }
+
+  .el-dialog:not(.is-fullscreen) > .el-dialog__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 14px 16px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .el-dialog:not(.is-fullscreen) > .el-dialog__footer {
+    display: flex;
+    flex: none;
     flex-wrap: wrap;
-    row-gap: 8px;
+    gap: 8px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .el-dialog__footer > :is(div, span):not([class*='el-']) {
+    display: flex !important;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .el-dialog__footer:not(:has(*)) {
+    display: none;
+  }
+
+  .el-dialog__footer .el-button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    margin-left: 0;
+  }
+
+  .el-drawer.rtl,
+  .el-drawer.ltr {
+    width: 100% !important;
+  }
+
+  .el-drawer__header {
+    margin-bottom: 8px;
+  }
+
+  .el-drawer__close-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .el-drawer__footer .el-button {
+    min-height: 44px;
+  }
+
+  /* Bảng chọn cột (TableColumnSetting): mặc định 150px, tên cột dài bị cắt. */
+  .el-popover.el-popper:has(> [class*='overflow-y-auto'] .none_draggable) {
+    width: 240px !important;
+  }
+
+  .el-message-box {
+    --el-messagebox-width: calc(100vw - 32px);
+  }
+
+  .el-message-box__btns .el-button {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  /* Cuối trang chừa chỗ cho thông báo "đơn đang chờ duyệt" đứng ở đáy, không thì nó đè lên thẻ cuối. */
+  #__SCROLL_EL_ID__ {
+    padding-bottom: 72px;
   }
 
   /* Thông báo nổi (đơn chờ duyệt…) mặc định nằm đè lên header, che nút menu và tài khoản:
      đẩy xuống dưới header và cho rộng hết màn. */
   .el-notification {
     --el-notification-width: calc(100vw - 16px);
+    --el-notification-padding: 8px 36px 8px 10px;
+    --el-notification-icon-size: 20px;
+
     margin-top: 48px;
+  }
+
+  /* Thấp gọn: nhắc đơn chờ cứ 5 giây hiện lại, khung cao 85px là che mất một thẻ. */
+  .el-notification__title {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .el-notification__content {
+    margin: 0;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: left;
+  }
+
+  .el-notification__closeBtn {
+    top: 4px !important;
+    right: 4px !important;
+    width: 36px;
+    height: 36px;
   }
 
   .el-notification.right {
     right: 8px;
   }
 
-  /* Lớp do base-layout gắn vào body khi ngăn kéo menu đang mở. */
-  .mobile-menu-open .el-notification {
+  /* Ngăn kéo menu đang mở (lớp do base-layout gắn vào body), hoặc hộp thoại đang mở (lớp của Element Plus): ẩn thông
+     báo, không thì nó đè lên nút Lưu ở đáy. Tiếng báo vẫn kêu, đóng hộp thoại là thấy lại. */
+  .mobile-menu-open .el-notification,
+  .el-popup-parent--hidden .el-notification {
     visibility: hidden;
   }
 
-  /* Ô khoảng ngày mặc định 350px, bảng chọn hai tháng cạnh nhau 646px: thu ô lại, xếp hai tháng chồng lên nhau. */
+  /* Khung chat phủ hết màn, ô nhập tin nằm đúng chỗ thông báo. */
+  body:has(.chat-panel) .el-notification {
+    visibility: hidden;
+  }
+
+  /* Khoảng ngày: bảng chọn hai tháng cạnh nhau rộng 646px. Mở thành tấm ở đáy màn, hai tháng xếp chồng và cuộn. */
   .el-date-editor {
     --el-date-editor-daterange-width: 280px;
+    --el-date-editor-datetimerange-width: 100%;
+  }
+
+  .el-picker__popper:has(.el-date-range-picker) {
+    position: fixed !important;
+    inset: auto 0 0 !important;
+    width: 100%;
+    max-width: none;
+    transform: none !important;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 0 0 100vmax rgb(0 0 0 / 35%);
+  }
+
+  .el-picker__popper:has(.el-date-range-picker) .el-popper__arrow {
+    display: none;
   }
 
   .el-date-range-picker {
-    width: 300px;
+    width: 100%;
   }
 
   .el-date-range-picker .el-picker-panel__body {
     min-width: 0;
-    max-height: 55vh;
+    max-height: calc(var(--vvh, 100vh) * 0.62);
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .el-date-range-picker .el-date-range-picker__content {
     display: block;
     float: none;
     width: 100%;
+  }
+
+  .el-date-range-picker__time-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .el-date-range-picker__time-header > :not(.el-date-range-picker__editors-wrap) {
+    display: none;
+  }
+
+  .el-date-range-picker__editors-wrap {
+    display: flex;
+    flex: 1 1 100%;
+  }
+
+  .el-date-range-picker__time-picker-wrap {
+    display: block;
+    flex: 1;
+  }
+
+  /* --- Thanh thao tác khi đã tích chọn (Máy, Đơn hàng): nổi ở đáy màn, ngay tầm ngón cái. --- */
+  .dt-chon {
+    position: fixed;
+    z-index: 90;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    display: flex !important;
+    flex-wrap: wrap;
+    gap: 8px !important;
+    margin: 0 !important;
+    padding: 10px;
+    border: 1px solid var(--el-color-primary-light-5);
+    border-radius: 12px;
+    background: var(--el-bg-color);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+  }
+
+  body:has(.dt-chon) .el-notification.right {
+    display: none;
+  }
+
+  body:has(.dt-chon) #__SCROLL_EL_ID__ {
+    padding-bottom: 150px;
   }
 }

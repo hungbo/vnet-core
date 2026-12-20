@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -544,5 +545,31 @@ func TestKioskQRRoutesKhongCanDangNhap(t *testing.T) {
 			assert.NotEqual(t, http.StatusUnauthorized, w.Code)
 			assert.NotEqual(t, http.StatusForbidden, w.Code)
 		})
+	}
+}
+
+// Sau khi cập nhật máy chủ, trang còn mở từ bản cũ hỏi tệp build không còn: phải
+// là 404, không phải index.html kèm 200. index.html thì không được dùng lại bản cũ.
+func TestRegisterAdminUI_AfterUpgrade(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterAdminUI(r, fstest.MapFS{
+		"index.html":          {Data: []byte("<html>moi</html>")},
+		"assets/index-NEW.js": {Data: []byte("export {}")},
+	})
+
+	w := do(r, "GET", "/assets/index-NEW.js", "")
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Header().Get("Content-Type"), "javascript")
+
+	w = do(r, "GET", "/assets/index-OLD.js", "")
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.NotContains(t, w.Body.String(), "<html>")
+
+	for _, path := range []string{"/", "/vnet/machine-assets"} {
+		w = do(r, "GET", path, "")
+		assert.Equal(t, http.StatusOK, w.Code, path)
+		assert.Equal(t, "<html>moi</html>", w.Body.String(), path)
+		assert.Equal(t, "no-cache", w.Header().Get("Cache-Control"), path)
 	}
 }

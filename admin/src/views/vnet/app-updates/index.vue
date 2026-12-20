@@ -167,7 +167,13 @@ useRealtimeRefresh(['app-updates'], load);
             />
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="is_active" :label="$t('vnetPages.appUpdates.active')" width="100" sortable>
+        <ElTableColumn
+          prop="is_active"
+          class-name="dt-corner"
+          :label="$t('vnetPages.appUpdates.active')"
+          width="100"
+          sortable
+        >
           <template #default="{ row }">
             <ElSwitch
               :model-value="row.is_active"

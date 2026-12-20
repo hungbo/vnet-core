@@ -160,6 +160,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     },
     {
       prop: 'price',
+      className: 'dt-corner',
       label: $t('vnetPages.combos.price'),
       width: 110,
       sortable: 'custom',
@@ -550,7 +551,7 @@ useRealtimeRefresh(
 <template>
   <div class="page-fill">
     <ElCard class="fill-card">
-      <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
+      <div class="dt-toolbar flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElInput
             v-model="search"
@@ -614,9 +615,10 @@ useRealtimeRefresh(
         {{ $t('vnetPages.combos.purchasesHint') }}
       </ElAlert>
 
-      <div style="display: flex; gap: 8px; margin-bottom: 12px; align-items: center">
+      <div class="dt-toolbar" style="display: flex; gap: 8px; margin-bottom: 12px; align-items: center">
         <ElSelect
           v-model="purchasesMemberId"
+          class="dt-full"
           filterable
           remote
           clearable
@@ -660,7 +662,13 @@ useRealtimeRefresh(
         >
           <template #default="{ row }">{{ row.remaining_minutes ?? 0 }}p</template>
         </ElTableColumn>
-        <ElTableColumn prop="activated" :label="$t('vnetPages.combos.status')" width="130" sortable>
+        <ElTableColumn
+          prop="activated"
+          class-name="dt-corner"
+          :label="$t('vnetPages.combos.status')"
+          width="130"
+          sortable
+        >
           <template #default="{ row }">
             <ElTag :type="row.activated ? 'success' : 'warning'" size="small">
               {{ row.activated ? $t('vnetPages.combos.activated') : $t('vnetPages.combos.pending') }}

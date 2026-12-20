@@ -326,9 +326,10 @@ async function openNewRoom() {
 @media (max-width: 639.98px) {
   .chat-panel {
     left: 8px !important;
-    top: 64px !important;
+    top: calc(var(--vvt, 0px) + 64px) !important;
     width: calc(100vw - 16px);
-    height: calc(100vh - 72px);
+    /* --vvh trừ sẵn bàn phím: ô nhập tin đứng ngay trên bàn phím. */
+    height: calc(var(--vvh, 100vh) - 72px);
     max-height: none;
   }
 }

@@ -64,7 +64,7 @@ const { columns, columnChecks, data, getData, loading } = useUITable({
   transform: vnetSimpleTransform,
   columns: () => [
     { prop: 'name', label: $t('vnetPages.categories.name'), minWidth: 200, sortable: true },
-    { prop: 'icon', label: $t('vnetPages.categories.icon'), width: 100 },
+    { prop: 'icon', className: 'dt-corner', label: $t('vnetPages.categories.icon'), width: 100 },
     { prop: 'sort_order', label: $t('vnetPages.categories.order'), width: 80, sortable: true }
   ]
 });

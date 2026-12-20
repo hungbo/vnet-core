@@ -308,6 +308,7 @@ onBeforeUnmount(() => {
             </ElTableColumn>
             <ElTableColumn
               prop="amount"
+              class-name="dt-corner"
               :label="$t('vnetPages.members.amount')"
               width="110"
               align="right"
@@ -380,6 +381,7 @@ onBeforeUnmount(() => {
             </ElTableColumn>
             <ElTableColumn
               prop="total_cost"
+              class-name="dt-corner"
               :label="$t('vnetPages.sessions.cost')"
               width="120"
               align="right"
@@ -439,7 +441,13 @@ onBeforeUnmount(() => {
                 {{ row.payment_method ? paymentLabel(row.payment_method) : '-' }}
               </template>
             </ElTableColumn>
-            <ElTableColumn prop="status" :label="$t('vnetPages.orders.status')" width="120" sortable="custom">
+            <ElTableColumn
+              prop="status"
+              class-name="dt-corner"
+              :label="$t('vnetPages.orders.status')"
+              width="120"
+              sortable="custom"
+            >
               <template #default="{ row }">
                 <ElTag :type="ORDER_STATUS_TAG[row.status] || 'info'" size="small">
                   {{ $t(`vnetPages.orders.statusLabels.${row.status}`) }}

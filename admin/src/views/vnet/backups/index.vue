@@ -109,6 +109,7 @@ const { columns, columnChecks, data, getData, getDataByPage, loading, mobilePagi
       },
       {
         prop: 'status',
+        className: 'dt-corner',
         label: $t('vnetPages.backups.status'),
         width: 120,
         sortable: 'custom',

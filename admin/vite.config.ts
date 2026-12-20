@@ -44,7 +44,9 @@ export default defineConfig(configEnv => {
       // Máy quầy hay dùng Chrome, Cốc Cốc cũ. Mặc định của Vite là khoảng Chrome 107:
       // - JS giữ nguyên `||=`, nhân dưới Chrome 85 báo "Unexpected token '='" và trang trắng trơn;
       // - CSS gộp top/right/bottom/left thành `inset`, Chrome dưới 87 bỏ qua nên menu bên trái mất hẳn.
-      target: 'chrome80',
+      // Phải kèm safari14: chỉ ghi chrome80 thì Vite bỏ hết khai báo `-webkit-` mà Safari cần (user-select,
+      // backdrop-filter).
+      target: ['chrome80', 'safari14'],
       reportCompressedSize: false,
       sourcemap: viteEnv.VITE_SOURCE_MAP === 'Y',
       commonjsOptions: {

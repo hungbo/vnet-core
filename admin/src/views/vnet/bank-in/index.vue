@@ -257,6 +257,7 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
                 $t(view === 'qr' ? 'vnetPages.qrPay.qrSearchPlaceholder' : 'vnetPages.qrPay.searchPlaceholder')
               "
               clearable
+              class="dt-search"
               style="width: 220px"
               @keyup.enter="fetchData"
             />
@@ -283,7 +284,13 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
             <span class="mono">{{ row.code }}</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="member_name" :label="$t('vnetPages.qrPay.member')" min-width="130" sortable="custom">
+        <ElTableColumn
+          prop="member_name"
+          class-name="dt-title"
+          :label="$t('vnetPages.qrPay.member')"
+          min-width="130"
+          sortable="custom"
+        >
           <template #default="{ row }">
             {{ row.member_name || '-' }}
             <div v-if="row.machine_name" class="sub">{{ row.machine_name }}</div>
@@ -305,7 +312,14 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
             </div>
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="amount" :label="$t('vnetPages.qrPay.amount')" width="120" align="right" sortable="custom">
+        <ElTableColumn
+          prop="amount"
+          class-name="dt-corner"
+          :label="$t('vnetPages.qrPay.amount')"
+          width="120"
+          align="right"
+          sortable="custom"
+        >
           <template #default="{ row }">{{ formatPrice(row.amount) }}</template>
         </ElTableColumn>
         <ElTableColumn prop="status" :label="$t('vnetPages.qrPay.status')" width="120" sortable="custom">
@@ -358,14 +372,21 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
         <ElTableColumn prop="received_at" :label="$t('vnetPages.qrPay.receivedAt')" width="140" sortable="custom">
           <template #default="{ row }">{{ when(row.received_at) }}</template>
         </ElTableColumn>
-        <ElTableColumn prop="amount" :label="$t('vnetPages.qrPay.amount')" width="120" align="right" sortable="custom">
+        <ElTableColumn
+          prop="amount"
+          class-name="dt-title"
+          :label="$t('vnetPages.qrPay.amount')"
+          width="120"
+          align="right"
+          sortable="custom"
+        >
           <template #default="{ row }">
             <span :class="row.incoming ? 'money-in' : 'money-out'">
               {{ row.incoming ? '+' : '-' }}{{ formatPrice(row.amount) }}
             </span>
           </template>
         </ElTableColumn>
-        <ElTableColumn :label="$t('vnetPages.qrPay.sender')" min-width="150">
+        <ElTableColumn :label="$t('vnetPages.qrPay.sender')" class-name="dt-wide" min-width="150">
           <template #default="{ row }">
             {{ row.sender_name || '-' }}
             <div v-if="row.sender_account" class="sub">{{ row.sender_account }}</div>
@@ -380,7 +401,13 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
         <ElTableColumn prop="member_name" :label="$t('vnetPages.qrPay.member')" width="130" sortable="custom">
           <template #default="{ row }">{{ row.member_name || '-' }}</template>
         </ElTableColumn>
-        <ElTableColumn prop="status" :label="$t('vnetPages.qrPay.status')" width="130" sortable="custom">
+        <ElTableColumn
+          prop="status"
+          class-name="dt-corner"
+          :label="$t('vnetPages.qrPay.status')"
+          width="130"
+          sortable="custom"
+        >
           <template #default="{ row }">
             <ElTag :type="STATUS_TAG[row.status] || 'info'" size="small">
               {{ $t(`vnetPages.qrPay.statuses.${row.status}`) }}

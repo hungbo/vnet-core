@@ -89,9 +89,16 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
   transform: vnetTransform,
   columns: () => [
     { prop: 'action', label: $t('vnetPages.audit.action'), width: 100, sortable: 'custom' },
-    { prop: 'entity_type', label: $t('vnetPages.audit.target'), width: 100, sortable: 'custom' },
+    {
+      prop: 'entity_type',
+      className: 'dt-corner',
+      label: $t('vnetPages.audit.target'),
+      width: 100,
+      sortable: 'custom'
+    },
     {
       prop: 'description',
+      className: 'dt-wide dt-plain',
       label: $t('vnetPages.audit.description'),
       minWidth: 300,
       sortable: 'custom',

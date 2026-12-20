@@ -8,11 +8,13 @@ import {
   setupDayjs,
   setupIconifyOffline,
   setupLoading,
+  setupMobileViewport,
   setupNProgress,
+  setupReloadOnNewVersion,
   setupWebSocket
 } from './plugins';
 import { setupStore } from './store';
-import { setupRouter } from './router';
+import { router, setupRouter } from './router';
 import { setupI18n } from './locales';
 import App from './App.vue';
 
@@ -20,6 +22,8 @@ async function setupApp() {
   setupLoading();
 
   setupNProgress();
+
+  setupMobileViewport();
 
   setupIconifyOffline();
 
@@ -30,6 +34,8 @@ async function setupApp() {
   setupAppErrorHandle(app);
 
   setupStore(app);
+
+  setupReloadOnNewVersion(router);
 
   await setupRouter(app);
 

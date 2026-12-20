@@ -123,8 +123,8 @@ useRealtimeRefresh(['machines'], loadMachines, { delay: 2000 });
 <template>
   <div class="page-fill">
     <ElCard style="margin-bottom: 16px">
-      <div style="display: flex; gap: 40px; align-items: center; flex-wrap: wrap">
-        <div style="text-align: center; min-width: 120px">
+      <div class="flex items-center gap-40px sm:flex-wrap lt-sm:gap-12px">
+        <div class="min-w-120px text-center lt-sm:min-w-84px">
           <!--
  Màu chữ/nền phải lấy theo biến của Element Plus, không viết cứng: ở chế độ
                tối, #303133 là chữ đen trên nền đen — con số quan trọng nhất trang này
@@ -141,7 +141,7 @@ useRealtimeRefresh(['machines'], loadMachines, { delay: 2000 });
           </div>
         </div>
 
-        <div style="flex: 1; min-width: 280px">
+        <div class="min-w-280px flex-1 lt-sm:min-w-0">
           <div
             v-for="star in [5, 4, 3, 2, 1]"
             :key="star"
@@ -249,13 +249,25 @@ useRealtimeRefresh(['machines'], loadMachines, { delay: 2000 });
             <span v-else style="color: #909399">-</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="content" :label="$t('vnetPages.feedback.content')" min-width="260" sortable="custom">
+        <ElTableColumn
+          prop="content"
+          class-name="dt-wide dt-plain"
+          :label="$t('vnetPages.feedback.content')"
+          min-width="260"
+          sortable="custom"
+        >
           <template #default="{ row }">
             <span v-if="row.content">{{ row.content }}</span>
             <span v-else style="color: #909399">{{ $t('vnetPages.feedback.noComment') }}</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="created_at" :label="$t('vnetPages.feedback.at')" width="160" sortable="custom">
+        <ElTableColumn
+          prop="created_at"
+          class-name="dt-corner"
+          :label="$t('vnetPages.feedback.at')"
+          width="160"
+          sortable="custom"
+        >
           <template #default="{ row }">{{ dayjs(row.created_at).format('DD/MM/YYYY HH:mm') }}</template>
         </ElTableColumn>
       </ElTable>

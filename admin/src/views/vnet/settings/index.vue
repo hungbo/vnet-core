@@ -320,7 +320,7 @@ onMounted(() => {
 
 <template>
   <div>
-    <ElCard v-loading="loading">
+    <ElCard v-loading="loading" class="dt-dinh">
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center">
           <span>{{ $t('vnetPages.settings.title') }}</span>

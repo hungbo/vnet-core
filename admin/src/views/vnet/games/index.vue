@@ -1081,7 +1081,7 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
             />
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="enabled" :label="$t('vnetPages.games.enabled')" width="90" sortable>
+        <ElTableColumn prop="enabled" class-name="dt-corner" :label="$t('vnetPages.games.enabled')" width="90" sortable>
           <template #default="{ row }">
             <ElSwitch
               :model-value="row.enabled"
@@ -1191,17 +1191,17 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
         </ElAlert>
         <template v-else>
           <div class="flex flex-wrap items-end gap-8px">
-            <div>
+            <div class="lt-sm:w-full">
               <div class="mb-2px text-12px text-gray-500">{{ $t('vnetPages.games.hubUrl') }}</div>
               <ElInput
                 v-model="hubUrl"
                 :placeholder="$t('vnetPages.games.hubUrlPlaceholder')"
                 :aria-label="$t('vnetPages.games.hubUrl')"
-                class="w-260px"
+                class="w-260px lt-sm:w-full"
                 clearable
               />
             </div>
-            <div>
+            <div class="lt-sm:w-full">
               <div class="mb-2px text-12px text-gray-500">{{ $t('vnetPages.games.hubKey') }}</div>
               <ElInput
                 v-model="hubKey"
@@ -1214,7 +1214,7 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
                     : 'VGK-XXXXX-XXXXX-XXXXX-XXXXX'
                 "
                 :aria-label="$t('vnetPages.games.hubKey')"
-                class="w-300px"
+                class="w-300px lt-sm:w-full"
               />
             </div>
             <ElButton v-if="hasAuth('games.hub')" type="primary" :loading="hubSaving" @click="saveHub">
@@ -1250,8 +1250,8 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
         </template>
       </div>
 
-      <div v-if="info.role && info.root" class="mb-16px flex flex-wrap items-center gap-8px">
-        <span>{{ $t('vnetPages.games.clientRoot') }}</span>
+      <div v-if="info.role && info.root" class="dt-toolbar mb-16px flex flex-wrap items-center gap-8px">
+        <span class="dt-full">{{ $t('vnetPages.games.clientRoot') }}</span>
         <ElInput v-model="clientRoot" placeholder="D:\Games" class="w-240px" clearable />
         <!-- Lưu vào PUT /settings/games → quyền settings.edit -->
         <ElButton v-if="hasAuth('settings.edit')" :loading="clientRootSaving" @click="saveClientRoot">
@@ -1260,8 +1260,8 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
         <span class="text-12px text-gray-500">{{ $t('vnetPages.games.clientRootHint') }}</span>
       </div>
 
-      <div v-if="isCafe" style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px">
-        <span>{{ $t('vnetPages.games.updateWindow') }}</span>
+      <div v-if="isCafe" class="dt-toolbar" style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px">
+        <span class="dt-full">{{ $t('vnetPages.games.updateWindow') }}</span>
         <ElInput v-model="updateWindow" placeholder="02:00-08:00" style="width: 160px" clearable />
         <ElButton v-if="hasAuth('settings.edit')" :loading="windowSaving" @click="saveWindow">
           {{ $t('vnetPages.common.save') }}

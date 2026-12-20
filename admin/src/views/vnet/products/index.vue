@@ -119,6 +119,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     },
     {
       prop: 'price',
+      className: 'dt-corner',
       label: $t('vnetPages.products.price'),
       width: 120,
       sortable: 'custom',

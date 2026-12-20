@@ -124,6 +124,7 @@ useRealtimeRefresh(
               v-model="search"
               :placeholder="$t('vnetPages.transactions.searchPlaceholder')"
               clearable
+              class="dt-search"
               style="width: 250px"
               @keyup.enter="fetchData"
             />
@@ -144,6 +145,7 @@ useRealtimeRefresh(
         <ElTableColumn prop="created_at" :label="$t('vnetPages.transactions.date')" width="160" sortable="custom" />
         <ElTableColumn
           prop="member_username"
+          class-name="dt-title"
           :label="$t('vnetPages.transactions.member')"
           min-width="140"
           sortable="custom"
@@ -155,6 +157,7 @@ useRealtimeRefresh(
         </ElTableColumn>
         <ElTableColumn
           prop="amount"
+          class-name="dt-corner"
           :label="$t('vnetPages.transactions.amount')"
           width="140"
           align="right"
@@ -164,6 +167,7 @@ useRealtimeRefresh(
         </ElTableColumn>
         <ElTableColumn
           prop="balance_before"
+          class-name="dt-hide"
           :label="$t('vnetPages.transactions.balanceBefore')"
           width="130"
           align="right"
@@ -188,6 +192,7 @@ useRealtimeRefresh(
 -->
         <ElTableColumn
           prop="bonus_before"
+          class-name="dt-hide"
           :label="$t('vnetPages.transactions.bonusBefore')"
           width="130"
           align="right"

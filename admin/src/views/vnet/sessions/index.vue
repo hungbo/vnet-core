@@ -98,6 +98,7 @@ const sessionsTable = useUIPaginatedTable({
     },
     {
       prop: 'is_active',
+      className: 'dt-corner',
       label: $t('vnetPages.sessions.status'),
       width: 110,
       sortable: 'custom',

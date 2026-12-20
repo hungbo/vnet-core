@@ -299,10 +299,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <ElCard>
+    <ElCard class="fill-card">
       <ElTabs v-model="tab">
         <ElTabPane name="security" :label="$t('vnetPages.hardware.tabSecurity')">
-          <div class="mb-12px flex flex-wrap items-center gap-8px">
+          <div class="dt-toolbar mb-12px flex flex-wrap items-center gap-8px">
             <ElInput
               v-model="search"
               :placeholder="$t('vnetPages.hardware.searchPlaceholder')"
@@ -324,7 +324,13 @@ onBeforeUnmount(() => {
           <ElAlert type="info" :closable="false" class="mb-12px" :title="$t('vnetPages.hardware.vanguardHint')" />
           <ElTable v-loading="rowsLoading" :data="shownRows" row-key="id" style="width: 100%">
             <ElTableColumn prop="machine_code" :label="$t('vnetPages.hardware.machine')" width="150" fixed sortable />
-            <ElTableColumn prop="status" :label="$t('vnetPages.hardware.status')" width="110" sortable>
+            <ElTableColumn
+              prop="status"
+              class-name="dt-corner"
+              :label="$t('vnetPages.hardware.status')"
+              width="110"
+              sortable
+            >
               <template #default="{ row }">
                 <ElTag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</ElTag>
               </template>
@@ -404,7 +410,7 @@ onBeforeUnmount(() => {
         </ElTabPane>
 
         <ElTabPane name="activity" :label="$t('vnetPages.hardware.tabActivity')">
-          <div class="mb-12px flex flex-wrap items-center gap-8px">
+          <div class="dt-toolbar mb-12px flex flex-wrap items-center gap-8px">
             <ElInput
               v-model="activitySearch"
               :placeholder="$t('vnetPages.hardware.searchPlaceholder')"
@@ -416,7 +422,13 @@ onBeforeUnmount(() => {
           <ElAlert type="info" :closable="false" class="mb-12px" :title="$t('vnetPages.hardware.activityHint')" />
           <ElTable v-loading="activityLoading && !activity.length" :data="shownActivity" row-key="id" style="width: 100%">
             <ElTableColumn prop="machine_code" :label="$t('vnetPages.hardware.machine')" width="150" fixed sortable />
-            <ElTableColumn prop="status" :label="$t('vnetPages.hardware.status')" width="110" sortable>
+            <ElTableColumn
+              prop="status"
+              class-name="dt-corner"
+              :label="$t('vnetPages.hardware.status')"
+              width="110"
+              sortable
+            >
               <template #default="{ row }">
                 <ElTag :type="statusType(row.status)" size="small">{{ statusLabel(row.status) }}</ElTag>
               </template>
@@ -479,7 +491,7 @@ onBeforeUnmount(() => {
               {{ $t('vnetPages.hardware.tabChanges') }}
             </ElBadge>
           </template>
-          <div class="mb-12px flex flex-wrap items-center justify-between gap-8px">
+          <div class="dt-toolbar mb-12px flex flex-wrap items-center justify-between gap-8px">
             <span class="text-13px text-[var(--el-text-color-secondary)]">{{ $t('vnetPages.hardware.changesHint') }}</span>
             <TableHeaderOperation
               v-model:columns="columnChecks"

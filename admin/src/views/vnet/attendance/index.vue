@@ -208,7 +208,13 @@ onMounted(() => {
             <span style="color: #909399">({{ row.member_username }})</span>
           </template>
         </ElTableColumn>
-        <ElTableColumn prop="checkin_date" :label="$t('vnetPages.attendance.date')" width="130" sortable="custom">
+        <ElTableColumn
+          prop="checkin_date"
+          class-name="dt-hide"
+          :label="$t('vnetPages.attendance.date')"
+          width="130"
+          sortable="custom"
+        >
           <template #default="{ row }">{{ dayjs(row.checkin_date).format('DD/MM/YYYY') }}</template>
         </ElTableColumn>
         <ElTableColumn prop="checkin_at" :label="$t('vnetPages.attendance.at')" width="160" sortable="custom">

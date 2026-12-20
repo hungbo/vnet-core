@@ -32,7 +32,7 @@ const { columns, columnChecks, data, loading, getData, getDataByPage, mobilePagi
     { prop: 'selection', type: 'selection', width: 48 },
     { prop: 'index', type: 'index', label: $t('common.index'), width: 64 },
     { prop: 'roleName', label: $t('page.manage.role.roleName'), minWidth: 120 },
-    { prop: 'roleDesc', label: $t('page.manage.role.roleDesc'), minWidth: 120 },
+    { prop: 'roleDesc', className: 'dt-wide', label: $t('page.manage.role.roleDesc'), minWidth: 120 },
     {
       prop: 'operate',
       label: $t('common.operate'),
@@ -112,7 +112,7 @@ function edit(id: string) {
 <template>
   <div class="min-h-500px flex-col-stretch gap-16px overflow-hidden lt-sm:overflow-auto">
     <RoleSearch v-model:model="searchParams" @reset="resetSearchParams" @search="getDataByPage" />
-    <ElCard class="card-wrapper sm:flex-1-hidden">
+    <ElCard class="fill-card card-wrapper sm:flex-1-hidden">
       <template #header>
         <div class="flex items-center justify-between">
           <p>{{ $t('page.manage.role.title') }}</p>

@@ -21,7 +21,7 @@ const { columns, columnChecks, data, getData, loading } = useUITable({
   transform: vnetSimpleTransform,
   columns: () => [
     { prop: 'name', label: $t('vnetPages.printers.name'), minWidth: 140, sortable: true },
-    { prop: 'printer_type', label: $t('vnetPages.printers.type'), width: 110, sortable: true },
+    { prop: 'printer_type', className: 'dt-corner', label: $t('vnetPages.printers.type'), width: 110, sortable: true },
     {
       prop: 'ip_address',
       label: $t('vnetPages.printers.address'),

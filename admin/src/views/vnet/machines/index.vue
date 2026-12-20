@@ -599,7 +599,7 @@ onBeforeUnmount(() => {
     </DefineActions>
 
     <ElCard class="fill-card">
-      <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
+      <div class="dt-toolbar flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElInput
             v-model="search"
@@ -625,7 +625,7 @@ onBeforeUnmount(() => {
           </MachineBatchActions>
         </div>
         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-          <ElButton v-if="hasAuth('machines.create')" @click="openBatch">
+          <ElButton v-if="hasAuth('machines.create')" class="dt-last" @click="openBatch">
             {{ $t('vnetPages.machines.batch.open') }}
           </ElButton>
           <TableHeaderOperation

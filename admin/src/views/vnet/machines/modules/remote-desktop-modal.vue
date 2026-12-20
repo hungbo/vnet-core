@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { buildWsUrl } from '@/service/ws/config';
 import client from '@/api/client';
+import { useAppStore } from '@/store/modules/app';
 import { localStg } from '@/utils/storage';
 
 // Remote desktop: noVNC nối WebSocket tới backend, backend chuyển byte tới
@@ -13,6 +14,9 @@ const props = defineProps<{ machine: { id: string; machine_code: string } | null
 const visible = defineModel<boolean>('visible', { default: false });
 
 const { t: $t } = useI18n();
+const appStore = useAppStore();
+// Safari trên iPhone không cho phóng toàn màn hình một khối trang.
+const canFullscreen = document.fullscreenEnabled;
 
 type Status = 'connecting' | 'connected' | 'disconnected';
 const status = ref<Status>('connecting');
@@ -91,6 +95,10 @@ function onPaste(e: ClipboardEvent) {
   const text = e.clipboardData?.getData('text/plain');
   if (!rfb || viewOnly.value || !text) return;
   e.preventDefault();
+  pasteText(text);
+}
+
+function pasteText(text: string) {
   rfb.clipboardPasteFrom(text);
   rfb.sendKey(XK_CONTROL_L, 'ControlLeft', true);
   // noVNC gửi Cmd thành Alt; nhả Alt sau Ctrl để máy trạm nhận Ctrl+V chứ không
@@ -98,6 +106,18 @@ function onPaste(e: ClipboardEvent) {
   if (pasteWithCmd) rfb.sendKey(XK_ALT_L, 'AltLeft', false);
   rfb.sendKey(XK_V, 'KeyV');
   rfb.sendKey(XK_CONTROL_L, 'ControlLeft', false);
+}
+
+// Điện thoại không có bàn phím cho khung noVNC: gõ vào ô bên dưới rồi gửi cả câu (dán sang máy trạm), kèm hai phím
+// hay cần là Enter và xoá lùi.
+const XK_RETURN = 0xff0d;
+const XK_BACKSPACE = 0xff08;
+const typing = ref('');
+
+function sendTyping() {
+  if (!rfb || !typing.value) return;
+  pasteText(typing.value);
+  typing.value = '';
 }
 
 // Copy: máy trạm báo clipboard đổi thì chép sang máy admin. execCommand('copy')
@@ -126,7 +146,7 @@ onBeforeUnmount(disconnect);
     top="3vh"
     destroy-on-close
   >
-    <div class="mb-2 flex items-center gap-2">
+    <div class="mb-2 flex items-center gap-2 lt-sm:flex-wrap lt-sm:[&_.el-button]:ml-0">
       <ElTag :type="status === 'connected' ? 'success' : status === 'connecting' ? 'warning' : 'info'">
         {{ $t(`vnetPages.machines.remote.rd_${status}`) }}
       </ElTag>
@@ -134,7 +154,7 @@ onBeforeUnmount(disconnect);
       <ElButton size="small" :type="viewOnly ? 'primary' : 'default'" @click="toggleViewOnly">
         {{ $t('vnetPages.machines.remote.rdViewOnly') }}
       </ElButton>
-      <ElButton size="small" :disabled="status !== 'connected'" @click="fullscreen">
+      <ElButton v-if="canFullscreen" size="small" :disabled="status !== 'connected'" @click="fullscreen">
         {{ $t('vnetPages.machines.remote.rdFullscreen') }}
       </ElButton>
       <ElButton v-if="status === 'disconnected'" size="small" type="primary" @click="connect">
@@ -144,6 +164,12 @@ onBeforeUnmount(disconnect);
     </div>
     <div ref="wrapEl" class="rd-wrap" @keydown.capture="onKeydown" @paste="onPaste">
       <div ref="screenEl" class="rd-screen" />
+    </div>
+    <div v-if="appStore.isMobile && status === 'connected' && !viewOnly" class="mt-8px flex gap-8px">
+      <ElInput v-model="typing" :placeholder="$t('vnetPages.machines.remote.rdType')" @keyup.enter="sendTyping" />
+      <ElButton type="primary" :disabled="!typing" @click="sendTyping">➤</ElButton>
+      <ElButton class="ml-0!" aria-label="Enter" @click="rfb?.sendKey(XK_RETURN, 'Enter')">⏎</ElButton>
+      <ElButton class="ml-0!" aria-label="Backspace" @click="rfb?.sendKey(XK_BACKSPACE, 'Backspace')">⌫</ElButton>
     </div>
   </ElDialog>
 </template>
@@ -156,5 +182,11 @@ onBeforeUnmount(disconnect);
 .rd-screen {
   width: 100%;
   height: 100%;
+}
+/* Điện thoại cầm dọc: khung vừa tỉ lệ 16:9 của màn máy trạm, không thừa mảng đen. */
+@media (max-width: 639.98px) {
+  .rd-wrap {
+    height: calc((100vw - 32px) * 9 / 16);
+  }
 }
 </style>

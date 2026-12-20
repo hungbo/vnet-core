@@ -141,7 +141,7 @@ async function batMay() {
 </script>
 
 <template>
-  <div v-if="selected.length" class="machine-batch">
+  <div v-if="selected.length" class="dt-chon machine-batch">
     <span class="machine-batch__count">{{ $t('vnetPages.machines.bulk.selected', { n: selected.length }) }}</span>
     <template v-if="remote">
       <ElButton size="small" type="primary" :loading="busy" @click="thongBao(selected)">
@@ -162,6 +162,7 @@ async function batMay() {
   </div>
   <ElButton
     v-else-if="online && remote"
+    class="dt-last"
     size="small"
     type="primary"
     plain

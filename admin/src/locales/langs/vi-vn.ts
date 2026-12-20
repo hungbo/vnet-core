@@ -1234,6 +1234,7 @@ const local: App.I18n.Schema = {
         rd_disconnected: 'Đã ngắt',
         rdViewOnly: 'Chỉ xem',
         rdFullscreen: 'Toàn màn hình',
+        rdType: 'Gõ chữ gửi sang máy',
         rdReconnect: 'Kết nối lại',
         rdCopied: 'Đã chép chữ từ máy trạm',
         rdLost: 'Mất kết nối tới máy',

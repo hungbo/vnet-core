@@ -121,6 +121,7 @@ const { columns, columnChecks, data, getData, loading, mobilePagination, onSortC
     },
     {
       prop: 'status',
+      className: 'dt-corner',
       label: $t('vnetPages.common.status'),
       width: 100,
       sortable: 'custom',

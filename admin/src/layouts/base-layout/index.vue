@@ -10,6 +10,7 @@ import { usePermissionSync } from '@/hooks/common/permission-sync';
 import ChatWidget from '@/components/ChatWidget.vue';
 import GlobalHeader from '../modules/global-header/index.vue';
 import GlobalSider from '../modules/global-sider/index.vue';
+import GlobalMenuView from '../modules/global-menu/index.vue';
 import GlobalTab from '../modules/global-tab/index.vue';
 import GlobalContent from '../modules/global-content/index.vue';
 import GlobalFooter from '../modules/global-footer/index.vue';
@@ -47,7 +48,10 @@ watchEffect(() => {
 });
 onBeforeUnmount(() => document.body.classList.remove(MOBILE_MENU_OPEN_CLASS));
 
-const GlobalMenu = defineAsyncComponent(() => import('../modules/global-menu/index.vue'));
+// Menu nằm chung tệp với layout. Trước đây nó là tệp JS nạp riêng, nạp sau cùng: điện thoại rớt mạng đúng lúc đó
+// thì bấm nút menu chỉ ra ngăn kéo trống cho tới khi tải lại trang. Vẫn bọc defineAsyncComponent để menu gắn
+// sau khi layout đã nằm trên trang, vì nó Teleport vào khung của GlobalSider / GlobalHeader.
+const GlobalMenu = defineAsyncComponent(() => Promise.resolve(GlobalMenuView));
 
 const layoutMode = computed(() => {
   const vertical: LayoutMode = 'vertical';
