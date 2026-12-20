@@ -2102,6 +2102,23 @@ const local: App.I18n.Schema = {
       localAdminUsername: 'Username',
       localAdminPassword: 'New password',
       localAdminPasswordPlaceholder: 'Leave blank to keep (at least 6 characters)',
+      alerts: 'Alerts',
+      alertsHint:
+        'Pop-up alerts and sounds in the admin. Shared by the whole shop; admin pages that are already open pick up changes as soon as you save.',
+      alertRepeatCount: 'Number of alerts',
+      alertRepeatCountHint:
+        'Applies to top-up requests and orders waiting for approval, and includes the first alert when the order arrives. After the last one the sound stops, but the pop-up stays until the order is handled. A new order starts the count again; approving or cancelling stops the alerts at once.',
+      alertRepeatSeconds: 'Time between alerts (seconds)',
+      alertRepeatSecondsHint: 'From {min} to {max} seconds.',
+      alertToggles: 'Turn each alert on or off',
+      alertTogglesHint:
+        'An alert that is off makes no sound and shows no pop-up. Orders and messages still appear on their own pages as usual.',
+      alertTopup: 'Customer top-up',
+      alertOrder: 'Order',
+      alertUnpaidLeft: 'Customer left without paying',
+      alertSessionEnded: 'Session ended automatically',
+      alertCurfew: 'Curfew ended a session',
+      alertChat: 'Customer message',
       features: 'Features',
       featuresHint:
         'Turning a feature off here removes its button from the client machines, and the server rejects the call even if someone hits the API directly.',

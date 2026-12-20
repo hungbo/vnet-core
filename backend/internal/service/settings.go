@@ -131,6 +131,11 @@ func (s *SettingsService) Update(groupName string, settings map[string]interface
 			return nil, err
 		}
 	}
+	if groupName == AlertGroup {
+		if err := kiemTraCaiDatThongBao(settings); err != nil {
+			return nil, err
+		}
+	}
 	if groupName == TopupGroup {
 		if raw, ok := settings[TopupBonusTiersKey]; ok {
 			tiers, err := chuanHoaMocNapTang(raw)

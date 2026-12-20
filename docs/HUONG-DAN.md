@@ -1209,7 +1209,7 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 
 ### Cài đặt
 
-**Để làm gì.** Cấu hình toàn quán. Bảy tab; **mỗi tab lưu riêng** — nút **Lưu** chỉ lưu tab đang mở, và chuyển tab khi chưa lưu thì những gì vừa gõ ở tab cũ mất.
+**Để làm gì.** Cấu hình toàn quán. Chín tab; **mỗi tab lưu riêng** — nút **Lưu** chỉ lưu tab đang mở, và chuyển tab khi chưa lưu thì những gì vừa gõ ở tab cũ mất.
 
 | Tab | Gồm |
 |---|---|
@@ -1218,6 +1218,7 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 | **Hóa đơn** | Tiêu đề, chân trang, mã số thuế in trên hoá đơn |
 | **Nạp tiền** | **Mệnh giá nạp** — danh sách số tiền hiện trên máy khách |
 | **Thanh toán** | **Phương thức thanh toán** quán nhận — danh sách hiện ở mọi chỗ thu tiền (thanh toán đơn, nạp tiền, mua gói). Mặc định có **Tiền mặt**, **Chuyển khoản**, **Ví điện tử**; thêm bằng **Thêm phương thức**, bật/tắt ở cột **Đang dùng** |
+| **Thông báo** | **Số lần báo** (mặc định 10) và **Cách nhau mỗi lần báo** (mặc định 5 giây) của chuông nhắc đơn hàng và yêu cầu nạp tiền chờ duyệt; bật/tắt từng loại thông báo nổi ở trang quản trị |
 | **Tính năng** | Bật/tắt **Cho phép điểm danh** và **Cho phép đánh giá dịch vụ** |
 | **Máy trạm** | Máy trạm làm gì khi phần mềm bị tắt (khởi động lại hay tắt máy), mất kết nối bao lâu thì khoá, bao lâu thì khởi động lại, **không ai đăng nhập bao lâu thì tắt máy hoặc cho ngủ chờ**, **Chặn ứng dụng**, **Ẩn lối tắt trên desktop**, **Metadata Riot** (máy diskless chơi Liên Minh) và **tài khoản quản trị máy trạm** cho cả quán (để trống mật khẩu là giữ nguyên). Máy trạm nhận giá trị mới trong khoảng 15 giây |
 

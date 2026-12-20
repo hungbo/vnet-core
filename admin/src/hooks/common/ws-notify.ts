@@ -6,6 +6,7 @@ import { useWebSocketStore } from '@/store/modules/ws';
 import { useAppStore } from '@/store/modules/app';
 import { useAuth } from '@/hooks/business/auth';
 import { useRouterPush } from '@/hooks/common/router';
+import { alertSettings, loadAlertSettings } from '@/hooks/common/alert-settings';
 import { formatPrice } from '@/utils/money';
 import { $t } from '@/locales';
 
@@ -33,20 +34,51 @@ export function useWsNotify() {
   const appStore = useAppStore();
 
   // Điện thoại: thông báo ở đáy màn. Ở trên thì nó che header và thanh tìm kiếm của
-  // trang, mà nhắc đơn chờ cứ 5 giây lại hiện nên đóng đi cũng không yên.
+  // trang, mà nhắc đơn chờ cứ vài giây lại hiện nên đóng đi cũng không yên.
   const viTri = () => (appStore.isMobile ? 'bottom-right' : 'top-right');
 
-  function play(src: string) {
+  // Đơn chờ duyệt (khách gọi món, khách xin nạp tiền) chỉ kêu một lần lúc đơn tới
+  // thì nhân viên không đứng ở quầy là lỡ. Còn đơn "pending" thì kêu lại theo nhịp và
+  // số lần ở Cài đặt > Thông báo, mỗi loại đếm riêng. Đủ số lần thì thôi kêu, nhưng
+  // khung thông báo vẫn giữ tới khi không còn đơn nào chờ (nhân viên đóng thì thôi).
+  //
+  // Mỗi lượt đếm lại bằng API chứ không cộng trừ theo sự kiện WebSocket: nhân viên
+  // khác duyệt ở máy khác, hay rớt mạng lỡ sự kiện, thì vẫn tắt đúng lúc. Hết đơn
+  // chờ thì thôi hỏi; đơn đổi, đơn mới tới hay WebSocket nối lại thì hỏi lại.
+  type LoaiDon = 'topup' | 'order';
+  const LOAI_DON: LoaiDon[] = ['topup', 'order'];
+  /** Mã các đơn đang chờ đã biết; có mã lạ là có đơn mới. Loại đang tắt thì luôn rỗng. */
+  const dangCho: Record<LoaiDon, string[]> = { topup: [], order: [] };
+  /** Đã kêu mấy lượt kể từ đơn mới nhất của loại đó. */
+  const daBao: Record<LoaiDon, number> = { topup: 0, order: 0 };
+  let luotDem = 0;
+  let nhacTimer: ReturnType<typeof setTimeout> | null = null;
+  let donDoiTimer: ReturnType<typeof setTimeout> | null = null;
+  let nhacHop: NotificationHandle | null = null;
+  let nhacChu = '';
+  let dangMo = false;
+
+  function play(src: string, onBlocked?: () => void) {
     const audio = new Audio(src);
     audio.volume = 0.5;
     // Trình duyệt chặn phát tiếng cho tới khi người dùng bấm vào trang lần đầu.
     // Chữ vẫn hiện, nên nuốt lỗi ở đây là đúng.
-    audio.play().catch(() => {});
+    audio.play().catch(e => {
+      if (e?.name === 'NotAllowedError') onBlocked?.();
+    });
   }
 
   function onOrderNew(data: any) {
     const isTopup = data?.order_type === 'topup';
-    play(isTopup ? '/audio/deposit.mp3' : '/audio/order.mp3');
+    const loai: LoaiDon = isTopup ? 'topup' : 'order';
+    if (!alertSettings.value.enabled[loai]) return;
+
+    // Đơn mới: loại này đếm lại từ đầu, tiếng ngay đây là lượt 1. Bỏ kết quả của lượt đếm
+    // đang bay: nó hỏi trước khi có đơn này, dùng nó thì lần sau đơn bị coi là mới thêm lần nữa.
+    luotDem += 1;
+    daBao[loai] = 0;
+    if (data?.order_id) dangCho[loai].push(data.order_id);
+    keuMotLuot([loai]);
 
     const notification = ElNotification({
       position: viTri(),
@@ -62,30 +94,22 @@ export function useWsNotify() {
         routerPushByKey('vnet_orders');
       }
     });
-    // Lượt nhắc đầu sau 5 giây: tiếng và thông báo của chính đơn này vừa phát xong.
+    // Tiếng và thông báo của chính đơn này vừa phát xong: lượt sau tính nhịp từ đây.
+    huyHen();
     henNhac();
   }
 
-  // Đơn chờ duyệt (khách gọi món, khách xin nạp tiền) chỉ kêu một lần lúc đơn tới
-  // thì nhân viên không đứng ở quầy là lỡ. Còn đơn "pending" thì cứ 5 giây kêu lại
-  // và giữ một thông báo không tự tắt, tới khi không còn đơn nào chờ.
-  //
-  // Mỗi lượt đếm lại bằng API chứ không cộng trừ theo sự kiện WebSocket: nhân viên
-  // khác duyệt ở máy khác, hay rớt mạng lỡ sự kiện, thì vẫn tắt đúng lúc. Hết đơn
-  // chờ thì thôi hỏi; đơn mới tới hay WebSocket nối lại thì hỏi lại.
-  const NHAC_DON_CHO_MS = 5000;
-  let nhacTimer: ReturnType<typeof setTimeout> | null = null;
-  let nhacHop: NotificationHandle | null = null;
-  let nhacChu = '';
-  let dangMo = false;
-
-  function henNhac() {
-    if (dangMo && !nhacTimer) nhacTimer = setTimeout(() => nhacDonCho(true), NHAC_DON_CHO_MS);
+  function huyHen() {
+    if (nhacTimer) clearTimeout(nhacTimer);
+    nhacTimer = null;
   }
 
-  // Kiểm ngay, không kêu (lúc mở trang, lúc nối lại). Đã có lượt hẹn thì để lượt đó lo.
-  function kiemNgay() {
-    if (!nhacTimer) nhacDonCho(false);
+  function henNhac() {
+    if (!dangMo || nhacTimer) return;
+    nhacTimer = setTimeout(() => {
+      nhacTimer = null;
+      nhacDonCho(true);
+    }, alertSettings.value.seconds * 1000);
   }
 
   function dongNhac() {
@@ -94,56 +118,116 @@ export function useWsNotify() {
     nhacChu = '';
   }
 
-  async function nhacDonCho(keu: boolean) {
-    nhacTimer = null;
-    if (!dangMo || !hasAuth('orders.view')) return;
-    let data: any;
-    try {
-      data = await client.get('/orders', { params: { status: 'pending', page: 1, page_size: 100 } });
-    } catch {
-      henNhac();
-      return;
-    }
-    if (!dangMo) return;
+  // Một tiếng chung cho các loại còn lượt, nạp tiền được ưu tiên. Trang vừa mở chưa ai
+  // bấm vào thì trình duyệt chặn tiếng: không ai nghe thấy nên lượt đó không tính.
+  function keuMotLuot(cacLoai: LoaiDon[]) {
+    cacLoai.forEach(loai => {
+      daBao[loai] += 1;
+    });
+    play(cacLoai[0] === 'topup' ? '/audio/deposit.mp3' : '/audio/order.mp3', () => {
+      cacLoai.forEach(loai => {
+        daBao[loai] = Math.max(0, daBao[loai] - 1);
+      });
+    });
+  }
+
+  /** Đếm lại đơn chờ. Trả về chữ của khung thông báo ('' là hết đơn chờ), null là đã có lượt đếm mới hơn. */
+  async function demDonCho(): Promise<string | null> {
+    luotDem += 1;
+    const luot = luotDem;
+    const data: any = await client.get('/orders', { params: { status: 'pending', page: 1, page_size: 100 } });
+    if (!dangMo || luot !== luotDem) return null;
+    const tatCa: any[] = data?.items ?? [];
     // Đơn nạp QR còn hạn thì tự duyệt khi tiền về (hoặc tự huỷ khi hết hạn): không
     // kêu quầy, kêu thì nhân viên dễ duyệt tay trong lúc khách đang chuyển.
-    const items: any[] = (data?.items ?? []).filter((o: any) => o.payment_method !== 'qr');
-    const tong: number = (data?.total ?? 0) - ((data?.items ?? []).length - items.length);
-    if (!tong) {
-      dongNhac();
-      return;
-    }
-    const napTien = items.filter((o: any) => o.order_type === 'topup').length;
-    const goiMon = tong - napTien;
-    if (keu) play(napTien ? '/audio/deposit.mp3' : '/audio/order.mp3');
+    const items = tatCa.filter((o: any) => o.payment_method !== 'qr');
+    LOAI_DON.forEach(loai => {
+      const ids: string[] = alertSettings.value.enabled[loai]
+        ? items.filter((o: any) => (o.order_type === 'topup') === (loai === 'topup')).map((o: any) => o.id)
+        : [];
+      if (ids.some(id => !dangCho[loai].includes(id))) daBao[loai] = 0;
+      dangCho[loai] = ids;
+    });
 
-    const chu = [
+    const napTien = dangCho.topup.length;
+    // Quá 100 đơn chờ thì phần nằm ngoài trang đầu tính vào gọi món.
+    const goiMon = dangCho.order.length && dangCho.order.length + (data?.total ?? 0) - tatCa.length;
+    return [
       goiMon ? $t('vnetPages.realtime.pendingOrders', { count: goiMon }) : '',
       napTien ? $t('vnetPages.realtime.pendingTopups', { count: napTien }) : ''
     ]
       .filter(Boolean)
       .join(' ');
-    // Nhân viên đóng thông báo mà đơn vẫn chờ thì lượt sau hiện lại.
-    if (chu !== nhacChu || !nhacHop) {
-      nhacHop?.close();
-      nhacChu = chu;
-      const hop = ElNotification({
-        position: viTri(),
-        title: $t('vnetPages.realtime.pendingTitle'),
-        message: chu,
-        type: 'warning',
-        duration: 0,
-        onClose: () => {
-          if (nhacHop === hop) nhacHop = null;
-        },
-        onClick: () => {
-          hop.close();
-          routerPushByKey('vnet_orders');
-        }
-      });
-      nhacHop = hop;
+  }
+
+  /**
+   * Đếm lại đơn chờ rồi sửa, mở hay đóng khung thông báo, và hẹn lượt sau.
+   *
+   * @param theoNhip Lượt theo nhịp: còn lượt thì kêu, và mở lại khung nếu nhân viên đã đóng.
+   * @param moHop Mở khung dù không kêu (lúc mở trang, lúc nối lại).
+   */
+  async function nhacDonCho(theoNhip: boolean, moHop = false) {
+    if (!dangMo || !hasAuth('orders.view')) return;
+    let chu: string | null;
+    try {
+      chu = await demDonCho();
+    } catch {
+      henNhac();
+      return;
     }
+    if (chu === null) return;
+    if (!chu) {
+      huyHen();
+      dongNhac();
+      return;
+    }
+    const conLuot = LOAI_DON.filter(loai => dangCho[loai].length && daBao[loai] < alertSettings.value.count);
+    const keu = theoNhip && conLuot.length > 0;
+    if (keu) keuMotLuot(conLuot);
+    hienHop(chu, keu || moHop);
     henNhac();
+  }
+
+  /** Khung đang mở thì sửa chữ; đã đóng thì chỉ mở lại khi `mo`. */
+  function hienHop(chu: string, mo: boolean) {
+    if (nhacHop ? chu === nhacChu : !mo) return;
+    nhacHop?.close();
+    nhacChu = chu;
+    const hop = ElNotification({
+      position: viTri(),
+      title: $t('vnetPages.realtime.pendingTitle'),
+      message: chu,
+      type: 'warning',
+      duration: 0,
+      onClose: () => {
+        if (nhacHop === hop) nhacHop = null;
+      },
+      onClick: () => {
+        hop.close();
+        routerPushByKey('vnet_orders');
+      }
+    });
+    nhacHop = hop;
+  }
+
+  // Lúc mở trang, lúc nối lại. Đã có lượt hẹn thì để lượt đó lo.
+  async function kiemNgay() {
+    await loadAlertSettings();
+    if (!nhacTimer) nhacDonCho(false, true);
+  }
+
+  // Đơn vừa được duyệt, huỷ hay xoá, ở trang này hay máy khác: ngừng báo ngay, không đợi
+  // lượt sau. Một thao tác thường phát hai sự kiện nên gộp lại.
+  function onDonDoi() {
+    if (donDoiTimer) clearTimeout(donDoiTimer);
+    donDoiTimer = setTimeout(() => nhacDonCho(false), 200);
+  }
+
+  // Nghe thẳng chứ không qua useRealtimeRefresh: hook đó hoãn khi tab đang ẩn, mà tab ẩn vẫn kêu.
+  async function onCaiDatDoi() {
+    if (!(await loadAlertSettings())) return;
+    huyHen();
+    nhacDonCho(false);
   }
 
   watch(
@@ -154,6 +238,7 @@ export function useWsNotify() {
   );
 
   function onSessionAutoEnded(data: any) {
+    if (!alertSettings.value.enabled.session_ended) return;
     ElNotification({
       position: viTri(),
       title: $t('vnetPages.realtime.sessionEndedTitle'),
@@ -167,6 +252,7 @@ export function useWsNotify() {
   }
 
   function onCurfewEnforced(data: any) {
+    if (!alertSettings.value.enabled.curfew) return;
     play('/audio/alarm.mp3');
     ElNotification({
       position: viTri(),
@@ -181,6 +267,7 @@ export function useWsNotify() {
   // Kêu lặp tới khi nhân viên đóng thông báo, tối đa ba lượt (~15 giây): kêu một
   // lần dễ lẫn vào tiếng ồn của quán, mà lỡ lúc này là khách ra khỏi cửa.
   function onUnpaidLeft(data: any) {
+    if (!alertSettings.value.enabled.unpaid_left) return;
     const audio = new Audio('/audio/alarm.mp3');
     audio.volume = 0.5;
     let luot = 1;
@@ -218,6 +305,9 @@ export function useWsNotify() {
     wsStore.on('session:auto-ended', onSessionAutoEnded);
     wsStore.on('curfew:enforced', onCurfewEnforced);
     wsStore.on('order:unpaid-left', onUnpaidLeft);
+    wsStore.on('order:updated', onDonDoi);
+    wsStore.on('orders:changed', onDonDoi);
+    wsStore.on('settings:changed', onCaiDatDoi);
     dangMo = true;
     kiemNgay();
   });
@@ -227,9 +317,12 @@ export function useWsNotify() {
     wsStore.off('session:auto-ended', onSessionAutoEnded);
     wsStore.off('curfew:enforced', onCurfewEnforced);
     wsStore.off('order:unpaid-left', onUnpaidLeft);
+    wsStore.off('order:updated', onDonDoi);
+    wsStore.off('orders:changed', onDonDoi);
+    wsStore.off('settings:changed', onCaiDatDoi);
     dangMo = false;
-    if (nhacTimer) clearTimeout(nhacTimer);
-    nhacTimer = null;
+    huyHen();
+    if (donDoiTimer) clearTimeout(donDoiTimer);
     dongNhac();
   });
 }
