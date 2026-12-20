@@ -9,6 +9,7 @@ import (
 
 	"github.com/vnet/core/internal/model"
 	"github.com/vnet/core/pkg/pagination"
+	"golang.org/x/net/publicsuffix"
 	"gorm.io/gorm"
 )
 
@@ -71,6 +72,15 @@ func normalizeDomain(p string) string {
 	return strings.Trim(d, ".")
 }
 
+var errDuoiChung = errors.New("đây là đuôi chung của rất nhiều trang (như com.vn): chặn nó là chặn tất cả các trang đó")
+
+// laDuoiChung: "com.vn", "edu.vn", "co.uk"… Máy trạm chặn cả tên con, nên một luật như vậy chặn mọi trang mang đuôi đó.
+// Đuôi do công ty đặt ra cho khách của họ (blogspot.com, github.io) thì vẫn chặn được.
+func laDuoiChung(d string) bool {
+	duoi, icann := publicsuffix.PublicSuffix(d)
+	return icann && duoi == d
+}
+
 func (s *WebsiteBlockService) CreateRule(req *CreateRuleRequest, actorID string) (*model.WebsiteBlockingRule, error) {
 	pattern := normalizeDomain(req.Pattern)
 	if pattern == "" || !strings.Contains(pattern, ".") {
@@ -81,6 +91,9 @@ func (s *WebsiteBlockService) CreateRule(req *CreateRuleRequest, actorID string)
 	// PostgreSQL lọt nguyên văn ra màn hình.
 	if len(pattern) > 500 {
 		return nil, errors.New("tên miền quá dài (tối đa 500 ký tự)")
+	}
+	if laDuoiChung(pattern) {
+		return nil, errDuoiChung
 	}
 
 	ruleType := req.RuleType
@@ -140,6 +153,9 @@ func (s *WebsiteBlockService) UpdateRule(id string, req *UpdateRuleRequest, acto
 		}
 		if len(p) > 500 {
 			return nil, errors.New("tên miền quá dài (tối đa 500 ký tự)")
+		}
+		if laDuoiChung(p) {
+			return nil, errDuoiChung
 		}
 		updates["pattern"] = p
 	}
@@ -545,8 +561,8 @@ func clockHHMM(s string) string {
 // --- vi phạm ---------------------------------------------------------------
 
 type ReportViolationRequest struct {
-	Domain      string `json:"domain" binding:"required"`
-	URL         string `json:"url"`
+	Domain string `json:"domain" binding:"required"`
+	// Máy trạm bản cũ còn gửi "url" (địa chỉ đầy đủ). Không nhận trường đó nữa: chỉ giữ tên miền, như lịch sử web.
 	ProcessName string `json:"process_name"`
 }
 
@@ -565,15 +581,15 @@ func (s *WebsiteBlockService) ReportViolation(machineCode string, req *ReportVio
 	v := model.WebsiteBlockingViolation{
 		MachineID:   machine.ID,
 		Domain:      domain,
-		URL:         req.URL,
 		ProcessName: req.ProcessName,
 		BlockedAt:   time.Now(),
 	}
 	// Gắn luật nào đã chặn, nếu tìm được — báo cáo "chặn vì luật nào" hữu ích
 	// hơn nhiều so với chỉ một tên miền.
+	// Luật chặn cả tên con, nên tên bị chặn có thể là con của pattern; luật cụ thể nhất đứng đầu.
 	var rule model.WebsiteBlockingRule
-	if err := s.db.Where("pattern = ? AND rule_type = ?", domain, RuleTypeBlock).
-		First(&rule).Error; err == nil {
+	if err := s.db.Where("(? = pattern OR ? LIKE '%.' || pattern) AND rule_type = ?", domain, domain, RuleTypeBlock).
+		Order("length(pattern) desc").First(&rule).Error; err == nil {
 		v.RuleID = &rule.ID
 	}
 	return s.db.Create(&v).Error
