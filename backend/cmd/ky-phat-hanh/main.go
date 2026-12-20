@@ -165,7 +165,7 @@ func buildPackage(tag, version, work string, in *bufio.Reader) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if got := remoteCommit(remote); got != local {
+	if got := remoteCommit(remote, "refs/tags/"+tag); got != local {
 		return "", fmt.Errorf("tag %s trên GitHub trỏ tới %q, trên máy này là %s", tag, got, local)
 	}
 	log, err := output("git", "log", "-5", "--format=  %h %ad %an: %s", "--date=format:%d/%m %H:%M", local)
@@ -193,17 +193,19 @@ func buildPackage(tag, version, work string, in *bufio.Reader) (string, error) {
 	return pkg, zipExe(filepath.Join(out, serverupdate.ExeName), pkg)
 }
 
-// remoteCommit đọc kết quả ls-remote: tag có chú thích thì dòng "^{}" mới là commit.
-func remoteCommit(lsRemote string) string {
+// remoteCommit đọc kết quả ls-remote: tag có chú thích thì dòng "^{}" mới là commit. ls-remote khớp theo ĐUÔI tên
+// (một nhánh tên "refs/tags/server-1.1.36" cũng lọt), nên chỉ nhận đúng tên ref.
+func remoteCommit(lsRemote, ref string) string {
 	var plain, peeled string
 	for _, l := range strings.Split(lsRemote, "\n") {
 		f := strings.Fields(l)
 		if len(f) != 2 {
 			continue
 		}
-		if strings.HasSuffix(f[1], "^{}") {
+		switch f[1] {
+		case ref + "^{}":
 			peeled = f[0]
-		} else {
+		case ref:
 			plain = f[0]
 		}
 	}

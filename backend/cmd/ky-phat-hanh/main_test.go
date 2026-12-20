@@ -37,9 +37,13 @@ func TestTagNotes(t *testing.T) {
 }
 
 func TestRemoteCommit(t *testing.T) {
-	assert.Equal(t, "bbb", remoteCommit("aaa\trefs/tags/server-1.1.36\nbbb\trefs/tags/server-1.1.36^{}\n"))
-	assert.Equal(t, "aaa", remoteCommit("aaa\trefs/tags/server-1.1.36\n"))
-	assert.Equal(t, "", remoteCommit(""))
+	const ref = "refs/tags/server-1.1.36"
+	assert.Equal(t, "bbb", remoteCommit("aaa\t"+ref+"\nbbb\t"+ref+"^{}\n", ref))
+	assert.Equal(t, "aaa", remoteCommit("aaa\t"+ref+"\n", ref))
+	assert.Equal(t, "", remoteCommit("", ref))
+	la := "xxx\trefs/heads/" + ref + "\nyyy\trefs/heads/" + ref + "^{}\n"
+	assert.Equal(t, "aaa", remoteCommit("aaa\t"+ref+"\n"+la, ref), "nhánh đặt tên giống tag không được tính")
+	assert.Equal(t, "", remoteCommit(la, ref))
 }
 
 func TestInspectPackage_TuChoiZipLa(t *testing.T) {
