@@ -1386,7 +1386,7 @@ Menu cũng lọc theo mã: trang nào vai trò không có mã `….view` tương
 
 | Vai trò | Mã | Ý định |
 |---|---|---|
-| **owner** — Chủ | `*` và cả 140 mã | Toàn quyền. `*` bỏ qua mọi lần kiểm |
+| **owner** — Chủ | `*` và cả 147 mã | Toàn quyền. `*` bỏ qua mọi lần kiểm |
 | **manager** — Quản lý | 123 mã: tất cả **trừ** `*`, `client.admin`, nhóm `system` và nhóm `backoffice` | Lo toàn bộ việc kinh doanh hằng ngày — giá, khuyến mãi, sản phẩm, báo cáo, điều khiển màn hình máy, game, cập nhật máy khách — nhưng không chạm back-office |
 | **staff** — Nhân viên | 53 mã, xem cột *Nhân viên có* ở bảng dưới | **Vận hành** quầy chứ không **cấu hình**: xem được hầu hết mọi thứ, mở/trả/chuyển máy, nạp tiền, bán gói, nhận đặt chỗ, làm đơn và thu tiền, kiểm kê, mở/đóng/bàn giao ca — nhưng không đổi giá, không sửa khuyến mãi, không xoá dữ liệu nền |
 
