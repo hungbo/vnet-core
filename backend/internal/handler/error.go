@@ -31,6 +31,8 @@ var constraintMessages = map[string]string{
 	"uni_permissions_code":           "Mã quyền đã tồn tại",
 	"uni_stores_code":                "Mã cửa hàng đã tồn tại",
 	"idx_orders_order_code":          "Mã đơn hàng đã tồn tại",
+	"idx_gear_types_name":            "Tên loại gear đã tồn tại",
+	"idx_gear_items_code":            "Mã món gear đã tồn tại",
 }
 
 var validationFieldLabels = map[string]string{

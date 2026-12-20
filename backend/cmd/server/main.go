@@ -117,6 +117,7 @@ func main() {
 		&model.IdempotencyKey{},
 		&model.Game{}, &model.GamePublish{}, &model.GameLaunch{},
 		&model.QRRequest{}, &model.BankNotification{},
+		&model.GearType{}, &model.GearItem{}, &model.GearRental{},
 	); err != nil {
 		log.Fatalf("Failed to run migrations: %v", err)
 	}
@@ -136,6 +137,9 @@ func main() {
 
 	if err := service.ChuyenQuyenTrangThaiDon(db); err != nil {
 		log.Printf("chuyển quyền orders.status sang orders.confirm/orders.cancel: %v", err)
+	}
+	if err := service.ThemQuyenGear(db); err != nil {
+		log.Printf("thêm quyền của trang Thuê gear: %v", err)
 	}
 
 	wsHub := hub.New(cfg.Server.AllowedOrigins)

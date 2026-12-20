@@ -300,6 +300,24 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				machineAssets.DELETE("/:id", middleware.PermissionRequired("machine_assets.delete"), h.Machine.DeleteAsset)
 			}
 
+			// Cho thuê gear. Thu tiền đi qua /orders/:id/pay như mọi đơn khác (orders.pay).
+			gear := protected.Group("/gear", middleware.StaffOnly())
+			{
+				gear.GET("/types", middleware.PermissionRequired("gear.view"), h.Gear.ListTypes)
+				gear.POST("/types", middleware.PermissionRequired("gear.manage"), h.Gear.CreateType)
+				gear.PUT("/types/:id", middleware.PermissionRequired("gear.manage"), h.Gear.UpdateType)
+				gear.DELETE("/types/:id", middleware.PermissionRequired("gear.manage"), h.Gear.DeleteType)
+				gear.GET("/items", middleware.PermissionRequired("gear.view"), h.Gear.ListItems)
+				gear.POST("/items", middleware.PermissionRequired("gear.manage"), h.Gear.CreateItems)
+				gear.PUT("/items/:id", middleware.PermissionRequired("gear.manage"), h.Gear.UpdateItem)
+				gear.DELETE("/items/:id", middleware.PermissionRequired("gear.manage"), h.Gear.DeleteItem)
+				gear.GET("/rentals", middleware.PermissionRequired("gear.view"), h.Gear.ListRentals)
+				gear.GET("/rentals/:id", middleware.PermissionRequired("gear.view"), h.Gear.GetRental)
+				gear.POST("/rentals", middleware.PermissionRequired("gear.rent"), h.Gear.Handover)
+				gear.POST("/rentals/:id/return", middleware.PermissionRequired("gear.rent"), h.Gear.Return)
+				gear.POST("/rentals/:id/cancel", middleware.PermissionRequired("gear.rent"), h.Gear.Cancel)
+			}
+
 			sessions := protected.Group("/sessions")
 			{
 				sessions.GET("/me", h.Session.GetMySession)

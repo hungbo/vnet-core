@@ -305,6 +305,16 @@ func (s *ProductService) Update(id string, req *UpdateProductRequest) (*ProductR
 		return nil, err
 	}
 
+	// Sản phẩm do trang Thuê gear lập chỉ để đơn hàng trỏ vào. Bật bán là nó hiện trong thực đơn máy
+	// trạm và khách tự gọi được một món không ai giao.
+	if req.IsActive != nil && *req.IsActive && !product.IsActive {
+		if laGear, err := laSanPhamGear(s.db, &product); err != nil {
+			return nil, err
+		} else if laGear {
+			return nil, errors.New("sản phẩm này thuộc trang Thuê gear, không bật bán được")
+		}
+	}
+
 	updates := map[string]interface{}{}
 	if req.CategoryID != nil {
 		// Bỏ danh mục của một sản phẩm là thao tác hợp lệ: ghi NULL, không ghi "".
@@ -439,6 +449,7 @@ func (s *ProductService) Delete(id string) error {
 		{Bang: &model.InventoryCount{}, Cot: "product_id", Nhan: "dòng kiểm kê"},
 		{Bang: &model.ProductIngredient{}, Cot: "ingredient_id", Nhan: "công thức của sản phẩm khác đang dùng món này làm nguyên liệu"},
 		{Bang: &model.Combo{}, Cot: "gift_product_id", Nhan: "combo đang tặng kèm món này", GoiY: "hãy đổi món tặng của combo trước"},
+		{Bang: &model.GearType{}, Cot: "product_id", Nhan: "loại gear cho thuê dùng sản phẩm này", GoiY: "hãy xoá loại đó ở trang Thuê gear"},
 	}, "hãy tắt bán (bỏ đang bán) thay vì xoá"); err != nil {
 		return err
 	}

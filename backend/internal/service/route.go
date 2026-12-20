@@ -150,6 +150,12 @@ func (s *RouteService) GetUserRoutes(permissions []string) UserRoutesResponse {
 			Meta:      RouteMeta{Title: "vnet_products", I18nKey: "route.vnet_products", RequiredPermission: "products.view"},
 		},
 		{
+			Name:      "vnet_gear",
+			Path:      "/vnet/gear",
+			Component: "view.vnet_gear",
+			Meta:      RouteMeta{Title: "vnet_gear", I18nKey: "route.vnet_gear", RequiredPermission: "gear.view"},
+		},
+		{
 			Name:      "vnet_categories",
 			Path:      "/vnet/categories",
 			Component: "view.vnet_categories",

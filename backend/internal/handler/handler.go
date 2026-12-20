@@ -22,6 +22,7 @@ type Handlers struct {
 	Category          *CategoryHandler
 	Product           *ProductHandler
 	Order             *OrderHandler
+	Gear              *GearHandler
 	Printer           *PrinterHandler
 	Receipt           *ReceiptHandler
 	InventoryCount    *InventoryCountHandler
@@ -90,6 +91,7 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 		Category:          NewCategoryHandler(service.NewCategoryService(db, auditSvc)),
 		Product:           NewProductHandler(service.NewProductService(db, auditSvc).WithHub(wsHub)),
 		Order:             NewOrderHandler(orderSvc),
+		Gear:              NewGearHandler(service.NewGearService(db, auditSvc, orderSvc).WithHub(wsHub)),
 		Printer:           NewPrinterHandler(service.NewPrinterService(db, auditSvc)),
 		Receipt:           NewReceiptHandler(service.NewReceiptService(db, auditSvc)),
 		InventoryCount:    NewInventoryCountHandler(service.NewInventoryCountService(db, auditSvc).WithHub(wsHub)),

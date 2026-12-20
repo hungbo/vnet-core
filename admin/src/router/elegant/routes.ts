@@ -756,6 +756,15 @@ export const generatedRoutes = [
         }
       },
       {
+        name: 'vnet_gear',
+        path: '/vnet/gear',
+        component: 'view.vnet_gear',
+        meta: {
+          title: 'vnet_gear',
+          i18nKey: 'route.vnet_gear'
+        }
+      },
+      {
         name: 'vnet_hardware',
         path: '/vnet/hardware',
         component: 'view.vnet_hardware',

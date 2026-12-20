@@ -81,6 +81,13 @@ func expectDonTheoKhach(mock sqlmock.Sqlmock, memberID, machineID string) {
 		WillReturnResult(sqlmock.NewResult(0, 1))
 }
 
+// expectGearTheoKhach: cùng lúc đó lượt thuê gear đang mở cũng đi theo sang máy mới.
+func expectGearTheoKhach(mock sqlmock.Sqlmock, memberID, machineID string) {
+	mock.ExpectExec(`UPDATE "gear_rentals" SET "left_at"=\$1,"machine_id"=\$2,"updated_at"=\$3 WHERE member_id = \$4 AND status = \$5`).
+		WithArgs(nil, machineID, anyTime{}, memberID, model.GearRentalActive).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+}
+
 func TestDonTheoKhach(t *testing.T) {
 	db, mock := newMockDB(t)
 	// Ngoài giao dịch thì GORM tự bọc lệnh UPDATE trong một giao dịch riêng.

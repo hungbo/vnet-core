@@ -756,6 +756,10 @@ func (s *SessionService) StartSession(req *StartRequest) (*SessionDetail, error)
 		tx.Rollback()
 		return nil, err
 	}
+	if err := gearTheoKhach(tx, member.ID, machine.ID); err != nil {
+		tx.Rollback()
+		return nil, err
+	}
 
 	if err := tx.Commit().Error; err != nil {
 		return nil, err
@@ -1311,6 +1315,8 @@ func (s *SessionService) endSessionAtOpt(id string, now time.Time, baoDonMo stri
 		s.hub.Changed("sessions", map[string]interface{}{"id": session.ID, "reason": "ended"})
 		if baoDonMo != "" {
 			baoDonMoKhiRoiMay(s.db, s.hub, session.ID, memberID, &machine, baoDonMo)
+			ghiGearRoiMay(s.db, memberID, now)
+			baoGearChuaTra(s.db, s.hub, session.ID, memberID, &machine, baoDonMo)
 		}
 	}
 

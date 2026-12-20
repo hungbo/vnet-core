@@ -584,6 +584,7 @@ func (s *MachineService) Delete(id string) error {
 		{Bang: &model.Order{}, Cot: "machine_id", Nhan: "đơn hàng"},
 		{Bang: &model.MachineBooking{}, Cot: "machine_id", Nhan: "lịch đặt máy"},
 		{Bang: &model.ServiceFeedback{}, Cot: "machine_id", Nhan: "đánh giá dịch vụ"},
+		{Bang: &model.GearRental{}, Cot: "machine_id", Nhan: "lượt thuê gear"},
 	}, "hãy tắt hoạt động máy thay vì xoá"); err != nil {
 		return err
 	}

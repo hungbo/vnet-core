@@ -141,6 +141,8 @@ func TestMachineService_Delete_Success(t *testing.T) {
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectQuery(`SELECT count\(\*\) FROM "service_feedbacks"`).
 		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT count\(\*\) FROM "gear_rentals" WHERE machine_id = \$1`).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
 	mock.ExpectBegin()
 	// Tài sản gắn máy là con sở hữu, xoá theo trong cùng transaction.
 	mock.ExpectExec(`UPDATE "machine_assets" SET`).

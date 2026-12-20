@@ -547,6 +547,7 @@ func (s *MemberService) Delete(id string) error {
 		{Bang: &model.Order{}, Cot: "member_id", Nhan: "đơn hàng"},
 		{Bang: &model.ComboPurchase{}, Cot: "member_id", Nhan: "lượt mua combo"},
 		{Bang: &model.MachineBooking{}, Cot: "member_id", Nhan: "lịch đặt máy"},
+		{Bang: &model.GearRental{}, Cot: "member_id", Nhan: "lượt thuê gear"},
 	}, "hãy khoá tài khoản thay vì xoá — lịch sử tiêu dùng và số dư phải giữ lại"); err != nil {
 		return err
 	}

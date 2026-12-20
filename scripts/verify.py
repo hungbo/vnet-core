@@ -4163,6 +4163,308 @@ def phase_restore(t: str, ids: dict) -> None:
 
 # --------------------------------------------------------------------------- #
 
+def flow_gear(t: str, ids: dict, tokens: dict) -> None:
+    """Cho thuê gear: danh mục, giao, nhận lại, huỷ, tiền, quyền, và báo quầy khi khách rời máy.
+
+    Tiền gear đi thành đơn hàng thường, nên phần lớn phép kiểm ở đây soi xem đơn, sổ ví, ca và báo
+    cáo có cùng kể một con số không — unit test dùng SQL giả không thấy được chuyện đó.
+    """
+    area = "35. Thuê gear"
+    staff = tokens.get("staff", "")
+    g = f"KT{int(time.time()) % 100000}"  # tên riêng cho mỗi lần chạy
+    for sid in sql("select id from machine_sessions where is_active").split():
+        call("POST", f"/api/sessions/{sid}/end", token=t)
+    sql("update machines set status = 'available' where deleted_at is null")
+
+    # --- danh mục ---------------------------------------------------------------
+    def tao_loai(ten, cach, gia, den):
+        st, res = call("POST", "/api/gear/types",
+                       {"name": f"{g} {ten}", "category": "headset", "price_mode": cach,
+                        "price": gia, "replacement_value": den}, t)
+        return st, (data_of(res) or {})
+
+    st, luot_type = tao_loai("Tai nghe", "per_use", 10000, 500000)
+    expect(area, "tạo loại tính theo lượt", st == 201, detail_bad=f"HTTP {st}")
+    st, gio_type = tao_loai("Tay cầm", "per_hour", 20000, 300000)
+    expect(area, "tạo loại tính theo giờ", st == 201, detail_bad=f"HTTP {st}")
+    if not (luot_type.get("id") and gio_type.get("id")):
+        return
+    st, _ = tao_loai("Tai nghe", "per_use", 1, 1)
+    expect(area, "trùng tên loại bị từ chối", st == 400, detail_bad=f"HTTP {st}")
+
+    an = sql(f"select is_active::text || ' ' || is_retail::text || ' ' || name from products where id = '{luot_type['product_id']}'")
+    expect(area, "sản phẩm đi kèm ngưng bán và không bán lẻ", an == f"false false Thuê {g} Tai nghe", an, an)
+    st, _ = call("PUT", f"/api/products/{luot_type['product_id']}", {"is_active": True}, t)
+    expect(area, "không bật bán được sản phẩm của gear", st == 400, detail_bad=f"HTTP {st}")
+    st, _ = call("DELETE", f"/api/products/{luot_type['product_id']}", token=t)
+    expect(area, "không xoá được sản phẩm của gear", st == 409, detail_bad=f"HTTP {st}")
+
+    st, res = call("POST", "/api/gear/items",
+                   {"type_id": luot_type["id"], "codes": [f"{g}-a1", f"{g}-A2", "", f" {g}-a3 "]}, t)
+    mon = {i["code"]: i["id"] for i in (data_of(res) or [])}
+    expect(area, "thêm nhiều món một lần, mã viết hoa", sorted(mon) == [f"{g}-A1", f"{g}-A2", f"{g}-A3"],
+           detail_bad=f"HTTP {st} {list(mon)}")
+    st, res = call("POST", "/api/gear/items", {"type_id": luot_type["id"], "codes": [f"{g}-B9", f"{g}-A1"]}, t)
+    expect(area, "một mã trùng thì không món nào được thêm",
+           st == 400 and sql(f"select count(*) from gear_items where code = '{g}-B9'") == "0", detail_bad=f"HTTP {st}")
+    st, res = call("POST", "/api/gear/items", {"type_id": gio_type["id"], "codes": [f"{g}-H1", f"{g}-H2"]}, t)
+    mon.update({i["code"]: i["id"] for i in (data_of(res) or [])})
+
+    # --- khách và máy -------------------------------------------------------------
+    def tao_khach(ten, **them):
+        _, r = call("POST", "/api/members", {"username": f"{g.lower()}_{ten}", "password": "test1234", **them}, t)
+        mid = (data_of(r) or {}).get("id", "")
+        sql(f"update members set balance = 500000 where id = '{mid}'")
+        return mid
+
+    khach = tao_khach("a", full_name="Khách Gear")
+    an_danh = tao_khach("b")
+    m1, m2 = ids["machine1"], ids["machine2"]
+
+    def mo_may(may, hv):
+        s, r = call("POST", "/api/sessions/start", {"machine_id": may, "member_id": hv}, t)
+        return (data_of(r) or {}).get("id", "")
+
+    def giao(ma, hv, token=t, **them):
+        s, r = call("POST", "/api/gear/rentals", {"item_id": mon[ma], "member_id": hv, **them}, token)
+        return s, (data_of(r) or {}), r.get("message", "")
+
+    def nhan(rid, token=t, **body):
+        s, r = call("POST", f"/api/gear/rentals/{rid}/return", {"condition": "good", **body}, token)
+        return s, (data_of(r) or {}), r.get("message", "")
+
+    # --- theo lượt: đơn có ngay lúc giao --------------------------------------------
+    def no_cua_may(may):
+        d = next((x for x in (data_of(call("GET", "/api/machines/open-orders", token=t)[1]) or []) if x["machine_id"] == may), {})
+        return d.get("unpaid_count", 0), d.get("amount", 0)
+
+    phien = mo_may(m1, khach)
+    no_truoc = no_cua_may(m1)
+    st, r1, msg = giao(f"{g}-A1", khach, staff)
+    don = sql(f"select status || ' ' || order_type || ' ' || final_amount || ' ' || coalesce(machine_id::text, '') "
+              f"from orders where id = '{r1.get('handover_order_id')}'")
+    expect(area, "nhân viên quầy giao được, đơn tiền lượt chờ thu ngay",
+           st == 201 and don == f"confirmed product 10000 {m1}", don, f"HTTP {st} {msg} đơn={don!r}")
+    expect(area, "lượt thuê gắn đúng máy khách đang ngồi", r1.get("machine_code") == "KT-01",
+           detail_bad=f"machine_code={r1.get('machine_code')!r}")
+    expect(area, "đơn tiền gear không nằm ở trạng thái chờ duyệt (chuông quầy kêu liên tục)",
+           sql(f"select count(*) from orders where status = 'pending' and member_id = '{khach}'") == "0")
+    no_sau = no_cua_may(m1)
+    expect(area, "máy khách đang ngồi hiện là còn nợ", (no_sau[0] - no_truoc[0], no_sau[1] - no_truoc[1]) == (1, 10000),
+           detail_bad=f"{no_truoc} → {no_sau}")
+
+    st, _, msg = giao(f"{g}-A1", khach)
+    expect(area, "món đang cho thuê thì không giao lần nữa", st == 400, msg, f"HTTP {st}")
+    st, res = call("PUT", f"/api/gear/items/{mon[f'{g}-A1']}",
+                   {"type_id": luot_type["id"], "code": f"{g}-A1", "status": "broken"}, t)
+    expect(area, "món đang cho thuê thì không đổi tình trạng tay được", st == 400, detail_bad=f"HTTP {st}")
+
+    # --- giao trùng --------------------------------------------------------------------
+    ma = parallel_post("/api/gear/rentals", {"item_id": mon[f"{g}-A2"], "member_id": khach}, t, 6)
+    expect(area, "sáu người cùng giao một món: đúng một người được",
+           sorted(ma).count(201) == 1 and sql(f"select count(*) from gear_rentals where item_id = '{mon[f'{g}-A2']}'") == "1",
+           str(sorted(ma)), str(sorted(ma)))
+    expect(area, "giao trùng không để lại đơn thừa",
+           sql(f"select count(*) from orders where member_id = '{khach}'") == "2",
+           detail_bad=sql(f"select count(*) from orders where member_id = '{khach}'"))
+    khoa = f"{g}-khoa-giao"
+    ma = parallel_post("/api/gear/rentals", {"item_id": mon[f"{g}-A3"], "member_id": khach, "idempotency_key": khoa}, t, 4)
+    expect(area, "bấm đúp nút Giao chỉ ra một lượt, một đơn",
+           ma.count(201) == 1 and sql(f"select count(*) from orders where member_id = '{khach}'") == "3", str(sorted(ma)), str(sorted(ma)))
+
+    # --- theo giờ: tiền tính lúc nhận lại, giá chụp lúc giao -----------------------------
+    st, h1, msg = giao(f"{g}-H1", khach)
+    expect(area, "theo giờ: lúc giao chưa có đơn", st == 201 and not h1.get("handover_order_id"), detail_bad=msg)
+    call("PUT", f"/api/gear/types/{gio_type['id']}",
+         {"name": f"{g} Tay cầm", "category": "gamepad", "price_mode": "per_hour", "price": 99000, "replacement_value": 1}, t)
+    expect(area, "đổi giá thì sản phẩm đi kèm đổi theo",
+           sql(f"select price from products where id = '{gio_type['product_id']}'") == "99000")
+    sql(f"update gear_rentals set started_at = now() - interval '31 minutes' where id = '{h1.get('id')}'")
+    st, res = call("GET", f"/api/gear/rentals/{h1.get('id')}", token=staff)
+    expect(area, "tiền tạm tính dùng giá cũ, 31 phút ra một giờ", (data_of(res) or {}).get("fee_now") == 20000,
+           "20.000₫", f"fee_now={(data_of(res) or {}).get('fee_now')}")
+
+    ma = parallel_post(f"/api/gear/rentals/{h1.get('id')}/return", {"condition": "good"}, staff, 4)
+    don = sql(f"select o.status || ' ' || o.final_amount || ' ' || i.product_name || ' ' || i.status from gear_rentals r "
+              f"join orders o on o.id = r.return_order_id join order_items i on i.order_id = o.id where r.id = '{h1.get('id')}'")
+    expect(area, "bấm Nhận lại bốn lần cùng lúc: một đơn, giá lúc giao",
+           ma.count(200) == 1 and don == f"confirmed 20000 Thuê {g} Tay cầm served", don, f"{sorted(ma)} {don!r}")
+
+    st, h2, _ = giao(f"{g}-H1", khach)
+    expect(area, "trả rồi thì giao lại được, tính giá mới", st == 201 and h2.get("price") == 99000, detail_bad=f"HTTP {st} {h2.get('price')}")
+    sql(f"update gear_rentals set started_at = now() - interval '10 minutes' where id = '{h2.get('id')}'")
+    st, h2, _ = nhan(h2.get("id"))
+    expect(area, "10 phút tính tiền nửa giờ", h2.get("rental_fee") == 49500, "49.500₫", f"{h2.get('rental_fee')}")
+
+    # --- thu tiền ba cách, báo cáo và ca phải khớp -----------------------------------------
+    call("POST", "/api/shifts/open", {"opening_balance": 100000}, t)
+    ca = sql("select id from shifts where status = 'open' limit 1")
+    truoc = data_of(call("GET", f"/api/reports?member_id={khach}", token=t)[1]) or {}
+    don_ids = sql(f"select string_agg(id::text, ',' order by final_amount, created_at) from orders where member_id = '{khach}' and status = 'confirmed'").split(",")
+    tien = [int(x) for x in sql(f"select string_agg(final_amount::text, ',' order by final_amount, created_at) from orders where member_id = '{khach}' and status = 'confirmed'").split(",")]
+    cach = ["cash", "balance", "transfer", "cash", "cash"]
+    vi = int(sql(f"select balance from members where id = '{khach}'") or 0)
+    ma = [call("POST", f"/api/orders/{o}/pay", {"payment_method": c, "amount": a}, staff)[0] for o, a, c in zip(don_ids, tien, cach)]
+    expect(area, "thu tiền các đơn gear bằng tiền mặt, số dư, chuyển khoản", ma == [200] * 5, str(tien), f"{ma} {tien}")
+    tu_vi = sum(a for a, c in zip(tien, cach) if c == "balance")
+    expect(area, "trả bằng số dư thì trừ đúng ví", vi - int(sql(f"select balance from members where id = '{khach}'") or 0) == tu_vi)
+    sau = data_of(call("GET", f"/api/reports?member_id={khach}", token=t)[1]) or {}
+    ban = (sau.get("totals") or {}).get("sales", 0) - (truoc.get("totals") or {}).get("sales", 0)
+    vao = (sau.get("totals") or {}).get("money_in", 0) - (truoc.get("totals") or {}).get("money_in", 0)
+    expect(area, "Báo cáo cộng đủ tiền gear, phần trả bằng số dư không tính hai lần",
+           ban == sum(tien) and vao == sum(tien) - tu_vi, f"bán {ban}, vào {vao}", f"bán {ban}, vào {vao}, đơn {tien}")
+    mon_bc = {x["label"]: x for x in ((data_of(call("GET", f"/api/reports?member_id={khach}&group_by=product", token=t)[1]) or {}).get("rows") or [])}
+    expect(area, "Báo cáo theo món ra doanh thu từng loại gear",
+           (mon_bc.get(f"Thuê {g} Tai nghe") or {}).get("sales") == 30000 and (mon_bc.get(f"Thuê {g} Tay cầm") or {}).get("sales") == 69500,
+           detail_bad=str({k: v.get("sales") for k, v in mon_bc.items()}))
+    if ca:
+        mat = sum(a for a, c in zip(tien, cach) if c == "cash")
+        st, res = call("POST", f"/api/shifts/{ca}/close", {"closing_balance": 100000 + mat}, t)
+        expect(area, "đóng ca: tiền mặt gear nằm trong tiền dự kiến, két không lệch",
+               (data_of(res) or {}).get("discrepancy") == 0, f"tiền mặt {mat}", f"HTTP {st} lệch {(data_of(res) or {}).get('discrepancy')}")
+
+    # --- hỏng, mất, giảm tiền -----------------------------------------------------------------
+    rid = {ma_: sql(f"select id from gear_rentals where item_id = '{mon[ma_]}' and status = 'active'") for ma_ in (f"{g}-A1", f"{g}-A2", f"{g}-A3")}
+    st, _, msg = nhan(rid[f"{g}-A1"], staff, condition="broken", damage_fee=0, note="thử")
+    expect(area, "nhân viên không tự miễn được tiền đền", st == 403, msg, f"HTTP {st}")
+    st, _, msg = nhan(rid[f"{g}-A1"], t, condition="broken", damage_fee=200000)
+    expect(area, "giảm tiền mà không ghi lý do thì bị từ chối", st == 400, msg, f"HTTP {st}")
+    st, r, _ = nhan(rid[f"{g}-A1"], tokens.get("manager", ""), condition="broken", damage_fee=200000, note="đứt dây, sửa được")
+    expect(area, "quản lý giảm được tiền đền, phần giảm được ghi lại",
+           st == 200 and (r.get("damage_fee"), r.get("discount"), r.get("unpaid")) == (200000, 300000, 200000),
+           detail_bad=f"HTTP {st} {r.get('damage_fee')} {r.get('discount')} {r.get('unpaid')}")
+    st, _, msg = giao(f"{g}-A1", khach)
+    expect(area, "món hỏng thì không giao được nữa", st == 400, msg, f"HTTP {st}")
+    st, r, _ = nhan(rid[f"{g}-A2"], staff, condition="lost")
+    dong = sql(f"select product_name || ' ' || subtotal from order_items where order_id = '{r.get('return_order_id')}'")
+    expect(area, "mất thì thu đủ giá đền, dòng đơn là Đền gear", r.get("status") == "lost" and dong == "Đền gear 500000", dong, f"{r.get('status')} {dong!r}")
+    st, _, _ = nhan(rid[f"{g}-A2"])
+    expect(area, "lượt đã xong thì không nhận lại lần hai", st == 400, detail_bad=f"HTTP {st}")
+    den = r.get("return_order_id")
+    st, _ = call("POST", f"/api/orders/{den}/status", {"status": "cancelled"}, staff)
+    expect(area, "nhân viên không huỷ được đơn tiền gear ở trang Đơn hàng", st == 403, detail_bad=f"HTTP {st}")
+    st, _ = call("POST", f"/api/orders/{den}/status", {"status": "cancelled"}, tokens.get("manager", ""))
+    tong = (data_of(call("GET", f"/api/gear/rentals?item_id={mon[f'{g}-A2']}", token=t)[1]) or {}).get("totals") or {}
+    expect(area, "quản lý huỷ đơn đền thì lịch sử không cộng khoản đó",
+           st == 200 and tong.get("damage_fee") == 0 and tong.get("rental_fee") == 10000, detail_bad=f"HTTP {st} {tong}")
+
+    # --- huỷ giao nhầm ----------------------------------------------------------------------------
+    st, _ = call("POST", f"/api/gear/rentals/{rid[f'{g}-A3']}/cancel", {"reason": "giao nhầm"}, staff)
+    expect(area, "đã thu tiền thì không huỷ lượt được", st == 400, detail_bad=f"HTTP {st}")
+    nhan(rid[f"{g}-A3"])
+    st, r, _ = giao(f"{g}-A3", khach)
+    st, _ = call("POST", f"/api/gear/rentals/{r.get('id')}/cancel", {"reason": ""}, staff)
+    expect(area, "huỷ phải ghi lý do", st == 400, detail_bad=f"HTTP {st}")
+    st, res = call("POST", f"/api/gear/rentals/{r.get('id')}/cancel", {"reason": "giao nhầm"}, staff)
+    expect(area, "huỷ lượt thì đơn chưa thu bị huỷ theo",
+           st == 200 and sql(f"select status from orders where id = '{r.get('handover_order_id')}'") == "cancelled", detail_bad=f"HTTP {st}")
+    st, r, _ = giao(f"{g}-A3", khach)
+    sql(f"update gear_rentals set started_at = now() - interval '11 minutes' where id = '{r.get('id')}'")
+    st, _ = call("POST", f"/api/gear/rentals/{r.get('id')}/cancel", {"reason": "muộn"}, staff)
+    expect(area, "quá 10 phút thì nhân viên không huỷ được nữa", st == 403, detail_bad=f"HTTP {st}")
+    st, _ = call("POST", f"/api/gear/rentals/{r.get('id')}/cancel", {"reason": "muộn"}, t)
+    expect(area, "người có quyền miễn tiền vẫn huỷ được", st == 200, detail_bad=f"HTTP {st}")
+
+    # --- khách rời máy ------------------------------------------------------------------------------
+    quay = FakeMachine("", t)
+
+    def nghe(giay=2.0):
+        ra, han = [], time.time() + giay
+        while time.time() < han:
+            e = quay.recv(timeout=max(0.1, han - time.time()))
+            if e and e.get("type") == "gear:unreturned-left":
+                ra.append(e["data"])
+        return ra
+
+    st, r, _ = giao(f"{g}-H2", khach)
+    nghe(0.5)
+    st, res = call("POST", f"/api/sessions/{phien}/switch-machine", {"new_machine_id": m2}, t)
+    phien = (data_of(res) or {}).get("id", "")
+    expect(area, "nhân viên đổi máy: không báo động, lượt thuê đi theo sang máy mới",
+           not nghe() and sql(f"select machine_id::text || ' ' || coalesce(left_at::text, '-') from gear_rentals where id = '{r.get('id')}'") == f"{m2} -")
+    call("POST", f"/api/sessions/{phien}/end", token=t)
+    bao = nghe()
+    expect(area, "khách trả máy mà còn giữ gear: quầy được báo đúng một lần",
+           len(bao) == 1 and bao[0].get("machine_code") == "KT-02" and bao[0].get("items") == [f"{g}-H2 {g} Tay cầm"]
+           and bao[0].get("member_name") == "Khách Gear" and bao[0].get("reason") == "ended", str(bao), str(bao))
+    expect(area, "giờ rời máy được ghi", sql(f"select left_at is not null from gear_rentals where id = '{r.get('id')}'") == "t")
+
+    # Nhận lại muộn: chọn tính tới lúc khách rời máy thì quãng chờ không tính tiền.
+    sql(f"update gear_rentals set started_at = now() - interval '100 minutes', left_at = now() - interval '80 minutes' where id = '{r.get('id')}'")
+    st, r, _ = nhan(r.get("id"), staff, use_left_at=True)
+    expect(area, "tính tới lúc khách rời máy: 20 phút chứ không phải 100", r.get("billed_minutes") == 20 and r.get("rental_fee") == 49500,
+           detail_bad=f"{r.get('billed_minutes')} phút {r.get('rental_fee')}")
+
+    phien = mo_may(m1, khach)
+    st, r, _ = giao(f"{g}-H2", khach)
+    st, _, msg = nhan(r.get("id"), use_left_at=True)
+    expect(area, "khách còn ngồi thì không có giờ rời máy để chọn", st == 400, msg, f"HTTP {st}")
+    nhan(r.get("id"))
+    nghe(0.5)
+    call("POST", f"/api/sessions/{phien}/end", token=t)
+    expect(area, "trả gear rồi mới thoát máy thì không báo động", not nghe())
+
+    # Tắt ngang: máy trạm đang nối bỗng mất kết nối, 15 giây sau quầy được báo, chưa phải chờ phiên đóng.
+    phien = mo_may(m1, khach)
+    st, r, _ = giao(f"{g}-H2", khach)
+    may = FakeMachine("KT-01")
+    time.sleep(0.5)
+    may.close()
+    bao = nghe(20)
+    expect(area, "tắt ngang máy: quầy được báo một lần", [b.get("reason") for b in bao] == ["offline"], str(bao), str(bao))
+    expect(area, "mới mất kết nối thì chưa ghi là khách đã rời máy",
+           sql(f"select left_at is null from gear_rentals where id = '{r.get('id')}'") == "t")
+    call("POST", f"/api/sessions/{phien}/end", token=t)
+    expect(area, "phiên đóng sau đó không báo lại lần nữa", not nghe())
+    nhan(r.get("id"))
+    quay.close()
+
+    # --- giao lúc chưa ngồi máy ----------------------------------------------------------------------------
+    st, r, _ = giao(f"{g}-H2", khach)
+    expect(area, "khách có tên thì thuê được khi chưa ngồi máy", st == 201 and not r.get("machine_id"), detail_bad=f"HTTP {st} {r.get('machine_id')}")
+    phien = mo_may(m2, khach)
+    expect(area, "khách đăng nhập sau đó thì lịch sử ghi đúng máy",
+           sql(f"select machine_id from gear_rentals where id = '{r.get('id')}'") == m2)
+    call("POST", f"/api/sessions/{phien}/end", token=t)
+    nhan(r.get("id"))
+    st, _, msg = giao(f"{g}-H2", an_danh)
+    expect(area, "tài khoản không tên, không số điện thoại phải đang ngồi máy", st == 400, msg, f"HTTP {st}")
+    phien = mo_may(m1, an_danh)
+    st, r, _ = giao(f"{g}-H2", an_danh)
+    expect(area, "đang ngồi máy thì thuê được", st == 201, detail_bad=f"HTTP {st}")
+    nhan(r.get("id"))
+    call("POST", f"/api/sessions/{phien}/end", token=t)
+
+    # --- thực đơn máy trạm, lịch sử, quyền --------------------------------------------------------------------
+    tok = (data_of(call("POST", "/api/auth/member-login", {"username": f"{g.lower()}_a", "password": "test1234", "machine_code": "KT-01"})[1]) or {}).get("access_token", "")
+    ten = [p["name"] for p in items_of(call("GET", "/api/products?page_size=500", token=tok)[1])]
+    expect(area, "thực đơn máy trạm không có món gear", bool(ten) and not [x for x in ten if x.startswith("Thuê KT") or x == "Đền gear"], f"{len(ten)} món", str(ten)[:120])
+    don_khach = items_of(call("GET", f"/api/members/{khach}/orders?page_size=100", token=tok)[1])
+    expect(area, "khách thấy đơn tiền gear của mình trên máy trạm",
+           any((i.get("product_name") or "").startswith("Thuê") for o in don_khach for i in (o.get("items") or [])))
+    expect(area, "khách không gọi được API gear", call("GET", "/api/gear/rentals", token=tok)[0] == 403)
+    call("POST", "/api/sessions/me/end", token=tok)
+
+    for ten_loc, q, muon in (("theo hội viên", f"member_id={khach}", f"member_id = '{khach}'"),
+                             ("theo máy", f"machine_id={m2}", f"machine_id = '{m2}'"),
+                             ("theo trạng thái", "status=cancelled", "status = 'cancelled'"),
+                             ("tìm không dấu", f"search={g}%20tay%20cam", f"type_name = '{g} Tay cầm'")):
+        d = data_of(call("GET", f"/api/gear/rentals?{q}&page_size=100", token=staff)[1]) or {}
+        expect(area, f"lịch sử lọc {ten_loc}", d.get("total") == int(sql(f"select count(*) from gear_rentals where {muon}") or -1) and d.get("total", 0) > 0,
+               f"{d.get('total')} lượt", f"{d.get('total')}")
+    st, _ = call("GET", "/api/gear/rentals?member_id=abc", token=t)
+    expect(area, "mã lọc sai trả 400 chứ không lỗi máy chủ", st == 400, detail_bad=f"HTTP {st}")
+
+    for nguoi, mong in (("staff", 403), ("manager", 201)):
+        st, _ = call("POST", "/api/gear/types", {"name": f"{g} {nguoi}", "category": "other", "price_mode": "per_use", "price": 0}, tokens.get(nguoi, ""))
+        expect(area, f"{nguoi} thêm loại gear → {mong}", st == mong, detail_bad=f"HTTP {st}")
+    st, _ = call("DELETE", f"/api/members/{khach}", token=t)
+    expect(area, "hội viên đã thuê gear thì không xoá được", st == 409, detail_bad=f"HTTP {st}")
+    st, _ = call("DELETE", f"/api/gear/types/{luot_type['id']}", token=t)
+    expect(area, "loại đã có lượt thuê thì không xoá được", st == 409, detail_bad=f"HTTP {st}")
+    sql("update machines set status = 'available' where deleted_at is null")
+
+
 def main() -> int:
     print(f"\nKiểm chứng VNET Core — {BASE}\n" + "=" * 78)
 
@@ -4218,6 +4520,7 @@ def main() -> int:
     flow_offline_closes_session(t, ids)
     flow_telemetry(t, ids)
     flow_hardware_retention(t, ids)
+    flow_gear(t, ids, tokens)
     phase_cleanup(t, ids)
     phase_restore(t, ids)
 

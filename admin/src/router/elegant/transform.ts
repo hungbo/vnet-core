@@ -248,6 +248,7 @@ const routeMap: RouteMap = {
   "vnet_error-logs": "/vnet/error-logs",
   "vnet_feedback": "/vnet/feedback",
   "vnet_games": "/vnet/games",
+  "vnet_gear": "/vnet/gear",
   "vnet_hardware": "/vnet/hardware",
   "vnet_inventory-counts": "/vnet/inventory-counts",
   "vnet_machine-assets": "/vnet/machine-assets",

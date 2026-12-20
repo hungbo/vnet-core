@@ -6,6 +6,7 @@ import type { LayoutMode } from '@sa/materials';
 import { useAppStore } from '@/store/modules/app';
 import { useThemeStore } from '@/store/modules/theme';
 import { useWsNotify } from '@/hooks/common/ws-notify';
+import { useGearAlert } from '@/hooks/common/gear-alert';
 import { usePermissionSync } from '@/hooks/common/permission-sync';
 import ChatWidget from '@/components/ChatWidget.vue';
 import GlobalHeader from '../modules/global-header/index.vue';
@@ -27,6 +28,7 @@ const { childLevelMenus, isActiveFirstLevelMenuHasChildren } = setupMixMenuConte
 // Thông báo nổi cho đơn hàng / nạp tiền / phiên tự đóng / giới nghiêm. Gắn vào
 // layout để chạy ở mọi trang, không chỉ trang liên quan.
 useWsNotify();
+useGearAlert();
 // Quyền vừa sửa ở trang Phân quyền: tải lại nút bấm và menu tại chỗ.
 usePermissionSync();
 

@@ -12,7 +12,9 @@ import { useWebSocketStore } from '@/store/modules/ws';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { usePaymentMethods } from '@/hooks/business/payment-methods';
 import { useTransactionTypeLabel } from '@/hooks/business/transaction-types';
+import { useAuth } from '@/hooks/business/auth';
 import { formatAmount } from '@/utils/money';
+import GearHistory from '../../gear/modules/gear-history.vue';
 
 defineOptions({ name: 'MemberDetailDialog' });
 
@@ -20,6 +22,7 @@ const props = defineProps<{ memberId: string | null }>();
 const visible = defineModel<boolean>('visible', { default: false });
 
 const { t: $t } = useI18n();
+const { hasAuth } = useAuth();
 const { paymentLabel } = usePaymentMethods();
 const txTypeLabel = useTransactionTypeLabel();
 const appStore = useAppStore();
@@ -471,6 +474,9 @@ onBeforeUnmount(() => {
               @current-change="fetchDetailOrders"
             />
           </div>
+        </ElTabPane>
+        <ElTabPane v-if="hasAuth('gear.view')" :label="$t('route.vnet_gear')" name="gear" lazy>
+          <GearHistory v-if="detailId" :member-id="detailId" />
         </ElTabPane>
       </ElTabs>
     </ElCard>
