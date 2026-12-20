@@ -66,8 +66,9 @@ type game struct {
 	stop  context.CancelFunc
 	added chan struct{}
 	// snap là tiến độ mới nhất do watchProgress đọc từ thư viện; Progress chỉ đọc nó. quit đóng khi game bị Remove.
-	snap atomic.Pointer[Progress]
-	quit chan struct{}
+	snap  atomic.Pointer[Progress]
+	quit  chan struct{}
+	speed speedMeter
 }
 
 var (
@@ -459,9 +460,12 @@ type Progress struct {
 	Length         int64
 	Complete       bool
 	Peers          int
-	// Received: byte dữ liệu đã nhận qua mạng (P2P, webseed, relay) trong lượt Install đang chạy. Khác BytesCompleted:
-	// việc băm lại tệp đã có trên ổ làm BytesCompleted tăng rất nhanh mà không có byte nào qua mạng. Dùng để đo tốc độ tải.
-	Received int64
+	// BytesPerSec đo trên byte đã nhận qua mạng (P2P, webseed, relay), không đo trên BytesCompleted: việc băm lại tệp đã
+	// có trên ổ làm BytesCompleted tăng rất nhanh mà không có byte nào qua mạng.
+	BytesPerSec int64
+	// Via: bước của lượt tải, hoặc đường đang đưa dữ liệu. Peers chỉ đếm máy nối thẳng, nên tải qua webseed hay relay thì
+	// Peers là 0 dù dữ liệu vẫn về.
+	Via Via
 }
 
 // Progress trả ảnh chụp tiến độ mới nhất của game, không bao giờ chờ thư viện: nó được gọi từ request HTTP (menu game
@@ -514,9 +518,10 @@ func (e *Engine) refreshProgress(gm *game) {
 		Length:         gm.t.Length(),
 		Complete:       gm.t.Complete().Bool(),
 		Peers:          st.ActivePeers,
+		Via:            ViaChecking,
 	}
 	if ws != nil {
-		p.Received = transferFrom(st, ws, rl).Total()
+		p.BytesPerSec, p.Via = gm.speed.sample(time.Now(), transferFrom(st, ws, rl))
 	}
 	gm.snap.Store(&p)
 }

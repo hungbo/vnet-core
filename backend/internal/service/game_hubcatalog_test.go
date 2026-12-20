@@ -19,18 +19,6 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestRateMeter(t *testing.T) {
-	var m rateMeter
-	t0 := time.Unix(1000, 0)
-	assert.Zero(t, m.sample(t0, 0), "lần đo đầu chưa có gì để so")
-	// Chưa đủ một giây: giữ số cũ, không chia cho khoảng thời gian quá nhỏ.
-	assert.Zero(t, m.sample(t0.Add(300*time.Millisecond), 1_000_000))
-	got := m.sample(t0.Add(2*time.Second), 20_000_000)
-	assert.Equal(t, int64(10_000_000), got, "20 MB trong 2 giây là 10 MB/s")
-	// Bộ đếm về 0 (lượt tải mới): đo lại từ đầu, không ra số âm.
-	assert.Zero(t, m.sample(t0.Add(3*time.Second), 100))
-}
-
 func TestGameLimits(t *testing.T) {
 	db, mock := newMockDB(t)
 	svc := NewGameService(db, config.GameConfig{Role: config.GameRoleCafe})

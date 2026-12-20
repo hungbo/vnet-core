@@ -454,12 +454,12 @@ func TestEngine_SetLimits(t *testing.T) {
 	assert.GreaterOrEqual(t, e.up.Burst(), 1<<20)
 }
 
-// Trần tải xuống phải làm chậm việc tải thật (webseed cũng bị giới hạn, không chỉ P2P), và Progress.Received
-// phải đếm byte đi qua mạng.
+// Trần tải xuống phải làm chậm việc tải thật (webseed cũng bị giới hạn, không chỉ P2P), và Progress phải cho thấy tốc
+// độ thật cùng đường đang tải trong lúc đó.
 func TestInstall_DownloadLimitSlowsWebseed(t *testing.T) {
 	masterRoot := t.TempDir()
 	src := filepath.Join(masterRoot, "Slow")
-	writeFile(t, filepath.Join(src, "data.bin"), randomBytes(t, 2<<20))
+	writeFile(t, filepath.Join(src, "data.bin"), randomBytes(t, 5<<20))
 	srv := httptest.NewServer(&countingSeed{root: masterRoot})
 	defer srv.Close()
 
@@ -475,12 +475,18 @@ func TestInstall_DownloadLimitSlowsWebseed(t *testing.T) {
 	var transfer Transfer
 	job.OnTransfer = func(tr Transfer) { transfer = tr }
 	start := time.Now()
-	require.NoError(t, e.Install(ctx, job))
+	done := make(chan error, 1)
+	go func() { done <- e.Install(ctx, job) }()
+	assert.Eventually(t, func() bool {
+		p, _ := e.Progress("Slow")
+		return p.Via == ViaWebseed && p.BytesPerSec > 256<<10 && p.BytesPerSec < 4<<20
+	}, 30*time.Second, 20*time.Millisecond, "đang tải từ webseed với tốc độ quanh trần 1 MiB/s")
+	require.NoError(t, <-done)
 	took := time.Since(start)
 
 	assertSameTree(t, src, job.Dest)
-	assert.GreaterOrEqual(t, transfer.Webseed, int64(2<<20))
-	// 2 MiB với trần 1 MiB/s và burst 1 MiB: ít nhất ~1 giây. Không giới hạn thì chỉ vài chục mili giây trên máy này.
+	assert.GreaterOrEqual(t, transfer.Webseed, int64(5<<20))
+	// 5 MiB với trần 1 MiB/s và burst 1 MiB: ít nhất vài giây. Không giới hạn thì chỉ vài chục mili giây trên máy này.
 	assert.GreaterOrEqual(t, took, time.Second, "trần tải xuống phải có tác dụng với webseed")
 }
 

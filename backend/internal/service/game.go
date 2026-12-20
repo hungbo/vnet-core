@@ -174,7 +174,6 @@ type GameService struct {
 	retry       map[string]*retryInfo // game tải lỗi: bao giờ được thử lại
 	riotLogged  map[string]bool       // game Riot đã báo "Riot chạy từ thư mục khác" trong nhật ký; giữ pubMu
 	riotBroken  map[string]bool       // thư mục game Riot có lần chụp gần nhất lỗi, bản chụp có thể dở; giữ pubMu
-	speeds      map[string]*rateMeter // tốc độ tải đo giữa hai lần hỏi hàng đợi; giữ mu
 }
 
 // installJob là lượt tải đang chạy, để lượt đọc catalog sau hủy được khi master đã có bản mới hơn, và để người quản trị
@@ -220,7 +219,6 @@ func NewGameService(db *gorm.DB, cfg config.GameConfig) *GameService {
 		retry:       map[string]*retryInfo{},
 		riotLogged:  map[string]bool{},
 		riotBroken:  map[string]bool{},
-		speeds:      map[string]*rateMeter{},
 	}
 }
 

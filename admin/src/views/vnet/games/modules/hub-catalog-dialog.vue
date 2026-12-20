@@ -10,6 +10,7 @@ import client from '@/api/client';
 import { useAuth } from '@/hooks/business/auth';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { khongDau } from '@/utils/text';
+import { type DownloadSpeed, downloadText } from './download-text';
 
 defineOptions({ name: 'HubCatalogDialog' });
 
@@ -36,13 +37,11 @@ interface CatalogRow {
   };
 }
 
-interface QueueEntry {
+interface QueueEntry extends DownloadSpeed {
   name: string;
   display_name: string;
   state: string;
   progress: number;
-  bytes_per_sec: number;
-  peers: number;
   retry_at?: string;
 }
 
@@ -186,12 +185,6 @@ function formatSize(bytes: number, approxMB: number) {
   return bytes > 0 ? text : `~${text}`;
 }
 
-function bitRate(bps: number) {
-  const bits = bps * 8;
-  if (bits >= 1_000_000) return `${(bits / 1_000_000).toFixed(1)} Mbps`;
-  return `${Math.round(bits / 1000)} kbps`;
-}
-
 // Nhãn ở cột "Ở quán": đang tải thì nói rõ đang tải, chờ lượt hay lỗi.
 function stateOf(r: CatalogRow): { key: string; type: 'success' | 'primary' | 'warning' | 'danger' | 'info' } {
   if (r.local_game) return { key: 'local_game', type: 'success' };
@@ -249,10 +242,7 @@ function formatTime(v?: string) {
       <div v-if="queue?.current">
         <div class="mb-4px flex flex-wrap items-center justify-between gap-8px">
           <b>{{ queue.current.display_name }}</b>
-          <span class="text-13px">
-            {{ bitRate(queue.current.bytes_per_sec) }} ·
-            {{ $t('vnetPages.hubGames.peers', { n: queue.current.peers }) }}
-          </span>
+          <span class="text-13px">{{ downloadText(queue.current) }}</span>
         </div>
         <ElProgress :percentage="queue.current.progress" :stroke-width="12" />
       </div>

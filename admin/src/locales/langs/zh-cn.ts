@@ -2168,7 +2168,13 @@ const local: App.I18n.Schema = {
       loadFailed: '无法从 Hub 读取目录',
       waiting: '等待中 {n} 个游戏',
       window: '时间段',
-      peers: '{n} 个来源',
+      via: {
+        checking: '正在检查磁盘上已有的文件…',
+        connecting: '正在寻找下载线路，可能需要约 1 分钟…',
+        p2p: '直连，{n} 个来源',
+        webseed: '从主机下载',
+        relay: '经由 Hub 中转'
+      },
       idle: '当前没有游戏在下载。',
       queueStates: {
         queued: '下载线程空闲后轮到',
