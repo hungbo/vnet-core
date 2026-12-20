@@ -102,6 +102,7 @@ declare module "@elegant-router/types" {
     "vnet_error-logs": "/vnet/error-logs";
     "vnet_feedback": "/vnet/feedback";
     "vnet_games": "/vnet/games";
+    "vnet_gear": "/vnet/gear";
     "vnet_hardware": "/vnet/hardware";
     "vnet_inventory-counts": "/vnet/inventory-counts";
     "vnet_machine-assets": "/vnet/machine-assets";
@@ -257,6 +258,7 @@ declare module "@elegant-router/types" {
     | "vnet_error-logs"
     | "vnet_feedback"
     | "vnet_games"
+    | "vnet_gear"
     | "vnet_hardware"
     | "vnet_inventory-counts"
     | "vnet_machine-assets"

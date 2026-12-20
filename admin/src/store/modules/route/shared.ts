@@ -362,7 +362,8 @@ export function groupVnetMenus(menus: App.Global.Menu[]): App.Global.Menu[] {
     'vnet_app-updates': 'carbon:upgrade',
     vnet_games: 'carbon:game-console',
     vnet_hardware: 'carbon:chip',
-    'vnet_windows-keys': 'carbon:password'
+    'vnet_windows-keys': 'carbon:password',
+    vnet_gear: 'carbon:headphones'
   };
 
   const children = vnet.children.map(c => ({
@@ -397,6 +398,7 @@ export function groupVnetMenus(menus: App.Global.Menu[]): App.Global.Menu[] {
       // con số đó.
       children: [
         'vnet_orders',
+        'vnet_gear',
         'vnet_products',
         'vnet_categories',
         'vnet_combos',

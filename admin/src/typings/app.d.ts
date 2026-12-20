@@ -1590,6 +1590,9 @@ declare namespace App {
           unpaidLeftTitle: string;
           unpaidLeftEnded: string;
           unpaidLeftOffline: string;
+          gearLeftTitle: string;
+          gearLeftEnded: string;
+          gearLeftOffline: string;
           guest: string;
           pendingTitle: string;
           pendingOrders: string;

@@ -72,6 +72,7 @@ export const views: Record<LastLevelRouteKey, RouteComponent | (() => Promise<Ro
   "vnet_error-logs": () => import("@/views/vnet/error-logs/index.vue"),
   vnet_feedback: () => import("@/views/vnet/feedback/index.vue"),
   vnet_games: () => import("@/views/vnet/games/index.vue"),
+  vnet_gear: () => import("@/views/vnet/gear/index.vue"),
   vnet_hardware: () => import("@/views/vnet/hardware/index.vue"),
   "vnet_inventory-counts": () => import("@/views/vnet/inventory-counts/index.vue"),
   "vnet_machine-assets": () => import("@/views/vnet/machine-assets/index.vue"),

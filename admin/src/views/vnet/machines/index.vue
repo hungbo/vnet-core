@@ -25,8 +25,11 @@ import { fetchAllMachines } from './modules/all-machines';
 
 const { t: $t } = useI18n();
 const { hasAuth } = useAuth();
-// "Phần cứng" nằm trong menu Khác của dòng, cùng các lệnh điều khiển máy.
-const hardwareItem = computed(() => [{ command: 'hardware', label: $t('vnetPages.machines.hardware') }]);
+// "Phần cứng" và "Lịch sử gear" nằm trong menu Khác của dòng, cùng các lệnh điều khiển máy.
+const pageItems = computed(() => [
+  { command: 'hardware', label: $t('vnetPages.machines.hardware') },
+  ...(hasAuth('gear.view') ? [{ command: 'gear', label: $t('vnetPages.machines.gearHistory') }] : [])
+]);
 const router = useRouter();
 const wsStore = useWebSocketStore();
 
@@ -47,6 +50,11 @@ const hwVisible = ref(false);
 const hwLoading = ref(false);
 const hwMachine = ref<any>(null);
 const hwRows = ref<any[]>([]);
+
+function onPageCommand(cmd: string, row: any) {
+  if (cmd === 'hardware') openHardware(row);
+  else if (cmd === 'gear') router.push({ name: 'vnet_gear', query: { tab: 'history', machine_id: row.id } });
+}
 
 async function openHardware(row: any) {
   hwMachine.value = row;
@@ -586,8 +594,8 @@ onBeforeUnmount(() => {
         <MachineRemoteActions
           :machine="row as any"
           :member-id="(row as any).session?.member_id"
-          :extra-items="hardwareItem"
-          @command="(cmd: string) => cmd === 'hardware' && openHardware(row)"
+          :extra-items="pageItems"
+          @command="(cmd: string) => onPageCommand(cmd, row)"
         />
         <ElButton v-if="hasAuth('machines.update')" size="small" @click="openEdit(row)">
           {{ $t('vnetPages.common.edit') }}
