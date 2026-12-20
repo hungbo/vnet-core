@@ -554,9 +554,15 @@ watch(dialogVisible, open => {
         </ElFormItem>
         <ElFormItem :label="$t('vnetPages.promotions.conditions')">
           <div style="width: 100%">
-            <div v-for="(c, i) in form.conditions" :key="`c${i}`" style="display: flex; gap: 8px; margin-bottom: 8px">
+            <div
+              v-for="(c, i) in form.conditions"
+              :key="`c${i}`"
+              class="dt-toolbar"
+              style="display: flex; gap: 8px; margin-bottom: 8px"
+            >
               <ElSelect
                 v-model="c.condition_key"
+                class="dt-full"
                 :placeholder="$t('vnetPages.promotions.conditionKey')"
                 style="flex: 1; min-width: 180px"
               >
@@ -577,9 +583,15 @@ watch(dialogVisible, open => {
         </ElFormItem>
         <ElFormItem :label="$t('vnetPages.promotions.rewards')">
           <div style="width: 100%">
-            <div v-for="(r, i) in form.rewards" :key="`r${i}`" style="display: flex; gap: 8px; margin-bottom: 8px">
+            <div
+              v-for="(r, i) in form.rewards"
+              :key="`r${i}`"
+              class="dt-toolbar"
+              style="display: flex; gap: 8px; margin-bottom: 8px"
+            >
               <ElSelect
                 v-model="r.reward_type"
+                class="dt-full"
                 :placeholder="$t('vnetPages.promotions.rewardType')"
                 style="flex: 1; min-width: 180px"
               >
