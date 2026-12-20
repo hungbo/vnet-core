@@ -27,7 +27,7 @@ Tệp `.zip` chỉ chứa `vnet-server.exe`, dành cho máy chủ đã cài tự
 4. Mở trang Releases, tải bộ cài về, so SHA-256, cài thử lên một máy.
 5. Bản máy chủ đã thử xong thì ký để các quán tự cập nhật (mục dưới).
 6. Bản ổn thì bỏ nhãn: `gh release edit server-1.1.18 --prerelease=false`.
-7. Máy trạm đã cài: công bố bản cập nhật ở trang quản trị → **Cập nhật máy khách**, dùng `vnet-client-amd64.exe` và SHA-256 trong `SHA256SUMS.txt` (xem [HUONG-DAN.md](HUONG-DAN.md)).
+7. Máy trạm đã cài: công bố bản cập nhật ở trang quản trị → **Cập nhật VNET**, dùng `vnet-client-amd64.exe` và SHA-256 trong `SHA256SUMS.txt` (xem [HUONG-DAN.md](HUONG-DAN.md)).
 
 Tag chỉ chạy workflow nằm **trong commit mà nó trỏ tới**. Các tag cắt trước khi có `release.yml` (đến `server-1.1.17` và `client-1.0.19`) sẽ không có Release.
 

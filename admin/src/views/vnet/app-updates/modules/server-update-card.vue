@@ -68,7 +68,7 @@ async function handleInstall() {
 <template>
   <ElCard v-if="status" class="server-update">
     <div class="flex flex-wrap items-center gap-x-16px gap-y-8px">
-      <div class="min-w-0 flex-1">
+      <div class="min-w-220px flex-1">
         <div class="text-16px font-medium">
           {{ $t('vnetPages.serverUpdate.title') }} {{ status.current }}
           <template v-if="available">→ {{ available.version }}</template>
@@ -175,9 +175,11 @@ async function handleInstall() {
             : $t('vnetPages.serverUpdate.noPermission')
         "
       />
-      <a class="mt-12px inline-block text-13px" :href="available.page_url" target="_blank" rel="noopener noreferrer">
-        {{ $t('vnetPages.serverUpdate.releasePage') }}
-      </a>
+      <div class="mt-12px">
+        <ElLink type="primary" :href="available.page_url" target="_blank" rel="noopener noreferrer">
+          {{ $t('vnetPages.serverUpdate.releasePage') }}
+        </ElLink>
+      </div>
     </template>
 
     <ElDialog
