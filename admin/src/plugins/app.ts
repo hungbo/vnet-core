@@ -1,5 +1,6 @@
 import { h } from 'vue';
 import type { App } from 'vue';
+import type { Router } from 'vue-router';
 import { reportAppError } from '@/utils/error-report';
 import { $t } from '@/locales';
 
@@ -100,6 +101,22 @@ export function setupAppVersionNotification() {
     // Start the update interval
     startUpdateInterval();
   }
+}
+
+/**
+ * Máy chủ lên bản mới thì tệp JS của bản cũ không còn. Trang đang mở từ bản cũ mà chuyển sang trang chưa nạp là hỏng
+ * trong im lặng: bấm Đăng nhập hay chọn mục menu mà không thấy gì. Gặp vậy thì mở lại đúng trang đó bằng bản mới.
+ *
+ * Bản chưa đổi (chỉ rớt mạng) thì để yên: tải lại lúc mất mạng là mất luôn trang đang xem.
+ */
+export function setupReloadOnNewVersion(router: Router) {
+  router.onError(async (_error, to) => {
+    const buildTime = await getHtmlBuildTime();
+
+    if (buildTime && buildTime !== BUILD_TIME) {
+      window.location.assign(to.fullPath);
+    }
+  });
 }
 
 async function getHtmlBuildTime(): Promise<string | null> {

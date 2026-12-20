@@ -9,10 +9,11 @@ import {
   setupIconifyOffline,
   setupLoading,
   setupNProgress,
+  setupReloadOnNewVersion,
   setupWebSocket
 } from './plugins';
 import { setupStore } from './store';
-import { setupRouter } from './router';
+import { router, setupRouter } from './router';
 import { setupI18n } from './locales';
 import App from './App.vue';
 
@@ -30,6 +31,8 @@ async function setupApp() {
   setupAppErrorHandle(app);
 
   setupStore(app);
+
+  setupReloadOnNewVersion(router);
 
   await setupRouter(app);
 

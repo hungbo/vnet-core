@@ -50,6 +50,13 @@ func RegisterAdminUI(r *gin.Engine, assets fs.FS) {
 			return
 		}
 
+		// Tệp build của bản cũ, trang còn mở từ trước khi cập nhật vẫn hỏi tới. Trả
+		// index.html kèm 200 thì trình duyệt nhận HTML thay cho JS.
+		if strings.HasPrefix(p, "/assets/") {
+			response.NotFound(c, "file not found")
+			return
+		}
+
 		index, err := assets.Open("index.html")
 		if err != nil {
 			response.NotFound(c, "admin UI not available")
@@ -62,6 +69,8 @@ func RegisterAdminUI(r *gin.Engine, assets fs.FS) {
 			response.InternalError(c, "failed to read admin UI", err)
 			return
 		}
+		// index.html trỏ tới tệp build theo mã băm: dùng lại bản cũ là hỏi tệp không còn.
+		c.Header("Cache-Control", "no-cache")
 		c.Data(http.StatusOK, "text/html; charset=utf-8", data)
 	})
 }
