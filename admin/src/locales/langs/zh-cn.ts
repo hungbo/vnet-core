@@ -2279,6 +2279,7 @@ const local: App.I18n.Schema = {
       alertTopup: '客户充值',
       alertOrder: '订单',
       alertUnpaidLeft: '客户未付款离开',
+      alertGearLeft: '客户未归还外设离开',
       alertSessionEnded: '上机自动结束',
       alertCurfew: '宵禁已下机',
       alertChat: '客户消息',

@@ -30,6 +30,11 @@ var grants = []grant{
 		"manager": authz.ManagerCodes(),
 		"staff":   authz.StaffCodes(),
 	}},
+	// Tên này phải giữ nguyên: bản gear phát hành riêng đã ghi đúng mốc này thì không cấp lại quyền đã bị bỏ tick.
+	{name: "grant_gear_v1", roles: map[string][]string{
+		"manager": {"gear.view", "gear.rent", "gear.manage", "gear.waive"},
+		"staff":   {"gear.view", "gear.rent"},
+	}},
 	{name: "grant_web_history_v1", roles: map[string][]string{"manager": {"web_history.view"}}},
 }
 

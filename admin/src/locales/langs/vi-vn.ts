@@ -2314,6 +2314,7 @@ const local: App.I18n.Schema = {
       alertTopup: 'Khách nạp tiền',
       alertOrder: 'Đơn hàng',
       alertUnpaidLeft: 'Khách rời máy chưa trả tiền',
+      alertGearLeft: 'Khách rời máy chưa trả gear',
       alertSessionEnded: 'Phiên chơi tự kết thúc',
       alertCurfew: 'Giới nghiêm đã trả máy',
       alertChat: 'Tin nhắn của khách',

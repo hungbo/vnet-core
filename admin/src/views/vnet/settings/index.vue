@@ -51,6 +51,7 @@ const alertLabels = computed(() => ({
   topup: $t('vnetPages.settings.alertTopup'),
   order: $t('vnetPages.settings.alertOrder'),
   unpaid_left: $t('vnetPages.settings.alertUnpaidLeft'),
+  gear_left: $t('vnetPages.settings.alertGearLeft'),
   session_ended: $t('vnetPages.settings.alertSessionEnded'),
   curfew: $t('vnetPages.settings.alertCurfew'),
   chat: $t('vnetPages.settings.alertChat')

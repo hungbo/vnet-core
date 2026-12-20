@@ -26,7 +26,7 @@ const (
 
 // alertToggleKeys: mỗi loại thông báo một công tắc.
 var alertToggleKeys = []string{
-	"topup_enabled", "order_enabled", "unpaid_left_enabled",
+	"topup_enabled", "order_enabled", "unpaid_left_enabled", "gear_left_enabled",
 	"session_ended_enabled", "curfew_enabled", "chat_enabled",
 }
 

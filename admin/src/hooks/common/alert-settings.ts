@@ -11,7 +11,7 @@ export const ALERT_LIMITS = { count: { min: 1, max: 100 }, seconds: { min: 3, ma
 const ALERT_DEFAULTS = { count: 10, seconds: 5 };
 
 /** Mỗi loại là một công tắc `<loại>_enabled`, mặc định bật. */
-export const ALERT_TYPES = ['topup', 'order', 'unpaid_left', 'session_ended', 'curfew', 'chat'] as const;
+export const ALERT_TYPES = ['topup', 'order', 'unpaid_left', 'gear_left', 'session_ended', 'curfew', 'chat'] as const;
 export type AlertType = (typeof ALERT_TYPES)[number];
 
 interface AlertSettings {

@@ -3,6 +3,7 @@ import { ElNotification } from 'element-plus';
 import { useWebSocketStore } from '@/store/modules/ws';
 import { useAppStore } from '@/store/modules/app';
 import { useRouterPush } from '@/hooks/common/router';
+import { alertSettings } from '@/hooks/common/alert-settings';
 import { $t } from '@/locales';
 
 /**
@@ -15,6 +16,7 @@ export function useGearAlert() {
   const { routerPushByKey } = useRouterPush();
 
   function onUnreturned(data: any) {
+    if (!alertSettings.value.enabled.gear_left) return;
     // Kêu tối đa ba lượt, hoặc tới khi nhân viên đóng thông báo.
     const audio = new Audio('/audio/alarm.mp3');
     audio.volume = 0.5;

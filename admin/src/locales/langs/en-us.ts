@@ -2320,6 +2320,7 @@ const local: App.I18n.Schema = {
       alertTopup: 'Customer top-up',
       alertOrder: 'Order',
       alertUnpaidLeft: 'Customer left without paying',
+      alertGearLeft: 'Customer left without returning gear',
       alertSessionEnded: 'Session ended automatically',
       alertCurfew: 'Curfew ended a session',
       alertChat: 'Customer message',

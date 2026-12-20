@@ -1448,6 +1448,7 @@ declare namespace App {
           alertTopup: string;
           alertOrder: string;
           alertUnpaidLeft: string;
+          alertGearLeft: string;
           alertSessionEnded: string;
           alertCurfew: string;
           alertChat: string;
