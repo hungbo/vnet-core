@@ -121,14 +121,43 @@ trong trang Máy in.
 
 ## 3. Chặn website (ghi tệp hosts + trang chặn cổng 80)
 
-1. Admin → **Chặn website** → thêm `facebook.com`, gán cho nhóm máy đang thử.
+1. Admin → **Lịch sử & chặn web** → **Luật chặn** → thêm `facebook.com`, gán cho nhóm máy đang thử.
 2. Trên máy trạm, mở `C:\Windows\System32\drivers\etc\hosts` bằng Notepad
    (chạy với quyền quản trị).
 3. Phải thấy một khối `# VNET BEGIN … # VNET END` chứa `127.0.0.1 facebook.com`.
    **Các dòng khác trong tệp phải còn nguyên** — đây là chỗ dễ hỏng nhất.
-4. Mở trình duyệt vào `facebook.com` → phải ra trang chặn của VNET, không phải
-   lỗi "không kết nối được".
+4. Mở trình duyệt vào `http://facebook.com` → trang chặn của VNET. Vào
+   `https://facebook.com` → lỗi kết nối của trình duyệt (đúng như thiết kế).
 5. Gỡ khỏi danh sách chặn → khối `# VNET …` biến mất, tệp hosts trở lại như cũ.
+
+### 3b. Tên con, trang HTTPS, DNS an toàn (CHƯA ai thử trên Windows thật)
+
+Mã ở `client/src/webblock_os_windows.go` và `webdns.go`. Đang chặn `facebook.com` cho máy thử; mở PowerShell quyền quản trị.
+
+1. `Resolve-DnsName m.facebook.com` → `127.0.0.1`. Ra địa chỉ khác là luật NRPT chưa ăn: xem
+   `Get-DnsClientNrptRule` (phải có một luật tên miền `.facebook.com`, máy chủ `127.0.0.1`) và dòng `[chặn web]` trong
+   nhật ký dịch vụ (cổng 53 bận thì có dòng "không mở được cổng DNS").
+2. `Resolve-DnsName google.com` → địa chỉ thật. Vào vài trang không bị chặn, mở một game online: phải như thường.
+3. Chrome, Edge, Cốc Cốc, mỗi trình duyệt vào `https://m.facebook.com` → lỗi kết nối. Quầy → **Nhật ký vi phạm** có
+   `m.facebook.com` trong vài giây; bấm tải lại liên tục thì vẫn chỉ một dòng trong 5 phút.
+4. Chrome → Cài đặt → Bảo mật → **Sử dụng DNS an toàn**: bị khoá ở trạng thái tắt. Cốc Cốc không bị khoá: thử chọn một
+   nhà cung cấp rồi vào `https://facebook.com` (phải vẫn bị chặn) và `https://m.facebook.com` (ghi lại kết quả).
+5. Thêm luật **Cho phép** `work.facebook.com`, chờ một phút: `Resolve-DnsName work.facebook.com` ra địa chỉ thật.
+6. Xoá hết luật, chờ một phút: `Get-DnsClientNrptRule` không còn luật của VNET, `m.facebook.com` vào được, ô DNS an toàn
+   của Chrome mở lại được.
+7. Tắt ngang dịch vụ lúc đang chặn (`taskkill /f /im vnet-client.exe`): các trang khác vẫn vào bình thường.
+
+### 3c. Lịch sử web (CHƯA ai thử trên Windows thật)
+
+Phần đọc tệp History đã thử với Chrome thật trên macOS; trên Windows cần xem đường dẫn hồ sơ và quyền đọc.
+
+1. **Cài đặt → Máy trạm**: bật **Ghi lịch sử web**. Trong vòng một phút màn hình khoá của máy thử có dòng báo.
+2. Đăng nhập bằng một hội viên. Mỗi trình duyệt Chrome, Edge, Cốc Cốc mở hai trang khác nhau, một trang mở ba lần.
+3. Quầy → **Lịch sử web**: trong khoảng một phút có đủ các trang, đúng máy, đúng hội viên, đúng số lần; không có địa chỉ
+   đầy đủ. Thử cả trình duyệt chạy từ ổ game (có `--user-data-dir`).
+4. Rút dây mạng, mở thêm hai trang, cắm lại sau 3 phút → hai trang đó hiện ra, đúng giờ lúc mở.
+5. Đang chơi game toàn màn hình: cột CPU của `vnet-client.exe` trong Task Manager gần 0.
+6. Tắt **Ghi lịch sử web** → dòng báo biến mất, mở trang mới thì quầy không thấy thêm gì.
 
 ## 4. Cài bản cập nhật
 

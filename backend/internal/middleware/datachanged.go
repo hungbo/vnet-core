@@ -25,7 +25,9 @@ var changeSkip = map[string]bool{
 	"POST /api/machines/:id/heartbeat":            true,
 	"POST /api/machines/by-code/:code/screenshot": true,
 	"POST /api/machines/by-code/:code/processes":  true,
-	"POST /api/lucky-spin/simulate":               true,
+	// Cả phòng máy gửi mỗi phút; trang Lịch sử web lại ghi nhật ký mỗi lần xem, tự tải lại là nhật ký ngập dòng xem.
+	"POST /api/machines/by-code/:code/web-history": true,
+	"POST /api/lucky-spin/simulate":                true,
 	// Lệnh điều khiển từ xa và đánh thức máy chỉ ghi nhật ký; tắt / khởi động lại
 	// máy thì đóng phiên qua SessionService, nơi tự phát "sessions:changed".
 	"POST /api/machines/:id/remote/:action": true,

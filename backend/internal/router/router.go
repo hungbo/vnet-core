@@ -158,6 +158,7 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 		api.POST("/machines/by-code/:code/heartbeat", h.Machine.HeartbeatByCode)
 		api.GET("/machines/by-code/:code/blocklist", h.WebsiteBlock.EffectiveForMachine)
 		api.POST("/machines/by-code/:code/blocklist/violations", h.WebsiteBlock.ReportViolation)
+		api.POST("/machines/by-code/:code/web-history", h.WebHistory.ReportFromMachine)
 		api.GET("/machines/by-code/:code/app-update", h.AppUpdate.Latest)
 		// Nạp tiền, mua combo bằng QR ở màn hình khoá (chưa đăng nhập): nhận diện bằng
 		// mã máy + IP máy, mã QR thì thêm chuỗi bí mật chỉ máy xin giữ (qr_kiosk.go).
@@ -490,6 +491,8 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				websiteRules.PUT("/:id/groups", middleware.PermissionRequired("website_rules.update"), h.WebsiteBlock.SetGroups)
 			}
 			protected.GET("/website-violations", middleware.StaffOnly(), middleware.PermissionRequired("website_rules.view"), h.WebsiteBlock.ListViolations)
+			protected.GET("/web-history", middleware.StaffOnly(), middleware.PermissionRequired("web_history.view"), h.WebHistory.List)
+			protected.GET("/web-history/top", middleware.StaffOnly(), middleware.PermissionRequired("web_history.view"), h.WebHistory.Top)
 
 			// Đánh giá: hội viên tự gửi được từ máy trạm; xem tổng hợp là việc
 			// của nhân viên.

@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox, ElNotification, ElTag } from 'element-plus';
 import dayjs from 'dayjs';
 import { useI18n } from 'vue-i18n';
 import client from '@/api/client';
+import { useAppStore } from '@/store/modules/app';
 import { useAuth } from '@/hooks/business/auth';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
+import WebHistory from './modules/web-history.vue';
 
 const { t: $t } = useI18n();
 const { hasAuth } = useAuth();
+const appStore = useAppStore();
 
-const tab = ref<'rules' | 'violations'>('rules');
+// Lịch sử là dữ liệu riêng tư của khách: mã quyền riêng, nhân viên thường không thấy thẻ này.
+const canHistory = computed(() => hasAuth('web_history.view'));
+const tab = ref<'history' | 'rules' | 'violations'>(canHistory.value ? 'history' : 'rules');
+
+// Thêm luật = POST rồi PUT lịch/phạm vi máy, nên cần cả create lẫn update.
+const canAdd = computed(() => hasAuth('website_rules.create') && hasAuth('website_rules.update'));
 
 // --- Luật --------------------------------------------------------------------
 
@@ -226,13 +234,15 @@ function onViolationSort({ prop, order }: { prop: string | null; order: 'ascendi
 function switchTab(v: any) {
   tab.value = v;
   if (v === 'violations') loadViolations();
-  else load();
+  else if (v === 'rules') load();
 }
 
+// Luật và nhóm máy nạp sẵn kể cả khi mở ở thẻ Lịch sử: hộp Thêm chặn cần danh sách nhóm.
 onMounted(load);
 
 // Tải lại đúng thẻ đang xem. Vi phạm do máy trạm gửi về cũng mang chủ đề
-// "website-rules"; nhóm máy đổi tên thì cột Phạm vi đổi theo.
+// "website-rules"; nhóm máy đổi tên thì cột Phạm vi đổi theo. Thẻ Lịch sử không tự tải lại: mỗi lần
+// xem là một dòng nhật ký, tự tải lại thì nhật ký đầy những lần không ai xem.
 useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'violations' ? loadViolations() : load()));
 </script>
 
@@ -241,7 +251,8 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
     <ElCard class="fill-card">
       <template #header>
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
-          <ElRadioGroup :model-value="tab" @change="switchTab">
+          <ElRadioGroup :model-value="tab" :size="appStore.isMobile ? 'small' : 'default'" @change="switchTab">
+            <ElRadioButton v-if="canHistory" value="history">{{ $t('vnetPages.webblock.historyTab') }}</ElRadioButton>
             <ElRadioButton value="rules">{{ $t('vnetPages.webblock.rulesTab') }}</ElRadioButton>
             <ElRadioButton value="violations">{{ $t('vnetPages.webblock.violationsTab') }}</ElRadioButton>
           </ElRadioGroup>
@@ -250,26 +261,61 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
               v-model="search"
               :placeholder="$t('vnetPages.webblock.searchDomain')"
               clearable
+              class="dt-search"
               style="width: 200px"
               @keyup.enter="load"
               @clear="load"
             />
             <ElButton @click="load">{{ $t('vnetPages.common.search') }}</ElButton>
-            <!-- Thêm luật = POST rồi PUT lịch/phạm vi máy, nên cần cả create lẫn update -->
-            <ElButton
-              v-if="hasAuth('website_rules.create') && hasAuth('website_rules.update')"
-              class="dt-first"
-              type="primary"
-              @click="openCreate"
-            >
+            <ElButton v-if="canAdd" type="primary" @click="openCreate">
               {{ $t('vnetPages.webblock.addRule') }}
             </ElButton>
           </div>
         </div>
       </template>
 
+      <WebHistory v-if="tab === 'history'" :groups="groups" :can-add="canAdd" />
+
+      <!-- Điện thoại: mỗi luật một thẻ, công tắc và nút Sửa/Xoá hiện sẵn thay vì nằm cuối bảng rộng 1.000px. -->
+      <div v-else-if="tab === 'rules' && appStore.isMobile" v-loading="loading" class="mobile-list">
+        <ElEmpty v-if="!rules.length" :image-size="60" />
+        <div v-for="row in rules" :key="row.id" class="mobile-item">
+          <div class="mobile-item__head">
+            <strong class="break-all">{{ row.pattern }}</strong>
+            <ElTag :type="row.rule_type === 'allow' ? 'success' : 'danger'" size="small">
+              {{ $t(`vnetPages.webblock.type.${row.rule_type}`) }}
+            </ElTag>
+          </div>
+          <div class="mobile-item__meta">
+            <span>{{ groupText(row) }}</span>
+            <span>{{ scheduleText(row) }}</span>
+            <span v-if="row.category">{{ row.category }}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-8px">
+            <ElSwitch
+              :model-value="row.is_active"
+              :disabled="!hasAuth('website_rules.update')"
+              :aria-label="$t('vnetPages.webblock.active')"
+              @change="toggleActive(row)"
+            />
+            <ElButton v-if="hasAuth('website_rules.update')" size="small" @click="openEdit(row)">
+              {{ $t('vnetPages.common.edit') }}
+            </ElButton>
+            <ElButton
+              v-if="hasAuth('website_rules.delete')"
+              size="small"
+              type="danger"
+              plain
+              @click="handleDelete(row)"
+            >
+              {{ $t('vnetPages.common.delete') }}
+            </ElButton>
+          </div>
+        </div>
+      </div>
+
       <ElTable
-        v-if="tab === 'rules'"
+        v-else-if="tab === 'rules'"
         v-loading="loading"
         :data="rules"
         border
@@ -302,19 +348,13 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
         <ElTableColumn prop="category" :label="$t('vnetPages.webblock.category')" width="130" sortable>
           <template #default="{ row }">{{ row.category || '-' }}</template>
         </ElTableColumn>
-        <ElTableColumn :label="$t('vnetPages.webblock.schedule')" class-name="dt-wide" min-width="220">
+        <ElTableColumn :label="$t('vnetPages.webblock.schedule')" min-width="220">
           <template #default="{ row }">{{ scheduleText(row) }}</template>
         </ElTableColumn>
         <ElTableColumn :label="$t('vnetPages.webblock.scope')" min-width="150">
           <template #default="{ row }">{{ groupText(row) }}</template>
         </ElTableColumn>
-        <ElTableColumn
-          prop="is_active"
-          class-name="dt-corner"
-          :label="$t('vnetPages.webblock.active')"
-          width="100"
-          sortable
-        >
+        <ElTableColumn prop="is_active" :label="$t('vnetPages.webblock.active')" width="100" sortable>
           <template #default="{ row }">
             <ElSwitch
               :model-value="row.is_active"
@@ -342,7 +382,18 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
       </ElTable>
 
       <template v-else>
+        <div v-if="appStore.isMobile" v-loading="vLoading" class="mobile-list">
+          <ElEmpty v-if="!violations.length" :image-size="60" />
+          <div v-for="row in violations" :key="row.id" class="mobile-item">
+            <strong class="break-all">{{ row.domain }}</strong>
+            <div class="mobile-item__meta">
+              <span>{{ row.machine_code || '-' }}</span>
+              <span>{{ dayjs(row.blocked_at).format('DD/MM/YYYY HH:mm:ss') }}</span>
+            </div>
+          </div>
+        </div>
         <ElTable
+          v-else
           v-loading="vLoading"
           :data="violations"
           border
@@ -355,13 +406,7 @@ useRealtimeRefresh(['website-rules', 'machine-groups'], () => (tab.value === 'vi
           <ElTableColumn prop="machine_code" :label="$t('vnetPages.webblock.machine')" width="140" sortable="custom">
             <template #default="{ row }">{{ row.machine_code || '-' }}</template>
           </ElTableColumn>
-          <ElTableColumn
-            prop="domain"
-            class-name="dt-title"
-            :label="$t('vnetPages.webblock.domain')"
-            min-width="200"
-            sortable="custom"
-          >
+          <ElTableColumn prop="domain" :label="$t('vnetPages.webblock.domain')" min-width="200" sortable="custom">
             <template #default="{ row }">
               <span style="font-family: ui-monospace, Menlo, Consolas, monospace">{{ row.domain }}</span>
             </template>

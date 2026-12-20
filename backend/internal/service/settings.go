@@ -101,6 +101,9 @@ func (s *SettingsService) Update(groupName string, settings map[string]interface
 		if err = kiemTraCaiDatMayTramThem(settings); err != nil {
 			return nil, err
 		}
+		if err = kiemTraCaiDatLichSuWeb(settings); err != nil {
+			return nil, err
+		}
 		if settings, err = prepareClientSettings(settingsGroup(s.db, ClientGroup), settings); err != nil {
 			return nil, err
 		}
@@ -315,6 +318,9 @@ type ClientPolicy struct {
 	// cho ngủ chờ, đã có người dùng thì khởi động lại cho sạch rồi mới ngủ. Luôn
 	// gửi; máy trạm cũ (trước 1.0.16) không biết trường này thì vẫn tắt máy.
 	IdleAction string `json:"idle_action"`
+	// WebHistoryDays: máy trạm gửi về tên miền khách đã vào, quán giữ bấy nhiêu ngày (web_history.go). 0 là quán tắt:
+	// máy trạm không đọc lịch sử trình duyệt. Luôn gửi: máy trạm thấy thiếu trường (máy chủ cũ) thì cũng không ghi gì.
+	WebHistoryDays int `json:"web_history_days"`
 }
 
 // IdleShutdownKey: số phút máy sẵn sàng mà không ai đăng nhập thì tắt máy.
@@ -466,6 +472,7 @@ func clientPolicyFrom(m map[string]string) ClientPolicy {
 	p.CloseHotkey = settingBool(m, CloseHotkeyKey, false)
 	p.CloseExclude = chuanHoaUngDungChan(m[CloseExcludeKey])
 	p.NetworkLines = strings.Join(chuanHoaDuongMang(m[NetworkLinesKey]), "\n")
+	p.WebHistoryDays = webHistoryDays(m)
 	p.HiddenShortcuts = chuanHoaLoiTatAn(m[HiddenShortcutsKey])
 	p.RiotMetadataSource = chuanHoaNguonRiot(m[RiotMetadataSourceKey])
 	p.IdleShutdownMinutes = settingInt(m, IdleShutdownKey, defaultIdleShutdownMinutes)

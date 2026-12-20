@@ -28,6 +28,7 @@ type Handlers struct {
 	InventoryCount    *InventoryCountHandler
 	Attendance        *AttendanceHandler
 	WebsiteBlock      *WebsiteBlockHandler
+	WebHistory        *WebHistoryHandler
 	AppUpdate         *AppUpdateHandler
 	ServerUpdate      *ServerUpdateHandler
 	Game              *GameHandler
@@ -97,6 +98,7 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 		InventoryCount:    NewInventoryCountHandler(service.NewInventoryCountService(db, auditSvc).WithHub(wsHub)),
 		Attendance:        NewAttendanceHandler(service.NewAttendanceService(db, auditSvc).WithHub(wsHub)),
 		WebsiteBlock:      NewWebsiteBlockHandler(service.NewWebsiteBlockService(db, auditSvc)),
+		WebHistory:        NewWebHistoryHandler(service.NewWebHistoryService(db, auditSvc)),
 		AppUpdate:         NewAppUpdateHandler(service.NewAppUpdateService(db, auditSvc)),
 		ServerUpdate:      NewServerUpdateHandler(service.NewServerUpdateService(db, wsHub, auditSvc, backupSvc, cfg.Server.Port)),
 		Game:              NewGameHandler(gameSvc),

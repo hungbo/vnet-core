@@ -53,6 +53,8 @@ type clientPolicy struct {
 	CloseExclude string `json:"close_exclude,omitempty"`
 	// Các đường mạng khách chọn được (networkline.go), mỗi dòng "Tên=IP gateway", dòng đầu là đường mặc định; rỗng = tắt.
 	NetworkLines string `json:"network_lines,omitempty"`
+	// Số ngày quán giữ lịch sử web (webhistory.go); 0 = không ghi gì. Máy chủ cũ không gửi trường này: không ghi.
+	WebHistoryDays int `json:"web_history_days,omitempty"`
 }
 
 func defaultClientPolicy() clientPolicy {
@@ -83,6 +85,9 @@ func normalizePolicy(p clientPolicy) clientPolicy {
 	}
 	if p.IdleAction != "standby" {
 		p.IdleAction = "shutdown"
+	}
+	if p.WebHistoryDays < 0 {
+		p.WebHistoryDays = 0
 	}
 	// Danh sách lối tắt cần xoá quyết định tệp nào bị xoá khỏi desktop của khách:
 	// ép về dạng chuẩn ngay cổng vào chứ không tin thẳng chuỗi nhận về.

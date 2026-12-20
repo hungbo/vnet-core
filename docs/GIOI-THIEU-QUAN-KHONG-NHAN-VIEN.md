@@ -74,7 +74,8 @@ Trang quản trị chạy trên trình duyệt, không cài gì, mở được t
 - **Máy trạm là một dịch vụ Windows chạy nền 24/7**, kể cả khi chưa ai đăng nhập. Khách tắt giao diện thì dịch vụ tự dựng lại. Bạn vẫn khoá, tắt được máy trống.
 - **Rút dây mạng không mở được máy.** Đăng nhập ngoại tuyến chỉ chấp nhận tài khoản nhân viên, không bao giờ chấp nhận hội viên.
 - **Mã máy không sửa được từ giao diện**, chỉ nằm trong tệp cấu hình do bộ cài ghi. Khách không giả danh máy khác được.
-- **Chặn website** theo danh sách tên miền, theo lịch, theo nhóm máy; có nhật ký vi phạm. (Chỉ chặn được HTTP; HTTPS thì trang lỗi kết nối chứ không hiện trang giải thích.)
+- **Chặn website** theo danh sách tên miền, theo lịch, theo nhóm máy; có nhật ký vi phạm. Chặn cả tên con và trang HTTPS (trang HTTPS hiện lỗi kết nối chứ không hiện trang giải thích).
+- **Lịch sử web**: máy nào, hội viên nào đã vào trang gì, chặn ngay từ danh sách; chỉ lưu tên miền, 30 ngày, tắt được.
 - **Nợ có trần.** Trừ tiền không bao giờ bị từ chối để khách không bị cắt ngang, nhưng số dư âm quá mức bạn đặt thì không mở được phiên mới.
 - **Nhật ký hoạt động** ghi mọi thao tác quản trị: ai nạp, ai hoàn, ai xoá, lúc nào, từ địa chỉ nào.
 - **Sao lưu / khôi phục** cơ sở dữ liệu ngay trên trang quản trị.

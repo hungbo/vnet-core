@@ -147,6 +147,8 @@ var Catalog = []Permission{
 	{"website_rules.create", "Thêm luật chặn web", "website_rules"},
 	{"website_rules.update", "Sửa luật chặn web", "website_rules"},
 	{"website_rules.delete", "Xoá luật chặn web", "website_rules"},
+	// Khách vào trang nào là dữ liệu riêng tư: mã riêng, không gộp vào website_rules.view mà nhân viên quầy đang có.
+	{"web_history.view", "Xem lịch sử web của khách", "website_rules"},
 
 	{"feedback.view", "Xem đánh giá dịch vụ", "feedback"},
 	{"attendance.view", "Xem điểm danh", "attendance"},

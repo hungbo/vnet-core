@@ -70,6 +70,8 @@
 						</el-button>
 					</el-form-item>
 				</el-form>
+				<!-- Quán ghi lịch sử web thì khách phải biết TRƯỚC khi ngồi vào máy. -->
+				<p v-if="baoGhiWeb" class="web-notice">{{ baoGhiWeb }}</p>
 			</template>
 		</section>
 	</div>
@@ -141,9 +143,16 @@ async function moQR() {
 	qrMo.value = true
 }
 
+const baoGhiWeb = ref('')
+async function taiBaoGhiWeb() {
+	try { baoGhiWeb.value = await api().GetWebHistoryNotice() } catch { baoGhiWeb.value = '' }
+}
+
 onMounted(() => {
 	taiQR()
-	hoiQR = window.setInterval(() => { if (!qrMo.value) taiQR() }, HOI_QR_MOI_MS)
+	taiBaoGhiWeb()
+	// Vừa bật máy thì chính sách của quán chưa về: hỏi lại cùng nhịp với mã QR.
+	hoiQR = window.setInterval(() => { if (!qrMo.value) { taiQR(); taiBaoGhiWeb() } }, HOI_QR_MOI_MS)
 	// Khách bấm nút QR trên màn khoá native lúc máy vừa bật: Go đã trao khoá cho màn hình
 	// này (kioskqr.go), giờ mở màn QR.
 	huyNghe = EventsOn('vnet:lock:qr', () => { moQR() })
@@ -322,6 +331,13 @@ onUnmounted(() => {
 	font-weight: 600;
 	border: none;
 	background: var(--vnet-brand);
+}
+
+.web-notice {
+	margin: 4px 0 8px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--vnet-text-muted);
 }
 
 /* Nút phụ: viền màu chính, không giành mắt với "Vào máy". */

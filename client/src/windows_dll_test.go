@@ -16,7 +16,7 @@ import (
 // là giao diện sập.) Thêm DLL mới thì thêm tên thật của nó vào đây.
 var systemDLLs = map[string]bool{
 	"user32.dll": true, "kernel32.dll": true, "gdi32.dll": true, "shell32.dll": true,
-	"ole32.dll": true, "msimg32.dll": true, "powrprof.dll": true,
+	"ole32.dll": true, "msimg32.dll": true, "powrprof.dll": true, "dnsapi.dll": true,
 }
 
 func TestTenDLLLaDLLHeThongThat(t *testing.T) {

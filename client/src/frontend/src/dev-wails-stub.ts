@@ -302,6 +302,9 @@ export function installDevWailsStub() {
 				GetNotifications: () => ok(JSON.stringify([])),
 				GetHardware: () => ok(JSON.stringify({ machine_code: 'KT-01', server_url: 'http://localhost:20800' })),
 				GetVersion: () => ok('dev'),
+				// ?web=off → quán không ghi lịch sử web, không có dòng báo.
+				GetWebHistoryNotice: () => ok(new URLSearchParams(location.search).get('web') === 'off' ? ''
+					: 'Quán lưu tên các trang web đã mở trên máy này kèm tài khoản đang chơi, giữ 30 ngày. Không lưu nội dung trang, từ khoá tìm kiếm hay mật khẩu.'),
 				GetProducts: () => ok(JSON.stringify([])),
 				GetCategories: () => ok(JSON.stringify(DEV_CATEGORIES)),
 				// Ảnh trỏ thẳng vào máy chủ đang chạy vì đó là điều thật sự cần

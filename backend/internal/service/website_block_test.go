@@ -44,6 +44,20 @@ func TestWebsiteBlockService_CreateRule_UrlDaiNhungTenMienNganVanHopLe(t *testin
 	}
 }
 
+// Luật chặn cả tên con: để lọt "com.vn" là chặn mọi trang .com.vn trên cả phòng máy.
+func TestWebsiteBlockService_CreateRule_TuChoiDuoiChung(t *testing.T) {
+	db, mock := newMockDB(t)
+	svc := NewWebsiteBlockService(db, NewAuditService(db))
+	for _, p := range []string{"com.vn", "https://www.co.uk/", "*.edu.vn"} {
+		_, err := svc.CreateRule(&CreateRuleRequest{Pattern: p}, "user-1")
+		assert.ErrorIs(t, err, errDuoiChung, p)
+	}
+	assert.NoError(t, mock.ExpectationsWereMet())
+	for _, p := range []string{"bao.com.vn", "blogspot.com", "facebook.com"} {
+		assert.False(t, laDuoiChung(p), p)
+	}
+}
+
 // Bấm sắp xếp cột Máy: mã máy không có trong bảng vi phạm nên sắp bằng truy vấn con, mới nhất
 // trước làm tiêu chí phụ.
 func TestWebsiteBlockService_ListViolations_SapTheoCot(t *testing.T) {

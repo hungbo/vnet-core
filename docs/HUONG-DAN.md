@@ -1220,7 +1220,7 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 | **Thanh toán** | **Phương thức thanh toán** quán nhận — danh sách hiện ở mọi chỗ thu tiền (thanh toán đơn, nạp tiền, mua gói). Mặc định có **Tiền mặt**, **Chuyển khoản**, **Ví điện tử**; thêm bằng **Thêm phương thức**, bật/tắt ở cột **Đang dùng** |
 | **Thông báo** | **Số lần báo** (mặc định 10) và **Cách nhau mỗi lần báo** (mặc định 5 giây) của chuông nhắc đơn hàng và yêu cầu nạp tiền chờ duyệt; bật/tắt từng loại thông báo nổi ở trang quản trị |
 | **Tính năng** | Bật/tắt **Cho phép điểm danh** và **Cho phép đánh giá dịch vụ** |
-| **Máy trạm** | Máy trạm làm gì khi phần mềm bị tắt (khởi động lại hay tắt máy), mất kết nối bao lâu thì khoá, bao lâu thì khởi động lại, **không ai đăng nhập bao lâu thì tắt máy hoặc cho ngủ chờ**, **Chặn ứng dụng**, **Ẩn lối tắt trên desktop**, **Metadata Riot** (máy diskless chơi Liên Minh) và **tài khoản quản trị máy trạm** cho cả quán (để trống mật khẩu là giữ nguyên). Máy trạm nhận giá trị mới trong khoảng 15 giây |
+| **Máy trạm** | Máy trạm làm gì khi phần mềm bị tắt (khởi động lại hay tắt máy), mất kết nối bao lâu thì khoá, bao lâu thì khởi động lại, **không ai đăng nhập bao lâu thì tắt máy hoặc cho ngủ chờ**, **Chặn ứng dụng**, **Ẩn lối tắt trên desktop**, **Metadata Riot** (máy diskless chơi Liên Minh), **Lịch sử duyệt web** (bật/tắt ghi và số ngày giữ — xem [Lịch sử & chặn web](#lịch-sử--chặn-web)) và **tài khoản quản trị máy trạm** cho cả quán (để trống mật khẩu là giữ nguyên). Máy trạm nhận giá trị mới trong khoảng 15 giây |
 
 **Điều dễ nhầm.**
 - **Nợ tối đa** là thứ quyết định khách nợ được bao nhiêu trước khi bị chặn mở máy.
@@ -1244,17 +1244,46 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 - Ô **Tiếng Việt** chọn giữa **Bỏ dấu** (chạy trên mọi máy in) và **Có dấu CP1258** (cần máy in hỗ trợ). Chọn sai thì phiếu ra ký tự lạ. Bấm **In thử** trước khi chốt.
 - Máy in đang gắn với danh mục nào thì phải gỡ ra trước khi xoá. Máy in **Mặc định** không xoá được.
 
-### Chặn website
+### Lịch sử & chặn web
 
-**Để làm gì.** Cấm truy cập một số tên miền trên máy khách.
+**Để làm gì.** Xem khách đã mở những trang web nào, và cấm truy cập một số trang trên máy khách.
 
-**Thao tác chính.** Hai tab: **Luật chặn** (Thêm/Sửa/Xoá, đặt **Lịch áp dụng** và **Phạm vi máy**) và **Nhật ký vi phạm**.
+**Thao tác chính.** Ba thẻ:
+
+| Thẻ | Dùng để |
+|---|---|
+| **Lịch sử web** | **Từng máy**: máy nào, hội viên nào, vào trang gì, lúc nào, mấy lần. **Vào nhiều nhất**: trang nào được mở nhiều nhất trong khoảng ngày đang lọc; bấm tên trang để xem máy nào đã vào. Lọc theo tên miền, mã máy, hội viên, ngày. Nút **Thêm chặn** ở mỗi dòng |
+| **Luật chặn** | Thêm/Sửa/Xoá luật, đặt **Lịch áp dụng** và **Phạm vi máy** |
+| **Nhật ký vi phạm** | Máy nào vừa thử vào trang bị chặn |
+
+**Chặn một trang từ lịch sử.** Bấm **Thêm chặn** → chọn chặn đúng tên miền đó hay cả trang → chọn tất cả máy hay vài nhóm máy → **Chặn**. Máy trạm áp dụng trong khoảng một phút. Dòng đã bị chặn hiện nhãn **Đã chặn**; chỉ chặn vài nhóm thì nhãn ghi tên nhóm. Muốn gỡ thì xoá luật ở thẻ **Luật chặn**.
 
 **Điều dễ nhầm.**
-- **Chỉ chặn được HTTP.** Trang HTTPS gọi thẳng sẽ báo lỗi kết nối — chặn vẫn có tác dụng nhưng không hiện trang giải thích và không ghi được vi phạm.
+- **Chặn là chặn cả tên con.** Luật `facebook.com` chặn luôn `m.facebook.com`. Muốn mở lại một tên con thì thêm luật loại **Cho phép** cho đúng tên đó. Cần máy trạm bản mới; máy trạm từ 1.0.35 trở về trước chỉ chặn tên gốc và `www.`.
+- **Trang HTTPS bị chặn hiện lỗi kết nối của trình duyệt**, không hiện trang giải thích của VNET. Quầy vẫn thấy ở **Nhật ký vi phạm** (máy trạm bản mới), mỗi trang một lần trong 5 phút.
+- **Không chặn được** khách dùng VPN, proxy hoặc gõ thẳng địa chỉ IP. Những thứ đó phải chặn ở router.
+- **Trang đang mở sẵn** chỉ bị chặn khi tải lại.
+- Không thêm được luật cho đuôi chung như `com.vn`: chặn nó là chặn mọi trang `.com.vn`.
 - Không đặt lịch nào = chặn 24/7. Không chọn nhóm máy nào = áp cho **tất cả** máy.
-- Loại **Cho phép** dùng để mở lại vài tên miền trong một danh mục đã chặn.
-- Chỉ cần gõ tên miền gốc — hệ thống tự bỏ `https://`, `www.`, đường dẫn và cổng.
+- Chỉ cần gõ tên miền gốc: hệ thống tự bỏ `https://`, `www.`, đường dẫn và cổng.
+- **Lịch sử không thấy cửa sổ ẩn danh và chế độ Khách** của trình duyệt, vì trình duyệt không ghi gì lại. Chỉ ghi được Chrome, Edge, Cốc Cốc, Brave.
+- **Một dòng gộp một giờ.** Cùng máy, cùng khách vào một trang nhiều lần trong một giờ thì là một dòng, cột **Số lần** tăng lên.
+- **Lịch sử trống** thì kiểm ba chỗ: công tắc **Ghi lịch sử web** ở **Cài đặt → Máy trạm** có bật không, máy trạm đã lên bản mới chưa, ô ngày có đang lọc **hôm nay** không.
+
+#### Lịch sử web là dữ liệu riêng tư của khách
+
+VNET chỉ lưu **tên miền** (không lưu địa chỉ đầy đủ, từ khoá tìm kiếm hay nội dung), giữ **30 ngày** rồi tự xoá. Đổi số ngày hoặc tắt hẳn ở **Cài đặt → Máy trạm → Lịch sử duyệt web**. Chỉ người có quyền `web_history.view` (chủ và quản lý) xem được, và mỗi lần xem đều có trong **Nhật ký hoạt động** (chọn hành động `view`).
+
+Khi đang bật, màn hình khoá, màn chính và mục **Thông tin** của máy trạm đều có dòng báo cho khách.
+
+**Quán cần làm thêm.** Theo [Nghị định 356/2025/NĐ-CP, Điều 4](https://luatvietnam.vn/dan-su/nghi-dinh-356-2025-nd-cp-quy-dinh-chi-tiet-luat-bao-ve-du-lieu-ca-nhan-422896-d1.html), dữ liệu theo dõi hoạt động trên mạng là dữ liệu cá nhân **nhạy cảm**. [Luật Bảo vệ dữ liệu cá nhân 91/2025/QH15, Điều 9](https://atld.vn/law/4057/content) đòi khách **đồng ý rõ ràng**, và im lặng không được coi là đồng ý. Dòng báo trên máy vì vậy chưa đủ. Nên:
+1. Thêm một câu vào đơn đăng ký hội viên để khách ký hoặc tích chọn, ví dụ: *"Tôi đồng ý để quán lưu tên các trang web tôi mở trên máy của quán, kèm tài khoản của tôi, trong 30 ngày, để quản lý an toàn của quán. Tôi có thể yêu cầu xem hoặc xoá."* Khách chưa đủ tuổi thì người đại diện đồng ý.
+2. Dán nội quy có câu đó ở quầy.
+3. Khách không đồng ý, hoặc quán chưa kịp làm hai việc trên, thì tắt công tắc **Ghi lịch sử web**.
+
+**Chưa có nút xoá lịch sử của riêng một khách.** Khách yêu cầu xoá thì hiện chỉ có cách hạ số ngày giữ (áp cho cả quán, máy chủ dọn mỗi giờ). **Bản sao lưu** database cũng chứa lịch sử tại lúc sao lưu, nên giữ tệp sao lưu kín như chính dữ liệu này.
+
+Phần này là thông tin tra cứu ngày 21/12/2026, không thay cho ý kiến luật sư.
 
 ### Cập nhật VNET
 
@@ -1352,6 +1381,7 @@ Vai trò nhân viên mặc định chỉ có `games.view`; quản lý và chủ 
 **Thao tác chính.** Chỉ xem, lọc theo hành động, đối tượng, người dùng, thời gian.
 
 **Điều dễ nhầm.**
+- **Xem thì không ghi, trừ một chỗ**: mỗi lần mở thẻ **Lịch sử web** là một dòng (hành động `view`), vì đó là dữ liệu riêng tư của khách.
 - **Ghi cả những lần thao tác thất bại.** Ai đã cố tắt máy nào mà lệnh không tới nơi cũng nằm trong đây.
 - Không xoá được và không sửa được. Đó là điểm mấu chốt của nhật ký.
 
@@ -1359,7 +1389,7 @@ Vai trò nhân viên mặc định chỉ có `games.view`; quản lý và chủ 
 
 # C. Phân quyền
 
-Mỗi API dành cho nhân viên được gác bằng đúng một **mã quyền** dạng `nhóm.việc` — `machines.remote`, `products.update`, `backups.create`… Danh mục có **148 mã**, cộng mã `*` (toàn quyền); nguồn duy nhất là `backend/internal/authz/catalog.go`, cả cài mới lẫn nâng cấp đều lấy danh mục từ đó. Một **vai trò** là một tập mã. Một tài khoản có thể mang **nhiều vai trò** và được hợp các mã của chúng.
+Mỗi API dành cho nhân viên được gác bằng đúng một **mã quyền** dạng `nhóm.việc` — `machines.remote`, `products.update`, `backups.create`… Danh mục có **153 mã**, cộng mã `*` (toàn quyền); nguồn duy nhất là `backend/internal/authz/catalog.go`, cả cài mới lẫn nâng cấp đều lấy danh mục từ đó. Một **vai trò** là một tập mã. Một tài khoản có thể mang **nhiều vai trò** và được hợp các mã của chúng.
 
 Menu cũng lọc theo mã: trang nào vai trò không có mã `….view` tương ứng thì không hiện (riêng Sao lưu, Nhật ký hoạt động, Thông báo và Quản lý hệ thống còn đòi thêm `client.admin`). Nhưng ẩn menu chưa phải là chặn — đọc [Điều dễ nhầm](#điều-dễ-nhầm-khi-phân-quyền) trước khi tin vào nó.
 
@@ -1377,15 +1407,15 @@ Menu cũng lọc theo mã: trang nào vai trò không có mã `….view` tương
 
 | Vai trò | Mã | Ý định |
 |---|---|---|
-| **owner** — Chủ | `*` và cả 148 mã | Toàn quyền. `*` bỏ qua mọi lần kiểm |
-| **manager** — Quản lý | 122 mã: tất cả **trừ** `*`, `client.admin`, nhóm `system` và nhóm `backoffice` | Lo toàn bộ việc kinh doanh hằng ngày — giá, khuyến mãi, sản phẩm, báo cáo, điều khiển màn hình máy, game, cập nhật máy khách — nhưng không chạm back-office |
-| **staff** — Nhân viên | 52 mã, xem cột *Nhân viên có* ở bảng dưới | **Vận hành** quầy chứ không **cấu hình**: xem được hầu hết mọi thứ, mở/trả/chuyển máy, nạp tiền, bán gói, nhận đặt chỗ, làm đơn và thu tiền, kiểm kê, mở/đóng/bàn giao ca — nhưng không đổi giá, không sửa khuyến mãi, không xoá dữ liệu nền |
+| **owner** — Chủ | `*` và cả 153 mã | Toàn quyền. `*` bỏ qua mọi lần kiểm |
+| **manager** — Quản lý | 127 mã: tất cả **trừ** `*`, `client.admin`, nhóm `system` và nhóm `backoffice` | Lo toàn bộ việc kinh doanh hằng ngày — giá, khuyến mãi, sản phẩm, báo cáo, điều khiển màn hình máy, game, cập nhật máy khách — nhưng không chạm back-office |
+| **staff** — Nhân viên | 55 mã, xem cột *Nhân viên có* ở bảng dưới | **Vận hành** quầy chứ không **cấu hình**: xem được hầu hết mọi thứ, mở/trả/chuyển máy, nạp tiền, bán gói, nhận đặt chỗ, làm đơn và thu tiền, kiểm kê, mở/đóng/bàn giao ca — nhưng không đổi giá, không sửa khuyến mãi, không xoá dữ liệu nền |
 
 Nhìn từ menu:
 
 - **owner** thấy tất cả.
 - **manager** không thấy **Nhật ký hoạt động**, **Nhật ký lỗi**, **Thông báo**, **Sao lưu**, và cả nhóm **Quản lý hệ thống**.
-- **staff** không thấy thêm **Báo cáo** và **Cập nhật VNET**. Nhân viên vẫn thấy **Cài đặt**, **Máy in**, **Chặn website**, **Cập nhật game**, nhưng gần như chỉ để xem.
+- **staff** không thấy thêm **Báo cáo** và **Cập nhật VNET**. Nhân viên vẫn thấy **Cài đặt**, **Máy in**, **Lịch sử & chặn web** (không có thẻ Lịch sử web), **Cập nhật game**, nhưng gần như chỉ để xem.
 
 ## Danh sách mã quyền
 
@@ -1410,7 +1440,7 @@ Hai cột cuối là cấp mặc định của `seed`. Trong cột *Nhân viên 
 | **Đơn hàng** (`orders`) | `orders.view` · `orders.create` · `orders.update` · `orders.delete` · `orders.status` · `orders.split` · `orders.pay` · `orders.print` | `view`, `create`, `update`, `status`, `split`, `pay`, `print` | tất cả |
 | **Cập nhật game** (`games`) | `games.view` · `games.create` · `games.update` · `games.delete` | `view` | tất cả |
 | **Cập nhật máy trạm** (`app_updates`) | `app_updates.view` · `app_updates.create` · `app_updates.update` · `app_updates.delete` | — | tất cả |
-| **Chặn website** (`website_rules`) | `website_rules.view` · `website_rules.create` · `website_rules.update` · `website_rules.delete` | `view` | tất cả |
+| **Chặn web và lịch sử web** (`website_rules`) | `website_rules.view` · `website_rules.create` · `website_rules.update` · `website_rules.delete` · `web_history.view` | `website_rules.view` | tất cả |
 | **Đánh giá dịch vụ** (`feedback`) | `feedback.view` | tất cả | tất cả |
 | **Điểm danh** (`attendance`) | `attendance.view` | tất cả | tất cả |
 | **Kho: kiểm kê, sổ kho, đơn vị tính** (`inventory`) | `inventory_counts.view` · `inventory_counts.open` · `inventory_counts.count` · `inventory_counts.commit` · `inventory_counts.cancel` · `stock.view` · `stock.create` · `units.view` | `inventory_counts.view`, `inventory_counts.open`, `inventory_counts.count`, `stock.view`, `stock.create`, `units.view` | tất cả |
