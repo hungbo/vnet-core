@@ -73,13 +73,29 @@ func TestLastSignal_MayTreoThiImLang(t *testing.T) {
 
 func TestNoteSignal_KhongPhinhVoTan(t *testing.T) {
 	h := New(nil)
-	h.signals.last = map[machineKey]time.Time{}
-	for i := range maxMachineSignals {
-		h.signals.last[machineKey{"BIA" + strconv.Itoa(i), "10.0.0.9"}] = time.Now().Add(-2 * time.Minute)
+	real := &Client{machineCode: "MAY01", remoteIP: "10.0.0.1"}
+	h.noteSignal(real)
+	before, _ := h.LastSignal("MAY01", "10.0.0.1")
+
+	// Mã bịa liên tục, mục nào cũng còn mới: không vượt trần, và máy đã biết vẫn được cập nhật.
+	for i := range 3 * maxMachineSignals {
+		h.noteSignal(&Client{machineCode: "BIA" + strconv.Itoa(i), remoteIP: "10.0.0.9"})
 	}
-	h.noteSignal(&Client{machineCode: "MAY01", remoteIP: "10.0.0.1"})
+	assert.Len(t, h.signals.last, maxMachineSignals)
+	h.noteSignal(real)
+	after, _ := h.LastSignal("MAY01", "10.0.0.1")
+	assert.True(t, after.After(before))
+
+	// Mã bịa thôi trả lời thì lượt dọn sau trả chỗ cho máy mới.
+	for k := range h.signals.last {
+		h.signals.last[k] = time.Now().Add(-2 * time.Minute)
+	}
+	h.signals.swept = time.Time{}
+	h.noteSignal(&Client{machineCode: "MAY02", remoteIP: "10.0.0.2"})
 	assert.Len(t, h.signals.last, 1)
+
 	h.noteSignal(&Client{}) // trang quản trị không có mã máy
+	h.noteSignal(&Client{machineCode: strings.Repeat("x", maxMachineCodeLen+1), remoteIP: "10.0.0.9"})
 	assert.Len(t, h.signals.last, 1)
 }
 
