@@ -20,7 +20,8 @@ if (!String.prototype.replaceAll) {
     configurable: true,
     writable: true,
     value(this: string, search: string | RegExp, replacement: string) {
-      const pattern = search instanceof RegExp ? search : new RegExp(search.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&'), 'g');
+      const pattern =
+        search instanceof RegExp ? search : new RegExp(search.replace(/[$()*+.?[\\\]^{|}]/g, '\\$&'), 'g');
       return this.replace(pattern, replacement);
     }
   });

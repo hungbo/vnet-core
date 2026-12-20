@@ -1,8 +1,7 @@
 import type { Plugin } from 'vite';
 
 const AWAIT_LINE = 'supportsWebCodecsH264Decode = await _checkWebCodecsH264DecodeSupport();';
-const THEN_LINE =
-  '_checkWebCodecsH264DecodeSupport().then(ok => { supportsWebCodecsH264Decode = ok; }, () => {});';
+const THEN_LINE = '_checkWebCodecsH264DecodeSupport().then(ok => { supportsWebCodecsH264Decode = ok; }, () => {});';
 
 /**
  * noVNC có đúng một `await` ngoài cùng (dò xem trình duyệt giải mã được H.264 không). Chrome dưới 89 không đọc được
