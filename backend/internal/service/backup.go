@@ -96,6 +96,31 @@ func (s *BackupService) Create(req *CreateBackupRequest) (*model.BackupLog, erro
 	return &backup, nil
 }
 
+// CreateNow sao lưu ngay trong lời gọi này và chỉ trả về khi tệp đã đọc lại được. Không phải bản tự động nên không
+// bao giờ bị tự dọn.
+func (s *BackupService) CreateNow(notes string, createdBy *string) (*model.BackupLog, error) {
+	now := time.Now()
+	backup := model.BackupLog{
+		FileName:  "backup_" + now.Format("20060102_150405") + ".sql",
+		Status:    "running",
+		Notes:     notes,
+		CreatedBy: createdBy,
+		StartedAt: now,
+	}
+	if err := s.db.Create(&backup).Error; err != nil {
+		return nil, err
+	}
+	s.runPgDump(&backup)
+	if backup.Status != "completed" {
+		return nil, fmt.Errorf("sao lưu database hỏng: %s", backup.Notes)
+	}
+	// Đọc mục lục của tệp: pg_dump báo xong mà ổ đĩa hỏng thì tới lúc cần khôi phục mới biết là quá muộn.
+	if out, err := exec.Command("pg_restore", "--list", backup.FilePath).CombinedOutput(); err != nil {
+		return nil, fmt.Errorf("tệp sao lưu không đọc lại được: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return &backup, nil
+}
+
 func (s *BackupService) Restore(id string) error {
 	var backup model.BackupLog
 	if err := s.db.Where("id = ?", id).First(&backup).Error; err != nil {

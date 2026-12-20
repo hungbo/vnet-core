@@ -38,6 +38,7 @@ import (
 	"github.com/vnet/core/internal/model"
 	"github.com/vnet/core/internal/router"
 	"github.com/vnet/core/internal/scheduler"
+	"github.com/vnet/core/internal/serverupdate"
 	"github.com/vnet/core/internal/service"
 	"github.com/vnet/core/pkg/jwt"
 	"github.com/vnet/core/pkg/response"
@@ -51,6 +52,11 @@ func main() {
 	// chạy nổi trên máy này không trước khi dừng dịch vụ.
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
 		fmt.Println(version)
+		return
+	}
+	// Tiến trình riêng do tác vụ Windows chạy để thay vnet-server.exe (internal/serverupdate).
+	if len(os.Args) > 1 && os.Args[1] == serverupdate.UpdaterFlag {
+		runUpdater()
 		return
 	}
 
@@ -218,6 +224,9 @@ func main() {
 		},
 	})
 	sched.Start(ctx)
+
+	// Vừa được thay bằng bản mới (hay bản mới hỏng và bản cũ được trả về): ghi kết quả cho chủ quán biết.
+	go h.ServerUpdate.Service().ReportLastRun(ctx)
 
 	// Đọc giao dịch tiền vào từ Hub để tự xác nhận nạp QR.
 	go qrSvc.RunBankSync(ctx)

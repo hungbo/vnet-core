@@ -619,6 +619,7 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 			{
 				serverUpdate.GET("", middleware.PermissionRequired("server_update.view"), h.ServerUpdate.Status)
 				serverUpdate.POST("/check", middleware.PermissionRequired("server_update.view"), h.ServerUpdate.Check)
+				serverUpdate.POST("/install", middleware.PermissionRequired("server_update.install"), h.ServerUpdate.Install)
 			}
 
 			chat := protected.Group("/chat")

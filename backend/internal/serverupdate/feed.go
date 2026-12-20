@@ -13,13 +13,11 @@ import (
 	"time"
 )
 
-// Release là phần dùng tới của một mục trong danh sách Release của GitHub.
+// release là phần dùng tới của một mục trong danh sách Release của GitHub.
 type release struct {
-	TagName     string    `json:"tag_name"`
-	Draft       bool      `json:"draft"`
-	HTMLURL     string    `json:"html_url"`
-	PublishedAt time.Time `json:"published_at"`
-	Assets      []asset   `json:"assets"`
+	TagName string  `json:"tag_name"`
+	Draft   bool    `json:"draft"`
+	Assets  []asset `json:"assets"`
 }
 
 type asset struct {
@@ -39,12 +37,16 @@ func (r *release) asset(name string) string {
 // Available là bản mới mà quán cài được.
 type Available struct {
 	Manifest
-	PageURL     string    `json:"page_url"`
-	PackageURL  string    `json:"package_url"`
-	SetupURL    string    `json:"setup_url"`
-	PublishedAt time.Time `json:"published_at"`
+	// PackageURL lấy từ danh sách Release, KHÔNG được ký: chỉ dùng để tải zip, và zip phải khớp băm trong bản kê.
+	// Đừng thêm đường dẫn nào khác kiểu này để hiện cho người bấm vào.
+	PackageURL string
 	// NeedsInstaller: bản đang chạy thấp hơn min_from, phải chạy bộ cài đầy đủ.
-	NeedsInstaller bool `json:"needs_installer"`
+	NeedsInstaller bool
+}
+
+// PageURL là trang Release của bản này, dựng từ số bản đã ký.
+func (a *Available) PageURL() string {
+	return "https://github.com/hungbo/vnet-core/releases/tag/" + TagPrefix + a.Version
 }
 
 // Client đọc danh sách Release và tải tệp.
@@ -142,8 +144,7 @@ func (c *Client) Latest(ctx context.Context, current string) (*Available, error)
 			continue
 		}
 		return &Available{
-			Manifest: *m, PageURL: r.HTMLURL, PackageURL: pkgURL, SetupURL: r.asset(SetupName(version)),
-			PublishedAt: r.PublishedAt, NeedsInstaller: CompareVersions(current, m.MinFrom) < 0,
+			Manifest: *m, PackageURL: pkgURL, NeedsInstaller: CompareVersions(current, m.MinFrom) < 0,
 		}, nil
 	}
 	return nil, nil

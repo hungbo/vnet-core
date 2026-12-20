@@ -137,6 +137,7 @@ const AUDITED_TOPICS = [
   'orders',
   'games',
   'app-updates',
+  'server-update',
   'website-rules',
   'machine-prices',
   'time-pricing',

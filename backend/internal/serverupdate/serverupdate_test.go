@@ -123,7 +123,7 @@ func newFakeGitHub(t *testing.T) *fakeGitHub {
 }
 
 func (g *fakeGitHub) add(tag string, files map[string][]byte) {
-	r := release{TagName: tag, HTMLURL: g.srv.URL + "/" + tag}
+	r := release{TagName: tag}
 	for name, b := range files {
 		g.files["/"+tag+"/"+name] = b
 		r.Assets = append(r.Assets, asset{Name: name, URL: g.srv.URL + "/" + tag + "/" + name})
@@ -160,8 +160,7 @@ func signed(t *testing.T, s *signer, version, minFrom string) map[string][]byte 
 	pkg := zipWith(t, ExeName, exe)
 	data, err := json.Marshal(manifestFor(version, minFrom, exe, pkg))
 	require.NoError(t, err)
-	return map[string][]byte{PackageName(version): pkg, ManifestName: data, SignatureName: s.sign(data),
-		SetupName(version): []byte("setup")}
+	return map[string][]byte{PackageName(version): pkg, ManifestName: data, SignatureName: s.sign(data)}
 }
 
 func (g *fakeGitHub) client(s *signer) *Client {
@@ -193,7 +192,7 @@ func TestLatest_ChonBanMoiNhatDaKy(t *testing.T) {
 	assert.Equal(t, "1.1.36", a.Version)
 	assert.False(t, a.NeedsInstaller)
 	assert.Equal(t, "Có gì mới ở 1.1.36", a.Notes)
-	assert.True(t, strings.HasSuffix(a.SetupURL, "/vnet-server-setup-1.1.36.exe"), a.SetupURL)
+	assert.Equal(t, "https://github.com/hungbo/vnet-core/releases/tag/server-1.1.36", a.PageURL())
 
 	a, err = c.Latest(context.Background(), "1.1.34")
 	require.NoError(t, err)

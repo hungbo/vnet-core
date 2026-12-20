@@ -55,9 +55,6 @@ type Manifest struct {
 // PackageName là tên tệp zip của một bản.
 func PackageName(version string) string { return "vnet-server-" + version + ".zip" }
 
-// SetupName là tên bộ cài đầy đủ của một bản.
-func SetupName(version string) string { return "vnet-server-setup-" + version + ".exe" }
-
 var (
 	versionRe = regexp.MustCompile(`^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$`)
 	sha256Re  = regexp.MustCompile(`^[0-9a-f]{64}$`)
