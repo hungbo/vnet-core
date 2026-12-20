@@ -9,46 +9,62 @@ import (
 // maQuyenGear là các mã quyền của trang Thuê gear.
 var maQuyenGear = []string{"gear.view", "gear.rent", "gear.manage", "gear.waive"}
 
+// mocQuyenGear: đã cấp quyền gear cho quản lý và nhân viên hay chưa. Ghi trong schema_migrations, cùng
+// bảng và cùng kiểu tên với các mốc cấp quyền của cmd/migrate.
+const mocQuyenGear = "grant_gear_v1"
+
 // ThemQuyenGear đưa quyền của trang Thuê gear vào hệ thống đã chạy, mỗi lần máy chủ khởi động.
 //
 // Quán cập nhật bằng cách thay vnet-server.exe, không chạy cmd/migrate, nên mã mới phải tự có ở
 // đây: thiếu nó thì trang Phân quyền không có ô để tick và chỉ chủ quán mở được trang.
 //
-// Chỉ cấp cho vai trò đúng lần mã vừa được thêm. Lần sau mã đã có sẵn thì không đụng gì, nên quyền
-// mà quản trị viên bỏ tick không tự quay lại. Bộ cài và docker-compose đều bật máy chủ trước rồi mới
-// chạy cmd/migrate, nên hàm này luôn tới trước bước bổ sung danh mục của nó.
+// Cấp cho vai trò ĐÚNG MỘT LẦN theo mốc, không theo việc mã có vừa được thêm hay không: một bước
+// khác thêm mã trước (cmd/migrate, hay bước nâng database lúc khởi động) thì quản lý và nhân viên
+// vẫn được cấp, còn quyền mà quản trị viên đã bỏ tick thì không tự quay lại.
 func ThemQuyenGear(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		for _, p := range authz.Catalog {
 			if !contains(maQuyenGear, p.Code) {
 				continue
 			}
-			them := tx.Exec(`INSERT INTO permissions (code, name, module) VALUES (?, ?, ?)
-				ON CONFLICT (code) DO NOTHING`, p.Code, p.Name, p.Module)
-			if them.Error != nil {
-				return them.Error
-			}
-			if them.RowsAffected == 0 {
-				continue
-			}
-			// Vai trò giữ "*" đã qua mọi cửa; cấp thêm để trang Phân quyền hiện đúng là có.
-			vaiTro := []string{}
-			if contains(authz.ManagerCodes(), p.Code) {
-				vaiTro = append(vaiTro, "manager")
-			}
-			if contains(authz.StaffCodes(), p.Code) {
-				vaiTro = append(vaiTro, "staff")
-			}
-			if err := tx.Exec(`INSERT INTO role_permissions (role_id, permission_id)
-				SELECT r.id, moi.id FROM roles r, permissions moi
-				WHERE moi.code = ? AND (r.name IN ? OR EXISTS (
-					SELECT 1 FROM role_permissions rp JOIN permissions q ON q.id = rp.permission_id
-					WHERE rp.role_id = r.id AND q.code = ?))
-				ON CONFLICT DO NOTHING`, p.Code, vaiTro, authz.Wildcard).Error; err != nil {
+			if err := tx.Exec(`INSERT INTO permissions (code, name, module) VALUES (?, ?, ?)
+				ON CONFLICT (code) DO NOTHING`, p.Code, p.Name, p.Module).Error; err != nil {
 				return err
 			}
 		}
-		return nil
+		// Cùng câu tạo bảng với cmd/migrate: lần khởi động đầu tiên chạy trước nó.
+		if err := tx.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+			name VARCHAR(255) PRIMARY KEY,
+			applied_at TIMESTAMPTZ DEFAULT NOW()
+		)`).Error; err != nil {
+			return err
+		}
+		moc := tx.Exec(`INSERT INTO schema_migrations (name) VALUES (?) ON CONFLICT DO NOTHING`, mocQuyenGear)
+		if moc.Error != nil || moc.RowsAffected == 0 {
+			return moc.Error
+		}
+		for _, v := range []struct {
+			ten string
+			ma  []string
+		}{{"manager", authz.ManagerCodes()}, {"staff", authz.StaffCodes()}} {
+			var ma []string
+			for _, m := range maQuyenGear {
+				if contains(v.ma, m) {
+					ma = append(ma, m)
+				}
+			}
+			if err := tx.Exec(`INSERT INTO role_permissions (role_id, permission_id)
+				SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = ? AND p.code IN ?
+				ON CONFLICT DO NOTHING`, v.ten, ma).Error; err != nil {
+				return err
+			}
+		}
+		// Vai trò giữ "*" đã qua mọi cửa; cấp thêm để trang Phân quyền hiện đúng là có.
+		return tx.Exec(`INSERT INTO role_permissions (role_id, permission_id)
+			SELECT rp.role_id, moi.id FROM role_permissions rp
+			JOIN permissions q ON q.id = rp.permission_id AND q.code = ?
+			JOIN permissions moi ON moi.code IN ?
+			ON CONFLICT DO NOTHING`, authz.Wildcard, maQuyenGear).Error
 	})
 }
 

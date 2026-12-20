@@ -153,37 +153,35 @@ func TestOrderService_QuyenDoiTrangThai_DonGear(t *testing.T) {
 	}
 }
 
-// Mã vừa thêm thì cấp cho vai trò; mã đã có từ lần khởi động trước thì không cấp lại, kẻo quyền quản
-// trị viên đã bỏ tick tự quay về.
+// Cấp cho vai trò đúng một lần theo mốc. Mã đã có sẵn (một bước khác thêm trước) mà chưa có mốc thì
+// vẫn cấp; đã có mốc thì không cấp lại, kẻo quyền quản trị viên đã bỏ tick tự quay về.
 func TestThemQuyenGear(t *testing.T) {
-	db, mock := newMockDB(t)
-	mock.ExpectBegin()
-	for i, c := range []struct {
-		ma   string
-		vai  []interface{}
-		them int64
-	}{
-		{"gear.view", []interface{}{"manager", "staff"}, 1},
-		{"gear.rent", []interface{}{"manager", "staff"}, 0},
-		{"gear.manage", []interface{}{"manager"}, 1},
-		{"gear.waive", []interface{}{"manager"}, 0},
-	} {
-		mock.ExpectExec(`INSERT INTO permissions`).WithArgs(c.ma, sqlmock.AnyArg(), "gear").
-			WillReturnResult(sqlmock.NewResult(0, c.them))
-		if c.them == 0 {
-			continue
+	chayToiMoc := func(mocMoi int64) sqlmock.Sqlmock {
+		db, mock := newMockDB(t)
+		mock.ExpectBegin()
+		for _, ma := range maQuyenGear {
+			mock.ExpectExec(`INSERT INTO permissions`).WithArgs(ma, sqlmock.AnyArg(), "gear").
+				WillReturnResult(sqlmock.NewResult(0, 0)) // mã đã có sẵn
 		}
-		cap := mock.ExpectExec(`INSERT INTO role_permissions`)
-		if len(c.vai) == 2 {
-			cap.WithArgs(c.ma, c.vai[0], c.vai[1], authz.Wildcard)
-		} else {
-			cap.WithArgs(c.ma, c.vai[0], authz.Wildcard)
+		mock.ExpectExec(`CREATE TABLE IF NOT EXISTS schema_migrations`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectExec(`INSERT INTO schema_migrations`).WithArgs(mocQuyenGear).
+			WillReturnResult(sqlmock.NewResult(0, mocMoi))
+		if mocMoi == 1 {
+			mock.ExpectExec(`INSERT INTO role_permissions`).
+				WithArgs("manager", "gear.view", "gear.rent", "gear.manage", "gear.waive").
+				WillReturnResult(sqlmock.NewResult(0, 4))
+			mock.ExpectExec(`INSERT INTO role_permissions`).WithArgs("staff", "gear.view", "gear.rent").
+				WillReturnResult(sqlmock.NewResult(0, 2))
+			mock.ExpectExec(`INSERT INTO role_permissions`).
+				WithArgs(authz.Wildcard, "gear.view", "gear.rent", "gear.manage", "gear.waive").
+				WillReturnResult(sqlmock.NewResult(0, 4))
 		}
-		cap.WillReturnResult(sqlmock.NewResult(0, int64(i)))
+		mock.ExpectCommit()
+		require.NoError(t, ThemQuyenGear(db))
+		return mock
 	}
-	mock.ExpectCommit()
-	require.NoError(t, ThemQuyenGear(db))
-	assert.NoError(t, mock.ExpectationsWereMet())
+	assert.NoError(t, chayToiMoc(1).ExpectationsWereMet())
+	assert.NoError(t, chayToiMoc(0).ExpectationsWereMet())
 }
 
 // Nhân viên quầy giao và nhận được gear nhưng không đổi giá, không miễn tiền.
