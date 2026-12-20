@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -48,9 +47,6 @@ type clientPolicy struct {
 	WallpaperIntervalSeconds int64  `json:"wallpaper_interval_seconds,omitempty"`
 	// Ứng dụng chạy khi khách đăng nhập (startupapps.go), mỗi dòng một tệp .exe; rỗng = tắt.
 	StartupApps string `json:"startup_apps,omitempty"`
-	// Alt+K đóng mọi ứng dụng đang hiện cửa sổ (closeapps.go) trừ CloseExclude ("discord,steam").
-	CloseHotkey  bool   `json:"close_hotkey,omitempty"`
-	CloseExclude string `json:"close_exclude,omitempty"`
 	// Các đường mạng khách chọn được (networkline.go), mỗi dòng "Tên=IP gateway", dòng đầu là đường mặc định; rỗng = tắt.
 	NetworkLines string `json:"network_lines,omitempty"`
 	// Số ngày quán giữ lịch sử web (webhistory.go); 0 = không ghi gì. Máy chủ cũ không gửi trường này: không ghi.
@@ -93,17 +89,11 @@ func normalizePolicy(p clientPolicy) clientPolicy {
 	// ép về dạng chuẩn ngay cổng vào chứ không tin thẳng chuỗi nhận về.
 	p.HiddenShortcuts = chuanHoaLoiTat(p.HiddenShortcuts)
 	p.RiotMetadataSource = chuanHoaNguonRiot(p.RiotMetadataSource)
-	// Ba tính năng sau chạm vào hình nền, tệp chạy và tiến trình của khách: cùng luật với máy chủ, kiểm lại ở cổng vào.
+	// Các mục sau chạm vào hình nền, tệp chạy và đường mạng của khách: cùng luật với máy chủ, kiểm lại ở cổng vào.
 	p.Wallpapers = strings.Join(danhSachHinhNen(p.Wallpapers), "\n")
 	p.WallpaperIntervalSeconds = khoangTrinhChieuMay(p.WallpaperIntervalSeconds)
 	p.StartupApps = strings.Join(danhSachUngDungKhoiDong(p.StartupApps), "\n")
 	p.NetworkLines = chuoiDuongMang(danhSachDuongMang(p.NetworkLines))
-	var exclude []string
-	for n := range danhSachLoaiTruDong(p.CloseExclude) {
-		exclude = append(exclude, n)
-	}
-	sort.Strings(exclude) // thứ tự cố định: so sánh == giữa hai lần chuẩn hoá không được lệch vì thứ tự map
-	p.CloseExclude = strings.Join(exclude, ",")
 	// Nửa tài khoản (có tên không băm hoặc ngược lại) là không có tài khoản.
 	if p.LocalAdminUsername == "" || p.LocalAdminHash == "" {
 		p.LocalAdminUsername, p.LocalAdminHash = "", ""

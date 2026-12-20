@@ -887,23 +887,17 @@ func TestAnhChupHopLe(t *testing.T) {
 	}
 }
 
-// Nguồn metadata Riot trong nhịp tim: quán đã tải game Riot thì luôn dùng đường dẫn tự điền theo nơi tải,
-// kể cả khi admin ghi tay một giá trị (quán thật để sót D:\Games của phòng thử, máy trạm thấy ổ game là E:,
-// LMHT/VALORANT đòi cài lại). Giá trị ghi tay chỉ dùng khi chưa tải game Riot nào; "off" tắt hẳn. Chỉ một
-// câu đọc cài đặt, như trước.
+// Nguồn metadata Riot trong nhịp tim luôn đi theo nơi quán đã tải game Riot. Ô cài đặt đã bỏ: giá trị còn sót
+// trong database (đường dẫn ghi tay, "off") không còn tác dụng. Chỉ một câu đọc cài đặt, như trước.
 func TestMachineService_ClientPolicy_RiotSource(t *testing.T) {
 	const auto = `E:\Games\Riot Games\_vnet\ProgramData\Riot Games`
 	derived := func() string { return auto }
 	none := func() string { return "" }
-	never := func() string {
-		t.Fatal("cài đặt đã quyết định, không được hỏi nguồn tự điền")
-		return ""
-	}
 	policy := func(stored string, src func() string) string {
 		db, mock := newMockDB(t)
 		rows := sqlmock.NewRows([]string{"group_name", "key", "value"})
 		if stored != "" {
-			rows.AddRow(ClientGroup, RiotMetadataSourceKey, stored)
+			rows.AddRow(ClientGroup, "riot_metadata_source", stored)
 		}
 		mock.ExpectQuery(`SELECT \* FROM "system_settings" WHERE group_name = \$1`).WithArgs(ClientGroup).WillReturnRows(rows)
 		svc := NewMachineService(db, nil, NewAuditService(db))
@@ -915,15 +909,9 @@ func TestMachineService_ClientPolicy_RiotSource(t *testing.T) {
 		return got
 	}
 
-	assert.Equal(t, auto, policy(`"D:\\Games\\Riot Games\\_vnet\\ProgramData\\Riot Games"`, derived),
-		"game Riot đã tải thắng giá trị ghi tay")
-	assert.Equal(t, `D:\X\meta`, policy(`"D:\\X\\meta"`, none), "chưa tải game Riot nào: dùng giá trị ghi tay")
-	assert.Equal(t, `D:\X\meta`, policy(`"D:\\X\\meta"`, nil), "không nối nguồn tự điền: giá trị ghi tay như trước")
-	assert.Equal(t, "", policy("", none), "chưa tải, chưa đặt: không có nguồn")
-	assert.Equal(t, auto, policy("", derived), "chưa đặt")
-	assert.Equal(t, auto, policy(`""`, derived), "để trống")
-	assert.Equal(t, auto, policy(`"..\\x"`, derived), "giá trị sai coi như để trống")
-	assert.Equal(t, "", policy(`"off"`, never))
-	assert.Equal(t, "", policy(`" OFF "`, never), "off không phân biệt hoa thường và khoảng trắng")
-	assert.Equal(t, "", policy("", nil), "không nối nguồn tự điền: để trống là tắt như trước")
+	for _, stored := range []string{"", `""`, `"D:\\X\\meta"`, `"off"`} {
+		assert.Equal(t, auto, policy(stored, derived), "đã tải game Riot, cài đặt còn sót %s", stored)
+		assert.Equal(t, "", policy(stored, none), "chưa tải game Riot nào, cài đặt còn sót %s", stored)
+	}
+	assert.Equal(t, "", policy("", nil), "không nối nguồn: không chép")
 }

@@ -241,12 +241,11 @@ function applyClientDefaults() {
       ? 300
       : reboot;
   if (settings.idle_action !== 'shutdown' && settings.idle_action !== 'standby') settings.idle_action = 'shutdown';
-  // Phím nóng Alt+K mặc định TẮT; khoảng đổi hình nền là số (cột lưu chuỗi).
-  if (settings.close_hotkey !== 'true' && settings.close_hotkey !== 'false') settings.close_hotkey = 'false';
   // Lịch sử web mặc định BẬT, giữ 30 ngày: khớp webHistoryDays ở máy chủ.
   if (settings.web_history_enabled !== 'false') settings.web_history_enabled = 'true';
   const whDays = Number(settings.web_history_days);
   settings.web_history_days = Number.isFinite(whDays) && whDays >= 1 ? whDays : 30;
+  // Khoảng đổi hình nền là số (cột lưu chuỗi).
   const wp = Number(settings.wallpaper_interval_seconds);
   settings.wallpaper_interval_seconds = Number.isFinite(wp) && wp > 0 ? wp : 0;
   const idle = Number(settings.idle_shutdown_minutes);
@@ -772,27 +771,6 @@ onMounted(() => {
                 {{ $t('vnetPages.settings.startupAppsHint') }}
               </div>
             </ElFormItem>
-            <ElDivider content-position="left">{{ $t('vnetPages.settings.closeTitle') }}</ElDivider>
-            <ElFormItem :label="$t('vnetPages.settings.closeHotkey')">
-              <ElSwitch
-                :model-value="settings.close_hotkey === 'true'"
-                @update:model-value="(v: any) => (settings.close_hotkey = v ? 'true' : 'false')"
-              />
-              <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; margin-left: 12px">
-                {{ $t('vnetPages.settings.closeHotkeyHint') }}
-              </div>
-            </ElFormItem>
-            <ElFormItem :label="$t('vnetPages.settings.closeExclude')">
-              <ElInput
-                v-model="settings.close_exclude"
-                type="textarea"
-                :rows="3"
-                :placeholder="$t('vnetPages.settings.closeExcludePlaceholder')"
-              />
-              <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5">
-                {{ $t('vnetPages.settings.closeExcludeHint') }}
-              </div>
-            </ElFormItem>
             <ElDivider content-position="left">{{ $t('vnetPages.settings.webHistoryTitle') }}</ElDivider>
             <ElFormItem :label="$t('vnetPages.settings.webHistoryEnabled')">
               <ElSwitch
@@ -819,17 +797,6 @@ onMounted(() => {
               />
               <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5">
                 {{ $t('vnetPages.settings.networkLinesHint') }}
-              </div>
-            </ElFormItem>
-            <ElDivider content-position="left">{{ $t('vnetPages.settings.riotMetadataTitle') }}</ElDivider>
-            <ElFormItem :label="$t('vnetPages.settings.riotMetadataSource')">
-              <ElInput
-                v-model="settings.riot_metadata_source"
-                :placeholder="$t('vnetPages.settings.riotMetadataPlaceholder')"
-                clearable
-              />
-              <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5">
-                {{ $t('vnetPages.settings.riotMetadataHint') }}
               </div>
             </ElFormItem>
             <ElDivider content-position="left">{{ $t('vnetPages.settings.localAdminTitle') }}</ElDivider>

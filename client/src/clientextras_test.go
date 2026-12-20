@@ -86,36 +86,24 @@ func TestResolveStartupApp(t *testing.T) {
 	}
 }
 
-func TestChonDeDong(t *testing.T) {
+func TestUngDungCuaKhach(t *testing.T) {
 	apps := []openApp{
 		{1, "explorer"}, {2, "chrome"}, {3, "VALORANT-Win64-Shipping.exe"}, {4, "discord"}, {5, "vnet-client"},
 		{6, "chrome"}, {2, "chrome"}, {7, "Steam.exe"}, {8, "ctfmon"}, {0, "x"}, {9, ""}, {100, "tenvnet"},
 	}
-	got := chonDeDong(apps, danhSachLoaiTruDong("Discord.exe, steam"), 100, "tenvnet.exe")
+	got := ungDungCuaKhach(apps, 100, "tenvnet.exe")
 	var names []string
 	for _, a := range got {
 		names = append(names, a.Name)
 	}
-	want := []string{"chrome", "VALORANT-Win64-Shipping.exe", "chrome"}
+	want := []string{"chrome", "VALORANT-Win64-Shipping.exe", "discord", "chrome", "Steam.exe"}
 	if !sameStrings(names, want) {
-		t.Errorf("đóng %v, mong %v", names, want)
+		t.Errorf("được %v, mong %v", names, want)
 	}
 	for _, a := range got {
 		if a.PID == 100 || a.PID == 5 || a.PID == 1 {
-			t.Errorf("không được đóng tiến trình %v", a)
+			t.Errorf("không phải ứng dụng của khách: %v", a)
 		}
-	}
-}
-
-func TestDanhSachLoaiTruDong(t *testing.T) {
-	got := danhSachLoaiTruDong("Discord.exe, STEAM\nbad name!,;chrome")
-	for _, n := range []string{"discord", "steam", "chrome"} {
-		if !got[n] {
-			t.Errorf("thiếu %q trong %v", n, got)
-		}
-	}
-	if len(got) != 3 {
-		t.Errorf("tên sai phải bị bỏ: %v", got)
 	}
 }
 

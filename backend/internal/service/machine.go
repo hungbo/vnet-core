@@ -38,8 +38,8 @@ func (s *MachineService) WithSessions(sess *SessionService) *MachineService {
 	return s
 }
 
-// WithRiotSource nối nguồn metadata Riot mặc định (GameService.RiotMetadataSource) vào
-// ClientPolicy. Không có nó, cài đặt để trống nghĩa là tắt như trước.
+// WithRiotSource nối nguồn metadata Riot (GameService.RiotMetadataSource) vào
+// ClientPolicy. Không có nó, máy trạm không chép metadata.
 func (s *MachineService) WithRiotSource(f func() string) *MachineService {
 	s.riotSource = f
 	return s
@@ -876,17 +876,13 @@ func (s *MachineService) Heartbeat(id string, req HeartbeatRequest) error {
 // ClientPolicy là chính sách bảo vệ mà máy trạm nhận về trong phản hồi nhịp tim. Đọc từ cài đặt
 // và ép về khoảng hợp lệ: giá trị sai khoá oan hoặc khởi động lại oan cả phòng máy.
 //
-// Nguồn metadata Riot đi theo nơi quán đã tải game Riot (GameService.RiotMetadataSource), kể cả khi ô
-// cài đặt có giá trị: một đường dẫn ghi tay cũ (ổ D: của phòng máy khác) làm máy trạm không chép được
-// metadata và Riot đòi cài lại LMHT/VALORANT dù game đã tải xong. Ô cài đặt chỉ dùng khi quán chưa tải
-// game Riot nào qua VNET; "off" là tắt hẳn.
+// Nguồn metadata Riot không phải cài đặt: nó luôn đi theo nơi quán đã tải game Riot
+// (GameService.RiotMetadataSource); chưa tải game Riot nào thì rỗng. Giá trị riot_metadata_source còn sót
+// trong cài đặt của quán cũ bị bỏ qua.
 func (s *MachineService) ClientPolicy() ClientPolicy {
-	m := settingsGroup(s.db, ClientGroup)
-	p := clientPolicyFrom(m)
-	if s.riotSource != nil && !strings.EqualFold(strings.TrimSpace(m[RiotMetadataSourceKey]), RiotMetadataOff) {
-		if auto := s.riotSource(); auto != "" {
-			p.RiotMetadataSource = auto
-		}
+	p := clientPolicyFrom(settingsGroup(s.db, ClientGroup))
+	if s.riotSource != nil {
+		p.RiotMetadataSource = s.riotSource()
 	}
 	return p
 }

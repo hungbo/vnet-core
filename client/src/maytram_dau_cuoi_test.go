@@ -12,10 +12,11 @@ import (
 )
 
 // Chuỗi C1–C4 từ lúc máy chủ trả nhịp tim/menu tới lúc tính năng chạy, với đúng dữ liệu của phòng test MAY06 (2026-10-20):
-// ảnh /uploads/..., dòng WordPad, Alt+K bật. Mỗi mắt xích đã có test riêng; bài này nối chúng lại để một mắt xích gãy ở
+// ảnh /uploads/..., dòng WordPad. Mỗi mắt xích đã có test riêng; bài này nối chúng lại để một mắt xích gãy ở
 // GIỮA (chính sách không qua được kênh dịch vụ ↔ giao diện, menu không ra logo) cũng bị bắt.
 
-// nhipTimMAY06 là thân phản hồi nhịp tim như máy chủ 1.1.19 gửi.
+// nhipTimMAY06 là thân phản hồi nhịp tim như máy chủ 1.1.19 gửi (còn close_hotkey/close_exclude của Alt+K đã bỏ: máy
+// trạm phải bỏ qua chúng).
 const nhipTimMAY06 = `{"code":0,"message":"success","data":{"policy":{"tamper_action":"restart","offline_lock_seconds":60,` +
 	`"offline_reboot_seconds":300,"blocked_apps":"","hidden_shortcuts":"","riot_metadata_source":"",` +
 	`"idle_shutdown_minutes":5,"wallpapers":"/uploads/2026/10/20/1792465398056882300.png","wallpaper_interval_seconds":0,` +
@@ -35,7 +36,7 @@ func datLaiChinhSach(t *testing.T) {
 	})
 }
 
-func TestChinhSachTuNhipTimDenTinhNangC1C2C3(t *testing.T) {
+func TestChinhSachTuNhipTimDenTinhNangC1C2(t *testing.T) {
 	datLaiChinhSach(t)
 
 	// Dịch vụ nền nhận nhịp tim, rồi gửi chính sách cho giao diện qua kênh (JSON); giao diện mới mở nên đang ở mặc định.
@@ -55,7 +56,7 @@ func TestChinhSachTuNhipTimDenTinhNangC1C2C3(t *testing.T) {
 		t.Fatal("giao diện phải thấy chính sách đổi")
 	}
 	p := currentPolicy()
-	if mo := moTaCaiDatMayTram(p); !strings.Contains(mo, "hình nền 1 ảnh") || !strings.Contains(mo, "ứng dụng tự chạy 1") || !strings.Contains(mo, "Alt+K bật") {
+	if mo := moTaCaiDatMayTram(p); !strings.Contains(mo, "hình nền 1 ảnh") || !strings.Contains(mo, "ứng dụng tự chạy 1") {
 		t.Errorf("mô tả chính sách: %q", mo)
 	}
 
@@ -87,11 +88,6 @@ func TestChinhSachTuNhipTimDenTinhNangC1C2C3(t *testing.T) {
 	if n := r.tick(p, true); n != 1 || len(launched) != 1 || launched[0] != `C:\Program Files\Windows NT\Accessories\wordpad.exe` {
 		t.Errorf("ứng dụng tự chạy: chạy %d, %v", n, launched)
 	}
-
-	// C3: Alt+K bật.
-	if !p.CloseHotkey {
-		t.Error("Alt+K phải bật")
-	}
 }
 
 // Chính sách lớn nhất có thể có phải lọt qua kênh trong MỘT thông điệp: bộ đệm 4096 byte cũ cắt nó, JSON hỏng, và giao diện
@@ -109,7 +105,7 @@ func TestChinhSachLonNhatLotQuaKenh(t *testing.T) {
 	}
 	p := normalizePolicy(clientPolicy{
 		Wallpapers: strings.Join(anh, "\n"), StartupApps: strings.Join(ungDung, "\n"),
-		HiddenShortcuts: strings.Join(loiTat, ","), CloseHotkey: true,
+		HiddenShortcuts: strings.Join(loiTat, ","),
 	})
 	wire, err := json.Marshal(svcReply{Policy: p})
 	if err != nil {

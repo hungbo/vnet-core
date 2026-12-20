@@ -292,9 +292,9 @@ type ClientPolicy struct {
 	// Tactics"). Luôn gửi, kể cả rỗng: rỗng là tắt tính năng.
 	HiddenShortcuts string `json:"hidden_shortcuts"`
 	// RiotMetadataSource: thư mục trên Game Disk chứa bản metadata Riot mà dịch
-	// vụ máy trạm chép vào C:\ProgramData\Riot Games. Luôn gửi, kể cả rỗng:
-	// rỗng là tắt; máy chủ tự điền khi admin để trống cài đặt (xem
-	// MachineService.ClientPolicy), cài đặt `off` là tắt hẳn.
+	// vụ máy trạm chép vào C:\ProgramData\Riot Games. Không phải cài đặt: máy chủ
+	// tự điền theo game Riot quán đã tải (MachineService.ClientPolicy). Luôn gửi,
+	// kể cả rỗng: rỗng là không chép.
 	RiotMetadataSource string `json:"riot_metadata_source"`
 	// Máy ở màn hình khoá, không ai đăng nhập bấy nhiêu phút thì tự tắt. 0 là
 	// không bao giờ. Luôn gửi: máy chủ cũ không có trường này thì máy trạm hiểu
@@ -307,9 +307,6 @@ type ClientPolicy struct {
 	WallpaperIntervalSeconds int64  `json:"wallpaper_interval_seconds"`
 	// StartupApps (C2): tệp .exe chạy mỗi khi khách đăng nhập, nối bằng xuống dòng; rỗng là tắt.
 	StartupApps string `json:"startup_apps"`
-	// CloseHotkey (C3): Alt+K trên máy trạm đóng mọi ứng dụng đang hiện cửa sổ, trừ CloseExclude (tên tiến trình, dấu phẩy).
-	CloseHotkey  bool   `json:"close_hotkey"`
-	CloseExclude string `json:"close_exclude"`
 	// NetworkLines: các đường mạng khách chọn được ở máy trạm, mỗi dòng "Tên=IP gateway", dòng đầu là đường mặc định
 	// (network_lines.go). Luôn gửi, kể cả rỗng: rỗng là tắt.
 	NetworkLines string `json:"network_lines"`
@@ -352,13 +349,6 @@ func chuanHoaUngDungChan(raw string) string {
 	sort.Strings(out)
 	return strings.Join(out, ",")
 }
-
-// RiotMetadataSourceKey là thư mục metadata Riot trong nhóm cài đặt máy trạm.
-const RiotMetadataSourceKey = "riot_metadata_source"
-
-// RiotMetadataOff: giá trị cài đặt tắt hẳn tính năng (không phân biệt hoa thường). Để trống thì
-// máy chủ tự điền đường dẫn (xem MachineService.ClientPolicy).
-const RiotMetadataOff = "off"
 
 // chuanHoaNguonRiot: chỉ nhận đường dẫn ổ đĩa tuyệt đối ("D:\Games\_riot"). Máy
 // trạm đem đường dẫn này đi đọc bằng quyền SYSTEM nên tương đối, UNC, ký tự điều
@@ -469,12 +459,9 @@ func clientPolicyFrom(m map[string]string) ClientPolicy {
 	p.Wallpapers = strings.Join(chuanHoaHinhNen(m[WallpaperURLsKey]), "\n")
 	p.WallpaperIntervalSeconds = khoangTrinhChieu(settingInt(m, WallpaperIntervalKey, 0))
 	p.StartupApps = strings.Join(chuanHoaUngDungKhoiDong(m[StartupAppsKey]), "\n")
-	p.CloseHotkey = settingBool(m, CloseHotkeyKey, false)
-	p.CloseExclude = chuanHoaUngDungChan(m[CloseExcludeKey])
 	p.NetworkLines = strings.Join(chuanHoaDuongMang(m[NetworkLinesKey]), "\n")
 	p.WebHistoryDays = webHistoryDays(m)
 	p.HiddenShortcuts = chuanHoaLoiTatAn(m[HiddenShortcutsKey])
-	p.RiotMetadataSource = chuanHoaNguonRiot(m[RiotMetadataSourceKey])
 	p.IdleShutdownMinutes = settingInt(m, IdleShutdownKey, defaultIdleShutdownMinutes)
 	if p.IdleShutdownMinutes < 0 {
 		p.IdleShutdownMinutes = 0

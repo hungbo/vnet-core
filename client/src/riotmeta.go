@@ -498,8 +498,8 @@ func sameRegularFile(name string, data []byte) bool {
 	return err == nil && bytes.Equal(cur, data)
 }
 
-// runRiotMetaKeeper đọc chính sách mỗi nhịp nên admin đổi đường dẫn là áp được
-// ngay. Không có thư mục đích (không phải Windows) hoặc chưa đặt nguồn thì không làm gì.
+// runRiotMetaKeeper đọc chính sách mỗi nhịp nên quán tải game Riot sang ổ khác là áp được
+// ngay. Không có thư mục đích (không phải Windows) hoặc chưa có nguồn thì không làm gì.
 func runRiotMetaKeeper(ctx context.Context) {
 	lastErr, lastSrc := "", ""
 	synced := false

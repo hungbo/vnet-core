@@ -2240,12 +2240,6 @@ const local: App.I18n.Schema = {
       startupApps: '顾客登录时运行的文件',
       startupAppsPlaceholder: 'Tools\\Garena\\garena.exe\nC:\\Program Files\\Discord\\Discord.exe',
       startupAppsHint: '每行一个 .exe，不带参数。相对路径从客户机游戏目录算起；绝对路径只能在 Program Files 内。每次会员登录运行一次（员工或维护模式进入不运行），已在运行的程序会跳过。最多 20 行。',
-      closeTitle: '用 Alt+K 关闭程序',
-      closeHotkey: '启用 Alt+K 热键',
-      closeHotkeyHint: '顾客按 Alt+K 关闭所有显示窗口的程序（包括卡死的）。关闭后 Alt+K 留给游戏使用。',
-      closeExclude: '不要关闭这些程序',
-      closeExcludePlaceholder: 'discord\nsteam',
-      closeExcludeHint: '进程名，每行一个。Windows 进程、任务栏和 VNET 客户端本身始终保留。',
       webHistoryTitle: '上网记录',
       webHistoryEnabled: '记录上网历史',
       webHistoryHint:
@@ -2256,11 +2250,6 @@ const local: App.I18n.Schema = {
       networkLines: '网络线路',
       networkLinesPlaceholder: 'VNPT = 192.168.1.1\nViettel = 192.168.1.3',
       networkLinesHint: '每行一条线路：名称、等号、该线路在店内局域网的路由器（网关）IP，最多 5 条。第一行是默认线路，必须是镜像中设置的网关：顾客退出登录时客户机会切回该线路。两条及以上时，顾客可在客户机的设置中看到切换网络线路。留空即关闭。',
-      riotMetadataTitle: 'Riot 元数据（英雄联盟）',
-      riotMetadataSource: '游戏盘上的 Riot 元数据文件夹',
-      riotMetadataPlaceholder: '留空：自动使用网吧已下载的 Riot 游戏',
-      riotMetadataHint:
-        '客户机自动使用网吧通过 VNET 下载的 Riot 游戏自带的 Riot 元数据（C:\\ProgramData\\Riot Games），取自游戏实际下载到的文件夹，并在启动时及此后每分钟复制到 C:\\ProgramData\\Riot Games：每次更新后英雄联盟、VALORANT 都能直接打开，无需重新保存镜像，Riot 也不会要求安装或修复。仅当网吧不通过 VNET 下载 Riot 时才使用此项：填写文件夹路径（客户机看到的路径），其中应是已改好内部路径的 C:\\ProgramData\\Riot Games 副本。填写 off 即关闭。会跳过 vanguard 文件夹和 machine.cfg，且不会删除已有文件。',
       localAdminTitle: '客户机管理员账号',
       localAdminHint:
         '技术人员在锁屏登录框输入此账号即可进入维护模式：不开会话、不计费，断网也能使用。保存后，各客户机在下一次心跳时接收新账号，并替换安装时设置的账号。清空名称则恢复为安装时的账号。',
