@@ -1,0 +1,309 @@
+/*
+ * Điện thoại (dưới 640px): mỗi dòng của mọi ElTable thành một thẻ, khỏi kéo ngang bảng 600-1600px.
+ * Tên cột nằm ở `data-label` của từng ô, lớp dt-* do plugins/ui.ts gắn. Trang tự chỉnh thêm bằng (dt = điện thoại):
+ *   <ElTable class="dt-table">            giữ dạng bảng (bảng nhỏ vừa màn hình)
+ *   <ElTableColumn class-name="...">     dt-title  dòng đầu thẻ, chữ đậm, không nhãn (mặc định là cột dữ liệu đầu tiên)
+ *                                        dt-corner góc phải dòng đầu: trạng thái, số tiền
+ *                                        dt-wide / dt-half  cả hàng / nửa hàng
+ *                                        dt-plain không nhãn
+ *                                        dt-hide  ẩn trên điện thoại
+ */
+@media (max-width: 639.98px) {
+  .el-table:not(.dt-table) {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible;
+    background: none;
+    --el-table-border: none;
+    --el-table-border-color: transparent;
+  }
+
+  .el-table:not(.dt-table)::before,
+  .el-table:not(.dt-table)::after,
+  .el-table:not(.dt-table) .el-table__inner-wrapper::before,
+  .el-table:not(.dt-table) .el-table__inner-wrapper::after,
+  .el-table:not(.dt-table) .el-table__border-left-patch,
+  .el-table:not(.dt-table) colgroup,
+  .el-table:not(.dt-table) .el-scrollbar__bar {
+    display: none;
+  }
+
+  .el-table:not(.dt-table) .el-table__inner-wrapper,
+  .el-table:not(.dt-table) .el-table__body-wrapper,
+  .el-table:not(.dt-table) .el-scrollbar,
+  .el-table:not(.dt-table) .el-scrollbar__wrap,
+  .el-table:not(.dt-table) .el-scrollbar__view {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible;
+  }
+
+  .el-table:not(.dt-table) .el-scrollbar__view,
+  .el-table:not(.dt-table) .el-table__body,
+  .el-table:not(.dt-table) .el-table__body > tbody {
+    display: block;
+    width: 100% !important;
+  }
+
+  .el-table:not(.dt-table) .el-table__empty-block {
+    width: 100% !important;
+  }
+
+  .el-table:not(.dt-table) .el-table__empty-text {
+    width: auto;
+    padding: 18px 0;
+    line-height: 20px;
+  }
+
+  /* --- Hàng tiêu đề: chỉ giữ ô tích tất cả và các cột sắp xếp được, thành hàng nút vuốt ngang --- */
+  .el-table:not(.dt-table) .el-table__header-wrapper {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .el-table:not(.dt-table) .el-table__header,
+  .el-table:not(.dt-table) .el-table__header > thead,
+  .el-table:not(.dt-table) .el-table__header > thead > tr {
+    display: flex;
+    width: auto !important;
+    background: none;
+  }
+
+  .el-table:not(.dt-table) .el-table__header > thead > tr {
+    gap: 6px;
+  }
+
+  .el-table:not(.dt-table) .el-table__header > thead > tr > th.el-table__cell {
+    display: none;
+    flex: none;
+    position: static !important;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .el-table:not(.dt-table) .el-table__header > thead > tr > th.is-sortable,
+  .el-table:not(.dt-table) .el-table__header > thead > tr > th.el-table-column--selection {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .el-table:not(.dt-table) .el-table__header > thead > tr > th.is-sortable > .cell {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 6px 0 12px;
+    font-size: 13px;
+    font-weight: 400;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 18px;
+  }
+
+  .el-table:not(.dt-table) .el-table__header > thead > tr > th:is(.ascending, .descending) > .cell {
+    color: var(--el-color-primary);
+    border-color: var(--el-color-primary);
+  }
+
+  .el-table:not(.dt-table) .el-table__header > thead > tr > th.el-table-column--selection > .cell {
+    display: flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 6px 0 0;
+  }
+
+  .el-table:not(.dt-table) .el-table__header > thead > tr > th.dt-hide {
+    display: none;
+  }
+
+  /* --- Dòng: một thẻ, hai ô một hàng --- */
+  .el-table:not(.dt-table) .el-table__row {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 8px;
+    background: var(--el-bg-color);
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.el-table__cell {
+    position: static !important;
+    display: block;
+    flex: 0 0 calc(50% - 6px);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none !important;
+    box-shadow: none !important;
+    text-align: left;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.el-table__cell::before {
+    display: none;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td > .cell {
+    width: auto !important;
+    padding: 0;
+    overflow: visible;
+    line-height: 20px;
+    text-align: left;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td > .cell[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td:has(> .cell[data-trong]),
+  .el-table:not(.dt-table) .el-table__row > td:is(.dt-index, .dt-hide) {
+    display: none;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-wide {
+    flex-basis: 100%;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-half {
+    flex-basis: calc(50% - 6px);
+  }
+
+  /* Dòng đầu thẻ: cột dữ liệu đầu tiên (sau ô tích / ô mở rộng / số thứ tự). */
+  .el-table:not(.dt-table) .el-table__row > td.dt-title,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:first-child,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:is(.el-table-column--selection, .el-table__expand-column, .dt-index):first-child + td,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:is(.el-table-column--selection, .el-table__expand-column):first-child + td.dt-index + td {
+    /* Cột ô góc phải (dt-corner) đứng cùng hàng nếu vừa, không thì dòng đầu chiếm cả hàng. */
+    flex: 1 1 60%;
+    order: -2;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-title > .cell,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:first-child > .cell,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:is(.el-table-column--selection, .el-table__expand-column, .dt-index):first-child + td > .cell,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:is(.el-table-column--selection, .el-table__expand-column):first-child + td.dt-index + td > .cell {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-title > .cell::before,
+  .el-table:not(.dt-table) .el-table__row > td:is(.dt-corner, .dt-plain) > .cell::before,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:first-child > .cell::before,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:is(.el-table-column--selection, .el-table__expand-column, .dt-index):first-child + td > .cell::before,
+  .el-table:not(.dt-table) .el-table__row:not(:has(> .dt-title)) > td:is(.el-table-column--selection, .el-table__expand-column):first-child + td.dt-index + td > .cell::before {
+    display: none;
+  }
+
+  /* Dòng đầu là ô nhập (bảng trong Cài đặt) thì vẫn cần nhãn để biết nhập gì. */
+  .el-table:not(.dt-table) .el-table__row > td:first-child > .cell[data-label]:has(> :is(.el-input, .el-input-number, .el-select))::before {
+    display: block !important;
+    font-weight: 400;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-corner {
+    flex: 0 0 auto;
+    max-width: 50%;
+    order: -1;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-corner > .cell {
+    line-height: 22px;
+    text-align: right;
+  }
+
+  /* Ô tích chọn và nút mở rộng: góc phải trên, vùng chạm 40px. */
+  .el-table:not(.dt-table) .el-table__row > td:is(.el-table-column--selection, .el-table__expand-column) {
+    position: absolute !important;
+    z-index: 1;
+    top: 0;
+    right: 0;
+    order: 0;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td:is(.el-table-column--selection, .el-table__expand-column) > .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px !important;
+    height: 42px;
+  }
+
+  .el-table:not(.dt-table) .el-table__row:has(> :is(.el-table-column--selection, .el-table__expand-column)) {
+    padding-right: 44px;
+  }
+
+  .el-table:not(.dt-table) .el-table__expand-icon {
+    width: 44px;
+    height: 42px;
+    font-size: 16px;
+  }
+
+  /* Phần mở rộng dính liền dưới thẻ. */
+  .el-table:not(.dt-table) .el-table__body > tbody > tr:not(.el-table__row) {
+    display: block;
+    margin: -4px 0 8px;
+  }
+
+  .el-table:not(.dt-table) .el-table__body > tbody > tr:not(.el-table__row) > td {
+    display: block;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--el-fill-color-light) !important;
+  }
+
+  /* Hàng nút cuối thẻ. */
+  .el-table:not(.dt-table) .el-table__row > td.dt-actions {
+    flex: 0 0 100%;
+    order: 9;
+  }
+
+  .el-table:not(.dt-table) .el-table__row:has(> :is(.el-table-column--selection, .el-table__expand-column)) > td.dt-actions {
+    flex-basis: calc(100% + 32px);
+    margin-right: -32px;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-actions > .cell,
+  .el-table:not(.dt-table) .el-table__row > td.dt-actions > .cell > :is(div, span):not([class*='el-']) {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: flex-start !important;
+    gap: 8px;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-actions > .cell:empty {
+    display: none;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-actions .el-button + .el-button {
+    margin-left: 0;
+  }
+
+  .el-table:not(.dt-table) .el-table__row > td.dt-actions .el-button--small {
+    padding-inline: 10px;
+  }
+
+  /* Bảng cây (danh mục): dòng con thụt vào. */
+  .el-table:not(.dt-table) .el-table__row[class*='el-table__row--level-']:not(.el-table__row--level-0) {
+    margin-left: 20px;
+  }
+
+  .el-table:not(.dt-table) .el-table__row .el-table__indent,
+  .el-table:not(.dt-table) .el-table__row .el-table__placeholder {
+    display: none;
+  }
+
+  /* Bảng nhỏ giữ nguyên dạng bảng: ô sát hơn để vừa màn hình. */
+  .el-table.dt-table .cell {
+    padding: 0 6px;
+  }
+}

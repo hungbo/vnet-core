@@ -8,6 +8,7 @@ import {
   setupDayjs,
   setupIconifyOffline,
   setupLoading,
+  setupMobileViewport,
   setupNProgress,
   setupReloadOnNewVersion,
   setupWebSocket
@@ -21,6 +22,8 @@ async function setupApp() {
   setupLoading();
 
   setupNProgress();
+
+  setupMobileViewport();
 
   setupIconifyOffline();
 
