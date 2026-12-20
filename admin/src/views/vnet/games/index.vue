@@ -18,6 +18,7 @@ const rows = ref<any[]>([]);
 const info = ref<{
   role: string;
   root: string;
+  client_root?: string;
   upstream_url: string;
   update_window: string;
   source: string;
@@ -545,6 +546,21 @@ function joinServerPath(dir: string, name: string) {
   const sep = dir.includes('\\') || /^[A-Za-z]:/.test(dir) ? '\\' : '/';
   return trimSep(dir) + sep + name;
 }
+// Thư mục game như máy trạm thấy, cùng luật gocMayTram (game.go): ổ đặt riêng, rồi thư mục lưu riêng của game, rồi ổ
+// chung. own là ô "Ổ máy trạm riêng" (rỗng là không đặt).
+function workstationRoot(row: any, own: string) {
+  if (own) return own;
+  const same = (a = '', b = '') => trimSep(a).toLowerCase() === trimSep(b).toLowerCase();
+  return row.install_root && !same(row.install_root, info.value.root) ? row.install_root : info.value.client_root || '';
+}
+const workstationDir = (row: any, own: string) =>
+  joinServerPath(workstationRoot(row, own.trim()), row.custom?.folder || row.name);
+// Bảng chỉ nói thêm khi đường dẫn máy trạm khác đường dẫn trên máy chủ đang hiện.
+function workstationDirIfOther(row: any) {
+  if (!isCafe.value || !row.install_root) return '';
+  const dir = workstationDir(row, row.custom?.client_root || '');
+  return dir.toLowerCase() === joinServerPath(row.install_root, row.name).toLowerCase() ? '' : dir;
+}
 // Thư mục cha và tên của một đường dẫn trên máy chủ: "E:\\Online Games\\VALORANT" → ["E:\\Online Games", "VALORANT"].
 function splitServerPath(p: string): [string, string] {
   const t = trimSep(p);
@@ -987,6 +1003,9 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
             </div>
             <div style="color: var(--el-text-color-secondary); font-size: 12px">
               {{ row.install_root ? joinServerPath(row.install_root, row.name) : row.name }}
+              <div v-if="workstationDirIfOther(row)">
+                {{ $t('vnetPages.games.clientDir', { path: workstationDirIfOther(row) }) }}
+              </div>
             </div>
           </template>
         </ElTableColumn>
@@ -1598,8 +1617,11 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
           <div class="text-12px text-gray-500">{{ $t('vnetPages.games.iconHint') }}</div>
         </ElFormItem>
         <ElFormItem :label="$t('vnetPages.games.clientRootLocal')">
-          <ElInput v-model="customForm.client_root" placeholder="E:\Games2" />
-          <div class="text-12px text-gray-500">{{ $t('vnetPages.games.clientRootLocalHint') }}</div>
+          <ElInput v-model="customForm.client_root" :placeholder="workstationRoot(customRow, '')" />
+          <div class="text-12px text-gray-500">
+            <div>{{ $t('vnetPages.games.clientRootHubHint') }}</div>
+            <b>{{ $t('vnetPages.games.clientDir', { path: workstationDir(customRow, customForm.client_root) }) }}</b>
+          </div>
         </ElFormItem>
         <ElFormItem :label="$t('vnetPages.games.runFirst')">
           <div class="w-full">

@@ -901,6 +901,9 @@ const local: App.I18n.Schema = {
       stepArgs: 'Arguments',
       clientRootLocal: 'Own workstation drive',
       clientRootLocalHint: 'Leave empty to use the shared game folder above. Example E:\\Games2.',
+      clientRootHubHint:
+        'Fill in only when workstations see the game drive under another letter. This does not move files on the server. Workstations open the game at:',
+      clientDir: 'Workstation: {path}',
       clientRootFolderHint:
         'Leave empty to use the greyed-out path in the box (workstations see the same drives as the server). Fill it in only when workstations see the containing folder under another drive letter.',
       customize: 'Customize',

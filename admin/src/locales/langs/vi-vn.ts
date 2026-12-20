@@ -901,6 +901,9 @@ const local: App.I18n.Schema = {
       stepArgs: 'Tham số',
       clientRootLocal: 'Ổ máy trạm riêng',
       clientRootLocalHint: 'Để trống thì dùng thư mục game chung ở trên. Ví dụ E:\\Games2.',
+      clientRootHubHint:
+        'Chỉ điền khi máy trạm thấy ổ game dưới chữ ổ khác máy chủ. Ô này không chuyển tệp trên máy chủ. Máy trạm sẽ mở game ở:',
+      clientDir: 'Máy trạm: {path}',
       clientRootFolderHint:
         'Để trống thì dùng đường dẫn mờ trong ô (máy trạm thấy ổ đĩa giống máy chủ). Chỉ ghi khi máy trạm thấy thư mục chứa game dưới chữ ổ khác.',
       customize: 'Tuỳ chỉnh',
