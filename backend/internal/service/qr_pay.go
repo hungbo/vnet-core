@@ -131,13 +131,19 @@ type QRPayService struct {
 	hubAccess func() (url, key string)
 	kick      chan struct{} // có tin Hub báo giao dịch mới: đọc ngay, không đợi tới lượt
 
-	mu        sync.Mutex
-	lastSync  time.Time // lần cuối đọc được Hub
-	wasOnline bool
+	checkMu sync.Mutex // một lần hỏi Hub trước khi tạo mã (checkSource)
+
+	mu         sync.Mutex
+	lastSync   time.Time      // lần cuối đọc được Hub
+	lastTry    time.Time      // lần cuối thử đọc Hub
+	readReason string         // lần thử cuối hỏng vì sao; rỗng là đọc được
+	source     *hubBankSource // Hub nói gì về ThueAPI ở lần đọc được cuối
+	saveFailed bool           // giao dịch đọc về lần cuối không lưu được
+	lastReason string         // lý do đã báo trang quản trị (watchSource)
 }
 
 func NewQRPayService(db *gorm.DB, h *hub.Hub, audit *AuditService, orders *OrderService, members *MemberService) *QRPayService {
-	return &QRPayService{db: db, hub: h, audit: audit, orders: orders, members: members, now: time.Now, kick: make(chan struct{}, 1)}
+	return &QRPayService{db: db, hub: h, audit: audit, orders: orders, members: members, now: time.Now, kick: make(chan struct{}, 1), lastReason: qrHubDown}
 }
 
 // WithHubAccess cho biết đọc giao dịch ngân hàng ở đâu. GameService giữ cấu hình Hub của quán.
@@ -161,6 +167,8 @@ type QRStatus struct {
 	Configured   bool       `json:"configured"`
 	SourceOnline bool       `json:"source_online"` // đọc được giao dịch từ Hub
 	Ready        bool       `json:"ready"`
+	Reason       string     `json:"reason"`       // vì sao chưa dùng được (qrOff, qrHubDown...); rỗng khi ready
+	BankChecked  bool       `json:"bank_checked"` // Hub có tự kiểm ThueAPI; false thì mới chỉ biết tới Hub
 	AutoConfirm  bool       `json:"auto_confirm"`
 	Bank         string     `json:"bank"`
 	BankName     string     `json:"bank_name"`
@@ -183,6 +191,7 @@ func timePtr(t time.Time) *time.Time {
 
 func (s *QRPayService) Status() QRStatus {
 	cfg := s.config()
+	reason := s.notReadyReason(cfg)
 	var lastNotif *time.Time
 	s.db.Unscoped().Model(&model.BankNotification{}).Select("MAX(received_at)").Scan(&lastNotif)
 	s.mu.Lock()
@@ -192,7 +201,9 @@ func (s *QRPayService) Status() QRStatus {
 		Enabled:      cfg.Enabled,
 		Configured:   cfg.configured(),
 		SourceOnline: online,
-		Ready:        cfg.Enabled && cfg.configured() && online,
+		Ready:        reason == "",
+		Reason:       reason,
+		BankChecked:  s.source.checked(),
 		AutoConfirm:  cfg.AutoConfirm,
 		Bank:         cfg.Bank,
 		BankName:     qrBanks[cfg.Bank].Name,
@@ -271,6 +282,7 @@ func (s *QRPayService) CreateTopup(req CreateQRTopupRequest, createdBy string) (
 		OrderID: &order.ID, MemberID: &req.MemberID, MachineID: order.MachineID, Amount: req.Amount, CreatedBy: optionalUUID(createdBy),
 	})
 	if err != nil {
+		_ = s.cancelOrder(order.ID, "") // không có mã thì không để đơn nạp treo lại
 		return nil, err
 	}
 	s.audit.Log(&LogAuditRequest{
@@ -281,14 +293,46 @@ func (s *QRPayService) CreateTopup(req CreateQRTopupRequest, createdBy string) (
 	return s.respond(cfg, r, order.OrderCode)
 }
 
-// qrReady: cùng điều kiện cho mọi mã QR — đã bật, đã cài tài khoản, đang đọc được giao dịch.
+// offReason: cài đặt của quán đã đủ để nhận QR chưa.
+func (c QRConfig) offReason() string {
+	switch {
+	case !c.Enabled:
+		return qrOff
+	case !c.configured():
+		return qrNoAccount
+	}
+	return ""
+}
+
+// notReadyReason: có mời khách tạo mã QR lúc này không (hiện hay ẩn nút); rỗng là có. Không
+// hỏi Hub nên gọi dày được: mọi máy trạm hỏi câu này.
+func (s *QRPayService) notReadyReason(cfg QRConfig) string {
+	if reason := cfg.offReason(); reason != "" {
+		return reason
+	}
+	return s.sourceReason(cfg.AccountNo)
+}
+
+// qrNotReadyError là câu người đứng trước mã QR đọc được (khách ở máy trạm, nhân viên ở
+// quầy). Hỏng ở khâu nào thì trang quản trị nói (QRStatus.Reason).
+func qrNotReadyError(reason string) error {
+	if reason == qrOff || reason == qrNoAccount {
+		return errors.New("Quán chưa nhận thanh toán bằng QR, vui lòng trả tiền mặt ở quầy")
+	}
+	return errors.New("Tạm thời chưa nhận được chuyển khoản bằng QR, vui lòng trả tiền mặt ở quầy")
+}
+
+// qrReady là cửa chung của MỌI đường tạo mã QR, gọi trước khi tạo đơn hay mã: công tắc đang
+// bật, đã cài tài khoản, và hỏi Hub ngay lúc này thấy tiền chuyển vào sẽ được ghi nhận.
 func (s *QRPayService) qrReady() (QRConfig, error) {
 	cfg := s.config()
-	if !cfg.Enabled || !cfg.configured() {
-		return cfg, errors.New("quán chưa bật thanh toán bằng QR")
+	reason := cfg.offReason()
+	if reason == "" {
+		reason = s.checkSource(cfg.AccountNo)
 	}
-	if !s.Status().SourceOnline {
-		return cfg, errors.New("máy chủ quán đang mất kết nối tới Hub, tạm thời không thanh toán bằng QR được")
+	if reason != "" {
+		log.Printf("[qr] chưa tạo mã: %s", reason)
+		return cfg, qrNotReadyError(reason)
 	}
 	return cfg, nil
 }

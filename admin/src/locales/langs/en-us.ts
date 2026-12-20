@@ -631,7 +631,9 @@ const local: App.I18n.Schema = {
     qrPay: {
       tab: 'QR payments',
       hint: 'Customers scan a VietQR code to transfer. ThueAPI reports the transaction through the Hub; the server matches the code and amount, then credits the member.',
-      enabled: 'Enable QR top-up',
+      enabled: 'Enable QR payments',
+      enabledHint:
+        'One switch for everything: when off, neither the counter nor any workstation can create a QR code (top-ups, orders, combos, including on the lock screen).',
       bank: 'Receiving bank',
       accountNo: 'Account number',
       accountName: 'Account holder',
@@ -644,7 +646,24 @@ const local: App.I18n.Schema = {
       online: 'Online',
       offline: 'Offline',
       methodQr: 'QR transfer',
-      notReady: 'QR top-up is not ready: disabled, or the server cannot reach the Hub',
+      statusReady: 'QR payments are working',
+      statusHubOnly: 'Checked only as far as the Hub: the Hub has not reported the state of ThueAPI.',
+      statusBroken: 'QR codes cannot be created right now, customers pay cash at the counter',
+      reasons: {
+        off: 'QR payments are switched off',
+        no_account: 'No receiving account yet: enter the bank and account number in Settings, QR payments tab.',
+        hub_not_connected:
+          'The shop is not connected to the Hub: enter the Hub address and the shop key on the Games page.',
+        hub_key: 'The Hub rejects the shop key: it is wrong or has been revoked.',
+        hub_no_source: 'The Hub has no bank transaction source for this shop. Contact your VNET provider.',
+        hub_down: "The shop server cannot reach the Hub. Check the shop's Internet connection.",
+        bank_down: 'The Hub cannot read transactions from ThueAPI.',
+        bank_denied: 'ThueAPI rejects the Hub: the API key is wrong or has expired.',
+        bank_expired: 'The ThueAPI plan has expired and must be renewed.',
+        bank_unlinked: 'The receiving account has lost its link with ThueAPI and must be linked again.',
+        bank_mismatch: 'The configured account number is not in ThueAPI. Check it in Settings, QR payments tab.',
+        save_failed: 'The shop server reads transactions but cannot save them. See the error log.'
+      },
       createQr: 'Create QR',
       scanHint: 'The customer scans with any bank app, keeping the amount and the transfer note unchanged.',
       content: 'Transfer note',

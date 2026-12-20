@@ -631,7 +631,9 @@ const local: App.I18n.Schema = {
     qrPay: {
       tab: 'Nhận tiền QR',
       hint: 'Khách quét mã VietQR để chuyển khoản. ThueAPI báo giao dịch về qua Hub; máy chủ khớp mã nạp và số tiền rồi cộng tiền.',
-      enabled: 'Bật nạp tiền bằng QR',
+      enabled: 'Bật thanh toán bằng QR',
+      enabledHint:
+        'Công tắc chung: tắt thì quầy và mọi máy trạm không tạo mã QR được nữa (nạp tiền, trả đơn, mua combo, kể cả ở màn hình khoá).',
       bank: 'Ngân hàng nhận',
       accountNo: 'Số tài khoản',
       accountName: 'Tên chủ tài khoản',
@@ -644,7 +646,24 @@ const local: App.I18n.Schema = {
       online: 'Đang kết nối',
       offline: 'Mất kết nối',
       methodQr: 'QR chuyển khoản',
-      notReady: 'Nạp QR chưa sẵn sàng: chưa bật, hoặc máy chủ mất kết nối tới Hub',
+      statusReady: 'Thanh toán QR đang dùng được',
+      statusHubOnly: 'Mới kiểm được tới Hub: Hub chưa báo tình trạng ThueAPI.',
+      statusBroken: 'Đang không tạo được mã QR, khách trả tiền mặt ở quầy',
+      reasons: {
+        off: 'Thanh toán QR đang tắt',
+        no_account: 'Chưa cài tài khoản nhận tiền: điền ngân hàng và số tài khoản ở Cài đặt, tab Nhận tiền QR.',
+        hub_not_connected: 'Quán chưa nối Hub: điền địa chỉ Hub và key của quán ở trang Game.',
+        hub_key: 'Hub không nhận key của quán: key sai hoặc đã bị thu hồi.',
+        hub_no_source: 'Hub chưa có nguồn giao dịch ngân hàng cho quán này. Liên hệ nhà cung cấp VNET.',
+        hub_down: 'Máy chủ quán mất kết nối tới Hub. Kiểm tra Internet của quán.',
+        bank_down: 'Hub không đọc được giao dịch từ ThueAPI.',
+        bank_denied: 'ThueAPI từ chối Hub: khoá API sai hoặc đã hết hạn.',
+        bank_expired: 'Gói ThueAPI đã hết hạn, cần gia hạn.',
+        bank_unlinked: 'Tài khoản nhận tiền đang mất liên kết với ThueAPI, cần liên kết lại.',
+        bank_mismatch:
+          'Số tài khoản đã cài không có trong ThueAPI. Kiểm tra lại số tài khoản ở Cài đặt, tab Nhận tiền QR.',
+        save_failed: 'Máy chủ quán đọc được giao dịch nhưng không lưu được. Xem Nhật ký lỗi.'
+      },
       createQr: 'Tạo mã QR',
       scanHint: 'Khách mở app ngân hàng bất kỳ và quét mã. Giữ nguyên số tiền và nội dung.',
       content: 'Nội dung',

@@ -156,9 +156,9 @@ func (s *QRPayService) KioskOptions(machineCode, ip string) (*KioskOptions, erro
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := s.qrReady()
-	if err != nil {
-		return &KioskOptions{Reason: err.Error(), TopupPresets: []int64{}, Combos: []QRCombo{}}, nil
+	cfg := s.config()
+	if reason := s.notReadyReason(cfg); reason != "" {
+		return &KioskOptions{Reason: qrNotReadyError(reason).Error(), TopupPresets: []int64{}, Combos: []QRCombo{}}, nil
 	}
 	return &KioskOptions{
 		Ready: true, AutoConfirm: cfg.AutoConfirm, TopupPresets: s.menhGiaNap(), Combos: s.combosMuaDuoc(machine),
@@ -281,6 +281,9 @@ func (s *QRPayService) KioskCreate(req KioskQRRequest, ip string) (*KioskQRRespo
 
 	r, err := s.newRequest(cfg, base)
 	if err != nil {
+		if base.OrderID != nil {
+			_ = s.cancelOrder(*base.OrderID, "") // không có mã thì không để đơn nạp treo lại
+		}
 		return nil, err
 	}
 	_ = s.audit.Log(&LogAuditRequest{
@@ -382,9 +385,9 @@ func (s *QRPayService) MemberCombos(machineCode string) (*KioskOptions, error) {
 	if err != nil {
 		return nil, err
 	}
-	cfg, err := s.qrReady()
-	if err != nil {
-		return &KioskOptions{Reason: err.Error(), TopupPresets: []int64{}, Combos: []QRCombo{}}, nil
+	cfg := s.config()
+	if reason := s.notReadyReason(cfg); reason != "" {
+		return &KioskOptions{Reason: qrNotReadyError(reason).Error(), TopupPresets: []int64{}, Combos: []QRCombo{}}, nil
 	}
 	return &KioskOptions{Ready: true, AutoConfirm: cfg.AutoConfirm, TopupPresets: []int64{}, Combos: s.combosMuaDuoc(machine)}, nil
 }

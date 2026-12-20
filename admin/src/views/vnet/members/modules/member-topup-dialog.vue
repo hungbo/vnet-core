@@ -23,7 +23,7 @@ const { t: $t } = useI18n();
 const { enabledMethods } = usePaymentMethods();
 // "QR chuyển khoản": máy chủ tạo đơn nạp chờ + mã VietQR; ThueAPI báo tiền về thì
 // đơn tự duyệt (hoặc chờ duyệt ở trang Tiền vào).
-const { status: qrStatus } = useQRStatus();
+const { status: qrStatus, reload: reloadQRStatus } = useQRStatus();
 const qrReady = computed(() => Boolean(qrStatus.value?.ready));
 const qr = ref<any>(null);
 const qrState = ref<'waiting' | 'paid' | 'expired'>('waiting');
@@ -142,6 +142,7 @@ async function createQR() {
     startQRTimer();
   } catch (e: any) {
     ElMessage.error(e?.message || $t('vnetPages.members.messages.topUpError'));
+    reloadQRStatus();
   } finally {
     submitting.value = false;
   }
@@ -232,9 +233,11 @@ async function submit() {
       <ElFormItem :label="$t('vnetPages.members.method')" prop="payment_method">
         <ElSelect v-model="form.payment_method" style="width: 100%">
           <ElOption v-for="m in enabledMethods" :key="m.code" :label="m.name" :value="m.code" />
-          <ElOption :label="$t('vnetPages.qrPay.methodQr')" value="qr" :disabled="!qrReady" />
+          <ElOption v-if="qrStatus?.enabled" :label="$t('vnetPages.qrPay.methodQr')" value="qr" :disabled="!qrReady" />
         </ElSelect>
-        <div v-if="!qrReady && qrStatus?.enabled" class="qr-hint">{{ $t('vnetPages.qrPay.notReady') }}</div>
+        <div v-if="qrStatus?.enabled && qrStatus.reason" class="qr-hint">
+          {{ $t('vnetPages.qrPay.statusBroken') }}. {{ $t(`vnetPages.qrPay.reasons.${qrStatus.reason}`) }}
+        </div>
       </ElFormItem>
     </ElForm>
     <template #footer>
@@ -246,7 +249,12 @@ async function submit() {
       </template>
       <template v-else>
         <ElButton @click="visible = false">{{ $t('vnetPages.common.cancel') }}</ElButton>
-        <ElButton type="primary" :loading="submitting" @click="submit">
+        <ElButton
+          type="primary"
+          :loading="submitting"
+          :disabled="form.payment_method === 'qr' && !qrReady"
+          @click="submit"
+        >
           {{ form.payment_method === 'qr' ? $t('vnetPages.qrPay.createQr') : $t('vnetPages.common.confirm') }}
         </ElButton>
       </template>

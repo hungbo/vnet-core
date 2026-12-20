@@ -102,8 +102,9 @@ func TestFetchBankEvents(t *testing.T) {
 	defer hub.Close()
 
 	s := (&QRPayService{}).WithHubAccess(func() (string, string) { return hub.URL, "khoa-quan" })
-	got, err := s.fetchBankEvents(context.Background(), 6)
+	got, source, err := s.fetchBankEvents(context.Background(), 6)
 	require.NoError(t, err)
+	assert.Nil(t, source, "Hub bản cũ không gửi source")
 	assert.Equal(t, "khoa-quan", gotKey)
 	assert.Equal(t, "/api/bank-events?after=6", gotPath)
 	require.Len(t, got, 1)
@@ -111,10 +112,10 @@ func TestFetchBankEvents(t *testing.T) {
 	assert.EqualValues(t, 2000, got[0].Amount)
 
 	status = http.StatusNotFound
-	_, err = s.fetchBankEvents(context.Background(), 6)
+	_, _, err = s.fetchBankEvents(context.Background(), 6)
 	assert.ErrorContains(t, err, "404")
 
 	chuaNoi := (&QRPayService{}).WithHubAccess(func() (string, string) { return "", "" })
-	_, err = chuaNoi.fetchBankEvents(context.Background(), 0)
+	_, _, err = chuaNoi.fetchBankEvents(context.Background(), 0)
 	assert.ErrorContains(t, err, "chưa nối Hub")
 }
