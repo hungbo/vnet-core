@@ -6,9 +6,12 @@ import { useI18n } from 'vue-i18n';
 import client from '@/api/client';
 import { useAuth } from '@/hooks/business/auth';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
+import { useServerUpdate } from '@/hooks/business/server-update';
+import ServerUpdateCard from './modules/server-update-card.vue';
 
 const { t: $t } = useI18n();
 const { hasAuth } = useAuth();
+const { canView: canViewServerUpdate } = useServerUpdate();
 
 const loading = ref(false);
 const rows = ref<any[]>([]);
@@ -121,6 +124,7 @@ useRealtimeRefresh(['app-updates'], load);
 
 <template>
   <div class="page-fill">
+    <ServerUpdateCard v-if="canViewServerUpdate()" class="mb-16px" />
     <ElCard class="fill-card">
       <template #header>
         <div style="display: flex; align-items: center; justify-content: space-between">

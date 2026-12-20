@@ -14,11 +14,11 @@ import (
 	"syscall"
 
 	"github.com/gin-gonic/gin"
+	"github.com/vnet/core/internal/serverupdate"
 	"golang.org/x/sys/windows/svc"
 )
 
-// Tên dịch vụ do bộ cài máy chủ (installer/vnet-server.nsi) đăng ký.
-const serviceName = "VNETServer"
+const serviceName = serverupdate.ServiceName
 
 // lifetime trả về context kết thúc server và hàm main gọi sau khi dọn dẹp xong.
 //
@@ -34,7 +34,9 @@ func lifetime() (context.Context, func()) {
 	}
 
 	setupLogFile()
-	loadServiceConfig()
+	if exe, err := os.Executable(); err == nil {
+		loadServiceConfig(filepath.Dir(exe))
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cleanedUp := make(chan struct{})
@@ -52,19 +54,14 @@ func lifetime() (context.Context, func()) {
 	}
 }
 
-// loadServiceConfig nạp <thư mục cài>\data\config.env vào biến môi trường
+// loadServiceConfig nạp <root>\data\config.env (root là thư mục cài) vào biến môi trường
 // trước khi config.Load đọc chúng.
 //
 // Không để SCM truyền biến qua giá trị Environment trong registry: khoá
 // HKLM\...\Services cho mọi tài khoản Users đọc, tức là lộ mật khẩu database
 // và JWT_SECRET. Tệp này thì bộ cài đã khoá chỉ SYSTEM và Administrators đọc
 // được. Sửa tệp xong chỉ cần khởi động lại dịch vụ.
-func loadServiceConfig() {
-	exe, err := os.Executable()
-	if err != nil {
-		return
-	}
-	root := filepath.Dir(exe)
+func loadServiceConfig(root string) {
 	data := filepath.Join(root, "data")
 
 	b, err := os.ReadFile(filepath.Join(data, "config.env"))

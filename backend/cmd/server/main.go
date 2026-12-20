@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"sync/atomic"
 	"time"
 
@@ -33,9 +34,11 @@ import (
 	"github.com/vnet/core/internal/database"
 	"github.com/vnet/core/internal/hub"
 	"github.com/vnet/core/internal/middleware"
+	"github.com/vnet/core/internal/migrate"
 	"github.com/vnet/core/internal/model"
 	"github.com/vnet/core/internal/router"
 	"github.com/vnet/core/internal/scheduler"
+	"github.com/vnet/core/internal/serverupdate"
 	"github.com/vnet/core/internal/service"
 	"github.com/vnet/core/pkg/jwt"
 	"github.com/vnet/core/pkg/response"
@@ -45,6 +48,18 @@ import (
 var version = "dev"
 
 func main() {
+	// In số bản rồi thoát, không đụng database: lúc tự cập nhật, bản đang chạy dùng nó để thử xem tệp mới có
+	// chạy nổi trên máy này không trước khi dừng dịch vụ.
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		fmt.Println(version)
+		return
+	}
+	// Tiến trình riêng do tác vụ Windows chạy để thay vnet-server.exe (internal/serverupdate).
+	if len(os.Args) > 1 && os.Args[1] == serverupdate.UpdaterFlag {
+		runUpdater()
+		return
+	}
+
 	// Lấy trước mọi thứ khác: chạy dưới dạng dịch vụ Windows thì đây là nơi
 	// log được chuyển sang tệp, và SCM phải nhận được tín hiệu đã chạy trong
 	// vòng 30 giây kể cả khi database còn đang khởi động.
@@ -110,6 +125,12 @@ func main() {
 	// mã mua combo. Câu này chạy lại bao nhiêu lần cũng được.
 	if err := db.Exec(`ALTER TABLE qr_requests ALTER COLUMN order_id DROP NOT NULL`).Error; err != nil {
 		log.Printf("Không gỡ được NOT NULL của qr_requests.order_id (mua combo bằng QR sẽ hỏng): %v", err)
+	}
+	// Hỏng ở đây không tắt máy chủ: quán vẫn phải mở cửa được. /api/health báo schema "error" để lượt tự cập
+	// nhật biết mà quay về bản cũ.
+	if err := migrate.Run(db); err != nil {
+		service.SchemaError = err.Error()
+		log.Printf("[migrate] HỎNG, sẽ làm lại ở lần khởi động sau: %v", err)
 	}
 	log.Println("Database migrations completed")
 
@@ -186,6 +207,12 @@ func main() {
 		RunAtStart: true,
 		Run:        func(ctx context.Context) error { return backupSvc.RunAuto(time.Now()) },
 	})
+	sched.Add(scheduler.Job{
+		Name:       "server-update:check",
+		Interval:   6 * time.Hour,
+		RunAtStart: true,
+		Run:        h.ServerUpdate.Service().RunCheck,
+	})
 	// Mã nạp QR quá hạn thì huỷ cùng đơn nạp.
 	qrSvc := h.QRPay.Service()
 	sched.Add(scheduler.Job{
@@ -197,6 +224,9 @@ func main() {
 		},
 	})
 	sched.Start(ctx)
+
+	// Vừa được thay bằng bản mới (hay bản mới hỏng và bản cũ được trả về): ghi kết quả cho chủ quán biết.
+	go h.ServerUpdate.Service().ReportLastRun(ctx)
 
 	// Đọc giao dịch tiền vào từ Hub để tự xác nhận nạp QR.
 	go qrSvc.RunBankSync(ctx)

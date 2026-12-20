@@ -106,6 +106,8 @@ thì khôi phục — không món nào bị ghi đè giá.
 
 `cmd/migrate` giả định các bảng đã tồn tại (server tự dựng qua AutoMigrate lúc
 khởi động lần đầu), nên phải chạy server trước, migrate sau — không ngược lại.
+Server cũng tự chạy đúng phần này (`internal/migrate`) mỗi lần khởi động, nên lệnh
+trên chỉ cần khi muốn chạy riêng.
 
 Đổi ba mật khẩu mặc định ngay sau khi đăng nhập lần đầu.
 

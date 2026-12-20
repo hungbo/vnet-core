@@ -28,6 +28,7 @@ type Handlers struct {
 	Attendance        *AttendanceHandler
 	WebsiteBlock      *WebsiteBlockHandler
 	AppUpdate         *AppUpdateHandler
+	ServerUpdate      *ServerUpdateHandler
 	Game              *GameHandler
 	Feedback          *FeedbackHandler
 	Pricing           *PricingHandler
@@ -73,6 +74,8 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 		WithHubAccess(gameSvc.HubAccess).WithKiosk(comboSvc, sessionSvc, authSvc)
 	gameSvc.OnBankEvent(qrSvc.KickBankSync)
 	authHandler := NewAuthHandler(authSvc)
+	// Dùng chung với phần tự cập nhật máy chủ: nó sao lưu database trước khi thay exe.
+	backupSvc := service.NewBackupService(db, &cfg.Database, cfg.Server.BackupDir, auditSvc).WithHub(wsHub)
 	return &Handlers{Upload: NewUploadHandler(cfg.Server.UploadDir, cfg.Server.MaxFileSize),
 		Auth:              authHandler,
 		Route:             NewRouteHandler(service.NewRouteService()),
@@ -93,6 +96,7 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 		Attendance:        NewAttendanceHandler(service.NewAttendanceService(db, auditSvc).WithHub(wsHub)),
 		WebsiteBlock:      NewWebsiteBlockHandler(service.NewWebsiteBlockService(db, auditSvc)),
 		AppUpdate:         NewAppUpdateHandler(service.NewAppUpdateService(db, auditSvc)),
+		ServerUpdate:      NewServerUpdateHandler(service.NewServerUpdateService(db, wsHub, auditSvc, backupSvc, cfg.Server.Port)),
 		Game:              NewGameHandler(gameSvc),
 		Feedback:          NewFeedbackHandler(service.NewFeedbackService(db, auditSvc)),
 		Pricing:           NewPricingHandler(service.NewPricingService(db, auditSvc)),
@@ -101,7 +105,7 @@ func NewHandlers(db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hub, cfg *conf
 		Settings:          NewSettingsHandler(service.NewSettingsService(db, auditSvc)),
 		Audit:             NewAuditHandler(auditSvc),
 		ErrorReport:       NewErrorReportHandler(service.NewErrorReportService(db)),
-		Backup:            NewBackupHandler(service.NewBackupService(db, &cfg.Database, cfg.Server.BackupDir, auditSvc).WithHub(wsHub)),
+		Backup:            NewBackupHandler(backupSvc),
 		Chat:              NewChatHandler(chatSvc),
 		Report:            NewReportHandler(service.NewReportService(db)),
 		SystemManage:      NewSystemManageHandler(service.NewSystemManageService(db, auditSvc)),

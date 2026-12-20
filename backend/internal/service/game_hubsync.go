@@ -21,6 +21,9 @@ import (
 // CoreVersion là phiên bản vnet-server, quán báo lên Hub cùng tình trạng game. main gán từ -ldflags -X main.version.
 var CoreVersion = "dev"
 
+// SchemaError là lý do internal/migrate hỏng lúc khởi động; rỗng là database đã đúng cấu trúc. main gán trước khi mở cổng.
+var SchemaError string
+
 // Quán và Hub nói chuyện thêm hai đường ngoài catalog:
 //   - POST /api/game-catalog/report: quán báo bản và trạng thái từng game; Hub trả tình trạng key (còn hạn, ân hạn,
 //     hết hạn). Hub dùng nó để vẽ ma trận đồng bộ và cảnh báo, quán dùng nó để hiện ngày hết hạn.

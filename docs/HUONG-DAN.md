@@ -213,7 +213,7 @@ Bấm đúp tệp; Windows hỏi quyền quản trị vì bộ cài cần. Bộ 
 3. Tạo `data\config.env` với mật khẩu database và `JWT_SECRET` **ngẫu nhiên**, cổng 20800.
 4. Khởi tạo PostgreSQL trong `data\pgdata`, ở cổng riêng **25432**, **chỉ nghe trên chính máy này**.
 5. Đăng ký hai dịch vụ Windows tự chạy khi bật máy: **VNETPostgres** và **VNETServer** (phụ thuộc Postgres; chết thì Windows tự bật lại sau 10 giây).
-6. Dựng bảng và sửa schema (`vnet-migrate`).
+6. Dựng bảng và sửa schema (máy chủ tự làm mỗi lần khởi động; `vnet-migrate` chạy lại cho chắc).
 7. Tạo ba tài khoản `admin`, `manager`, `staff`, **mỗi tài khoản một mật khẩu ngẫu nhiên** — chỉ ở lần cài đầu.
 8. Mở cổng TCP 20800 trong tường lửa Windows (luật `VNET-Server`, mọi profile mạng).
 
@@ -237,7 +237,7 @@ Mở **`C:\VNET\data\initial-admin-password.txt`** (chỉ tài khoản quản tr
 | Dừng, chạy lại máy chủ | `services.msc` → **VNET Server**, hoặc PowerShell quản trị: `Restart-Service VNETServer` |
 | Sửa cấu hình | Sửa `C:\VNET\data\config.env`, mỗi dòng `TÊN=giá trị`, **không dấu nháy**, rồi khởi động lại **VNET Server**. Biến nào đặt được: [1.4](#14-biến-môi-trường). **Đừng đổi `DB_PASSWORD` và `DB_PORT`** — database đã tạo theo hai giá trị này. Đổi `SERVER_PORT` thì chạy lại bộ cài để mở cổng tường lửa mới |
 | Sao lưu | Trang **Hệ thống → Sao lưu** gọi `pg_dump` đi kèm bộ cài; tệp nằm ở `C:\VNET\data\backups`. Chép ra ổ khác hoặc máy khác — cùng ổ với dữ liệu thì ổ hỏng là mất cả hai. Xem thêm [D.2](#d2-sao-lưu) |
-| Nâng cấp | Tải hoặc build bộ cài **phiên bản mới**, chạy lại như lần đầu. Dữ liệu, `config.env`, mật khẩu và tài khoản được **giữ nguyên**; bộ cài chỉ thay tệp chương trình, bật lại dịch vụ và sửa schema. **Sao lưu trước.** Máy chủ ngừng phục vụ trong lúc cài; máy chủ tắt quá 5 phút thì máy trạm đang có khách khởi động lại ([2.6](#26-vì-sao-dịch-vụ-khó-tắt)), nên làm lúc quán vắng |
+| Nâng cấp | Từ trang quản trị: **Hệ thống → [Cập nhật VNET](#cập-nhật-vnet)**, bấm **Cập nhật**. Hoặc làm tay: tải hoặc build bộ cài **phiên bản mới**, chạy lại như lần đầu. Dữ liệu, `config.env`, mật khẩu và tài khoản được **giữ nguyên**; bộ cài chỉ thay tệp chương trình, bật lại dịch vụ và sửa schema. **Sao lưu trước.** Máy chủ ngừng phục vụ trong lúc cài; máy chủ tắt quá 5 phút thì máy trạm đang có khách khởi động lại ([2.6](#26-vì-sao-dịch-vụ-khó-tắt)), nên làm lúc quán vắng |
 | Gỡ | **Settings → Apps → VNET Server**, hoặc *Gỡ cài đặt* trong Start Menu. Bộ cài dừng và xoá hai dịch vụ, xoá luật tường lửa, rồi **hỏi có xoá luôn dữ liệu của quán không — mặc định là Không**. Chọn Không thì `C:\VNET\data` còn nguyên và lần cài lại sau dùng tiếp dữ liệu cũ. Gỡ im lặng (`/S`) cũng giữ dữ liệu |
 
 ### Điều dễ nhầm
@@ -444,7 +444,7 @@ Kết quả:
 | `client/vnet-client-windows-v1.0.0.zip` | Cả hai, đóng gói sẵn |
 | `dist/vnet-client-setup-v1.0.0.exe` | Bộ cài — **chỉ sinh ra khi biên dịch trên Windows** có sẵn Inno Setup |
 
-Cuối lệnh in ra mã băm SHA-256 của từng tệp `.exe`. Giữ lại: chuỗi này phải dán vào ô **Băm SHA-256** khi công bố bản cập nhật ở trang **Cập nhật máy khách**.
+Cuối lệnh in ra mã băm SHA-256 của từng tệp `.exe`. Giữ lại: chuỗi này phải dán vào ô **Băm SHA-256** khi công bố bản cập nhật ở trang **Cập nhật VNET**.
 
 ## 2.2. Mã máy là tên máy Windows, không phải khai
 
@@ -1256,9 +1256,28 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 - Loại **Cho phép** dùng để mở lại vài tên miền trong một danh mục đã chặn.
 - Chỉ cần gõ tên miền gốc — hệ thống tự bỏ `https://`, `www.`, đường dẫn và cổng.
 
-### Cập nhật máy khách
+### Cập nhật VNET
 
-**Để làm gì.** Công bố bản mới của phần mềm máy trạm để các máy tự cập nhật.
+**Để làm gì.** Cập nhật phần mềm máy chủ bằng một nút, và công bố bản mới của phần mềm máy trạm.
+
+#### Máy chủ
+
+Chỉ chủ quán thấy khung **Máy chủ VNET** ở đầu trang. Khi có bản mới, đầu trang quản trị hiện thêm một nút có chấm đỏ. Máy chủ tự hỏi GitHub 6 giờ một lần; muốn hỏi ngay thì bấm **Kiểm ngay**.
+
+**Cách cập nhật.**
+1. Đọc phần **Có gì mới**, bấm **Cập nhật**. Hộp xác nhận cho biết bao nhiêu máy đang có khách và game nào đang tải.
+2. Để nguyên trang. Máy chủ tải bản mới, kiểm chữ ký, sao lưu database, rồi tắt vài giây để thay bản. Trang tự tải lại khi xong.
+
+**Điều dễ nhầm.**
+- **Khách đang chơi không bị ngắt.** Trong vài giây máy chủ tắt thì không đăng nhập, gọi món hay thu tiền được. Các quầy khác được báo trước.
+- **Bản mới không chạy được thì máy chủ tự về bản cũ**, và khung hiện lý do. Trường hợp chậm nhất mất khoảng một phút rưỡi; quá 60 giây thì máy trạm có khách tạm khoá màn hình, rồi tự mở lại.
+- **Mất điện giữa chừng không sao.** Bật máy chủ lên là nó tự làm nốt hoặc trả bản cũ về.
+- **Bản sao lưu trước khi cập nhật** nằm ở trang **Sao lưu**, ghi chú *Trước khi cập nhật máy chủ lên…*, không bị tự xoá. Quay về bản cũ **không** khôi phục database, nên không mất giao dịch nào.
+- **Khung báo phải dùng bộ cài** thì tải bộ cài ở trang phát hành rồi chạy đè trên máy chủ ([1.2a](#12a-cách-2--bộ-cài-windows-không-cần-docker)). Bản nào đổi PostgreSQL hay cấu hình dịch vụ sẽ như vậy.
+- **Chỉ bản cài bằng bộ cài Windows mới có nút Cập nhật.** Bản Docker và bản tự build cập nhật theo cách đã cài.
+- Nhật ký từng bước: `C:\VNET\logs\update.log`.
+
+#### Máy trạm
 
 **Thao tác chính.** **Công bố bản mới** · bật/tắt · Xoá.
 
@@ -1267,7 +1286,8 @@ Form hội viên có ô **Ngày sinh** (dùng để xác định vị thành ni�
 - **Tệp công bố là chính tệp `vnet-client-<kiến trúc>.exe`**, không phải bộ cài. Nền tảng ghi `windows-amd64` hoặc `windows-arm64` cho đúng máy.
 - **Ô Băm SHA-256 bắt buộc đúng.** Máy trạm tải xong sẽ kiểm băm, lệch thì xoá tệp và không cài. Chuỗi này in ra ở cuối lệnh `scripts/build-client.sh`.
 - **Bản đang phát hành phải tắt trước khi xoá.**
-- **Đây là cập nhật phần mềm VNET trên máy trạm, không phải game.** Game cập nhật ở trang [Cập nhật game](#cập-nhật-game) ngay dưới.
+- **Máy trạm không ổ cứng (Cloud Update, VNDiskless…) đừng công bố ở đây.** Mỗi lần khởi động máy lại về bản trong image, nên máy nào cũng tải và cài lại từ đầu. Cập nhật bản mới thẳng vào image.
+- **Đây là cập nhật phần mềm VNET, không phải game.** Game cập nhật ở trang [Cập nhật game](#cập-nhật-game) ngay dưới.
 
 ### Cập nhật game
 
@@ -1339,7 +1359,7 @@ Vai trò nhân viên mặc định chỉ có `games.view`; quản lý và chủ 
 
 # C. Phân quyền
 
-Mỗi API dành cho nhân viên được gác bằng đúng một **mã quyền** dạng `nhóm.việc` — `machines.remote`, `products.update`, `backups.create`… Danh mục có **140 mã**, cộng mã `*` (toàn quyền); nguồn duy nhất là `backend/internal/authz/catalog.go`, cả cài mới lẫn nâng cấp đều lấy danh mục từ đó. Một **vai trò** là một tập mã. Một tài khoản có thể mang **nhiều vai trò** và được hợp các mã của chúng.
+Mỗi API dành cho nhân viên được gác bằng đúng một **mã quyền** dạng `nhóm.việc` — `machines.remote`, `products.update`, `backups.create`… Danh mục có **148 mã**, cộng mã `*` (toàn quyền); nguồn duy nhất là `backend/internal/authz/catalog.go`, cả cài mới lẫn nâng cấp đều lấy danh mục từ đó. Một **vai trò** là một tập mã. Một tài khoản có thể mang **nhiều vai trò** và được hợp các mã của chúng.
 
 Menu cũng lọc theo mã: trang nào vai trò không có mã `….view` tương ứng thì không hiện (riêng Sao lưu, Nhật ký hoạt động, Thông báo và Quản lý hệ thống còn đòi thêm `client.admin`). Nhưng ẩn menu chưa phải là chặn — đọc [Điều dễ nhầm](#điều-dễ-nhầm-khi-phân-quyền) trước khi tin vào nó.
 
@@ -1357,15 +1377,15 @@ Menu cũng lọc theo mã: trang nào vai trò không có mã `….view` tương
 
 | Vai trò | Mã | Ý định |
 |---|---|---|
-| **owner** — Chủ | `*` và cả 140 mã | Toàn quyền. `*` bỏ qua mọi lần kiểm |
-| **manager** — Quản lý | 117 mã: tất cả **trừ** `*`, `client.admin`, nhóm `system` và nhóm `backoffice` | Lo toàn bộ việc kinh doanh hằng ngày — giá, khuyến mãi, sản phẩm, báo cáo, điều khiển màn hình máy, game, cập nhật máy khách — nhưng không chạm back-office |
+| **owner** — Chủ | `*` và cả 148 mã | Toàn quyền. `*` bỏ qua mọi lần kiểm |
+| **manager** — Quản lý | 122 mã: tất cả **trừ** `*`, `client.admin`, nhóm `system` và nhóm `backoffice` | Lo toàn bộ việc kinh doanh hằng ngày — giá, khuyến mãi, sản phẩm, báo cáo, điều khiển màn hình máy, game, cập nhật máy khách — nhưng không chạm back-office |
 | **staff** — Nhân viên | 52 mã, xem cột *Nhân viên có* ở bảng dưới | **Vận hành** quầy chứ không **cấu hình**: xem được hầu hết mọi thứ, mở/trả/chuyển máy, nạp tiền, bán gói, nhận đặt chỗ, làm đơn và thu tiền, kiểm kê, mở/đóng/bàn giao ca — nhưng không đổi giá, không sửa khuyến mãi, không xoá dữ liệu nền |
 
 Nhìn từ menu:
 
 - **owner** thấy tất cả.
 - **manager** không thấy **Nhật ký hoạt động**, **Nhật ký lỗi**, **Thông báo**, **Sao lưu**, và cả nhóm **Quản lý hệ thống**.
-- **staff** không thấy thêm **Báo cáo** và **Cập nhật máy khách**. Nhân viên vẫn thấy **Cài đặt**, **Máy in**, **Chặn website**, **Cập nhật game**, nhưng gần như chỉ để xem.
+- **staff** không thấy thêm **Báo cáo** và **Cập nhật VNET**. Nhân viên vẫn thấy **Cài đặt**, **Máy in**, **Chặn website**, **Cập nhật game**, nhưng gần như chỉ để xem.
 
 ## Danh sách mã quyền
 
@@ -1389,7 +1409,7 @@ Hai cột cuối là cấp mặc định của `seed`. Trong cột *Nhân viên 
 | **Sản phẩm** (`products`) | `products.view` · `products.create` · `products.update` · `products.delete` · `products.ingredients` | `view` | tất cả |
 | **Đơn hàng** (`orders`) | `orders.view` · `orders.create` · `orders.update` · `orders.delete` · `orders.status` · `orders.split` · `orders.pay` · `orders.print` | `view`, `create`, `update`, `status`, `split`, `pay`, `print` | tất cả |
 | **Cập nhật game** (`games`) | `games.view` · `games.create` · `games.update` · `games.delete` | `view` | tất cả |
-| **Cập nhật máy khách** (`app_updates`) | `app_updates.view` · `app_updates.create` · `app_updates.update` · `app_updates.delete` | — | tất cả |
+| **Cập nhật máy trạm** (`app_updates`) | `app_updates.view` · `app_updates.create` · `app_updates.update` · `app_updates.delete` | — | tất cả |
 | **Chặn website** (`website_rules`) | `website_rules.view` · `website_rules.create` · `website_rules.update` · `website_rules.delete` | `view` | tất cả |
 | **Đánh giá dịch vụ** (`feedback`) | `feedback.view` | tất cả | tất cả |
 | **Điểm danh** (`attendance`) | `attendance.view` | tất cả | tất cả |
@@ -1402,7 +1422,7 @@ Hai cột cuối là cấp mặc định của `seed`. Trong cột *Nhân viên 
 | **Phòng chat** (`chat`) | `chat.moderate` | — | tất cả |
 | **Tải tệp** (`files`) | `upload.file` | tất cả | tất cả |
 | **Tài khoản và vai trò, menu** (`system`) | `system.users.view` · `system.users.create` · `system.users.update` · `system.users.delete` · `system.roles.view` · `system.roles.create` · `system.roles.update` · `system.roles.delete` · `system.roles.permissions` · `system.menus.view` | — | — |
-| **Nhật ký, sao lưu, thông báo hàng loạt** (`backoffice`) | `audit.view` · `errors.view` · `errors.resolve` · `backups.view` · `backups.create` · `backups.restore` · `backups.delete` · `notifications.view` · `notifications.create` · `notifications.update` · `notifications.delete` · `notifications.dispatch` | — | — |
+| **Nhật ký, sao lưu, cập nhật máy chủ, thông báo hàng loạt** (`backoffice`) | `audit.view` · `errors.view` · `errors.resolve` · `backups.view` · `backups.create` · `backups.restore` · `backups.delete` · `server_update.view` · `server_update.install` · `notifications.view` · `notifications.create` · `notifications.update` · `notifications.delete` · `notifications.dispatch` | — | — |
 | **Cổng back-office** (`client`) | `client.admin` | — | — |
 
 Mã khó đoán từ tên:

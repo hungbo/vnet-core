@@ -188,6 +188,8 @@ var Catalog = []Permission{
 	{"backups.create", "Tạo bản sao lưu", "backoffice"},
 	{"backups.restore", "Phục hồi từ bản sao lưu", "backoffice"},
 	{"backups.delete", "Xoá bản sao lưu", "backoffice"},
+	{"server_update.view", "Xem bản cập nhật máy chủ", "backoffice"},
+	{"server_update.install", "Cập nhật máy chủ lên bản mới", "backoffice"},
 	{"notifications.view", "Xem thông báo đã soạn", "backoffice"},
 	{"notifications.create", "Soạn thông báo", "backoffice"},
 	{"notifications.update", "Sửa thông báo", "backoffice"},

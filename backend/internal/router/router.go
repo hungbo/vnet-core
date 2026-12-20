@@ -123,10 +123,16 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				})
 				return
 			}
+			// version và schema: lượt tự cập nhật phải biết ai đang trả lời. Chỉ hỏi "có sống không" thì bản cũ còn
+			// chạy cũng qua.
+			schema := "ok"
+			if service.SchemaError != "" {
+				schema = "error"
+			}
 			c.JSON(200, gin.H{
 				"code":    0,
 				"message": "success",
-				"data":    gin.H{"status": "ok"},
+				"data":    gin.H{"status": "ok", "version": service.CoreVersion, "schema": schema},
 			})
 		})
 
@@ -616,6 +622,13 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				backups.POST("", middleware.PermissionRequired("backups.create"), h.Backup.Create)
 				backups.POST("/:id/restore", middleware.PermissionRequired("backups.restore"), h.Backup.Restore)
 				backups.DELETE("/:id", middleware.PermissionRequired("backups.delete"), h.Backup.Delete)
+			}
+
+			serverUpdate := protected.Group("/server-update", middleware.StaffOnly(), middleware.PermissionRequired("client.admin"))
+			{
+				serverUpdate.GET("", middleware.PermissionRequired("server_update.view"), h.ServerUpdate.Status)
+				serverUpdate.POST("/check", middleware.PermissionRequired("server_update.view"), h.ServerUpdate.Check)
+				serverUpdate.POST("/install", middleware.PermissionRequired("server_update.install"), h.ServerUpdate.Install)
 			}
 
 			chat := protected.Group("/chat")

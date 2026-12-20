@@ -15,3 +15,6 @@ func lifetime() (context.Context, func()) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	return ctx, stop
 }
+
+// loadServiceConfig chỉ có việc trên Windows; nơi khác cấu hình đi qua biến môi trường.
+func loadServiceConfig(string) {}
