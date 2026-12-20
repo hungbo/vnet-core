@@ -86,7 +86,7 @@ func Register(s *Scheduler, db *gorm.DB, wsHub *hub.Hub, sessions *service.Sessi
 	})
 	s.Add(Job{
 		Name:     "machines:mark-offline",
-		Interval: 30 * time.Second,
+		Interval: 5 * time.Second,
 		Run:      func(ctx context.Context) error { return markStaleMachinesOffline(db, wsHub) },
 	})
 	s.Add(Job{

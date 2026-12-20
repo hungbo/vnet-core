@@ -1559,7 +1559,7 @@ Chạy nền, không cần ai bấm:
 |---|---|---|
 | `hardware:prune-history` | 1 giờ, **và ngay khi khởi động** | Xoá số đo phần cứng cũ hơn `HARDWARE_HISTORY_DAYS` |
 | `idempotency:prune` | 1 giờ | Dọn khoá chống-nạp-trùng quá 1 ngày |
-| `machines:mark-offline` | 30 giây | Máy im quá 45 giây → Ngoại tuyến |
+| `machines:mark-offline` | 5 giây | Máy im quá 45 giây → Ngoại tuyến |
 | `bookings:expire` | 1 phút | Đánh vắng lịch quá hạn 15 phút; đóng lịch đã hết giờ |
 | `sessions:enforce-limits` | 1 phút | Trừ tiền theo phút; đóng phiên hết giờ, hết phút, hết tiền; dọn phiên sót sau khi máy khởi động lại |
 | `curfew:enforce` | 1 phút | Trả máy khách vị thành niên khi tới giờ cấm hoặc chạm trần giờ |
