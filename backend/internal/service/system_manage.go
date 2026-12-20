@@ -729,6 +729,7 @@ func (s *SystemManageService) GetMenuList(params *SystemListParams) (*PaginatedR
 				{Name: "vnet_curfew", Path: "/vnet/curfew", Icon: "ic:round-nightlight", Order: 33, I18nKey: "route.vnet_curfew"},
 				{Name: "vnet_feedback", Path: "/vnet/feedback", Icon: "ic:round-star-rate", Order: 35, I18nKey: "route.vnet_feedback"},
 				{Name: "vnet_machine-assets", Path: "/vnet/machine-assets", Icon: "ic:round-inventory-2", Order: 34, I18nKey: "route.vnet_machine-assets"},
+				{Name: "vnet_gear", Path: "/vnet/gear", Icon: "mdi:headset", Order: 39, I18nKey: "route.vnet_gear"},
 			},
 		},
 		{
@@ -813,6 +814,7 @@ func (s *SystemManageService) GetAllPages() ([]string, error) {
 		"vnet_sessions",
 		"vnet_orders",
 		"vnet_products",
+		"vnet_gear",
 		"vnet_categories",
 		"vnet_suppliers",
 		"vnet_stock-transactions",
@@ -865,6 +867,7 @@ func (s *SystemManageService) GetMenuTree() ([]*MenuTreeResponse, error) {
 						{ID: "vnet_sessions", Label: "Sessions", PID: "vnet"},
 						{ID: "vnet_orders", Label: "Orders", PID: "vnet"},
 						{ID: "vnet_products", Label: "Products", PID: "vnet"},
+						{ID: "vnet_gear", Label: "Gear rental", PID: "vnet"},
 						{ID: "vnet_categories", Label: "Categories", PID: "vnet"},
 						{ID: "vnet_suppliers", Label: "Suppliers", PID: "vnet"},
 						{ID: "vnet_stock-transactions", Label: "Stock", PID: "vnet"},
