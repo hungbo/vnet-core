@@ -41,6 +41,9 @@ export default defineConfig(configEnv => {
       port: 9725
     },
     build: {
+      // Máy quầy hay dùng Chrome cũ. Mặc định của Vite (khoảng Chrome 107) gộp top/right/bottom/left
+      // thành `inset`, Chrome dưới 87 không hiểu nên khung cuộn của menu bên trái co về 0x0 và menu mất hẳn.
+      cssTarget: 'chrome80',
       reportCompressedSize: false,
       sourcemap: viteEnv.VITE_SOURCE_MAP === 'Y',
       commonjsOptions: {
