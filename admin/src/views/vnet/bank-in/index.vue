@@ -15,10 +15,16 @@ import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { useTodayRange } from '@/hooks/common/today-filter';
 import { useFitPageSize } from '@/hooks/common/table';
 import { formatPrice } from '@/utils/money';
+import QrStatusAlert from '@/components/common/QrStatusAlert.vue';
 
 const { t: $t } = useI18n();
 const { hasAuth } = useAuth();
 const { status: qrStatus } = useQRStatus();
+// Công tắc tắt hay chưa cài tài khoản không phải là nguồn giao dịch hỏng.
+const sourceOk = computed(() => {
+  const s = qrStatus.value;
+  return Boolean(s?.source_online && ['', 'off', 'no_account'].includes(s.reason));
+});
 
 const STATUS_TAG: Record<string, 'success' | 'warning' | 'danger' | 'info' | 'primary'> = {
   matched: 'success',
@@ -219,6 +225,7 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
 
 <template>
   <div class="page-fill">
+    <QrStatusAlert :status="qrStatus" broken-only class="mb-8px shrink-0" />
     <ElCard class="fill-card">
       <template #header>
         <div class="flex flex-wrap items-center justify-between gap-8px">
@@ -227,9 +234,9 @@ const canDelete = (row: any) => hasAuth('transactions.delete') && !['matched', '
               <ElRadioButton value="in">{{ $t('vnetPages.qrPay.title') }}</ElRadioButton>
               <ElRadioButton value="qr">{{ $t('vnetPages.qrPay.qrLog') }}</ElRadioButton>
             </ElRadioGroup>
-            <ElTag v-if="qrStatus" :type="qrStatus.source_online ? 'success' : 'danger'">
+            <ElTag v-if="qrStatus" :type="sourceOk ? 'success' : 'danger'">
               {{ $t('vnetPages.qrPay.source') }}:
-              {{ qrStatus.source_online ? $t('vnetPages.qrPay.online') : $t('vnetPages.qrPay.offline') }}
+              {{ sourceOk ? $t('vnetPages.qrPay.online') : $t('vnetPages.qrPay.offline') }}
             </ElTag>
           </div>
           <div class="flex flex-wrap items-center gap-8px">

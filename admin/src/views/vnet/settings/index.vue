@@ -4,14 +4,17 @@ import { ElMessage } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import client from '@/api/client';
 import { type PaymentMethod, usePaymentMethods } from '@/hooks/business/payment-methods';
+import { useQRStatus } from '@/hooks/business/qr-status';
 import { useAuth } from '@/hooks/business/auth';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { moneyInput } from '@/utils/money';
 import ImageUpload from '@/components/common/ImageUpload.vue';
+import QrStatusAlert from '@/components/common/QrStatusAlert.vue';
 
 const { t: $t } = useI18n();
 const { reload: reloadPaymentMethods, enabledMethods } = usePaymentMethods();
 const { hasAuth } = useAuth();
+const { status: qrStatus } = useQRStatus();
 
 const loading = ref(false);
 const saving = ref(false);
@@ -535,9 +538,11 @@ onMounted(() => {
           <ElAlert type="info" :closable="false" show-icon style="margin-bottom: 16px">
             {{ $t('vnetPages.qrPay.hint') }}
           </ElAlert>
+          <QrStatusAlert :status="qrStatus" class="mb-16px" />
           <ElForm label-width="200px" class="max-w-640px">
             <ElFormItem :label="$t('vnetPages.qrPay.enabled')">
               <ElSwitch v-model="settings.enabled" active-value="true" inactive-value="false" />
+              <div class="form-hint">{{ $t('vnetPages.qrPay.enabledHint') }}</div>
             </ElFormItem>
             <ElFormItem :label="$t('vnetPages.qrPay.bank')">
               <ElRadioGroup v-model="settings.bank">

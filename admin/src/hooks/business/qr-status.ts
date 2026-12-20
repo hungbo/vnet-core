@@ -2,12 +2,31 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 import client from '@/api/client';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 
-/** `GET /qr/status`: nạp QR có dùng được không và có đang đọc được giao dịch từ Hub không. */
+/** Vì sao chưa tạo mã QR được (máy chủ: bank_sync.go). Câu hiện ở `vnetPages.qrPay.reasons`. */
+export type QRNotReadyReason =
+  | 'off'
+  | 'no_account'
+  | 'hub_not_connected'
+  | 'hub_key'
+  | 'hub_no_source'
+  | 'hub_down'
+  | 'bank_down'
+  | 'bank_denied'
+  | 'bank_expired'
+  | 'bank_unlinked'
+  | 'bank_mismatch'
+  | 'save_failed';
+
+/** `GET /qr/status`: thanh toán QR có dùng được không, và nếu không thì hỏng ở khâu nào. */
 export interface QRStatus {
   enabled: boolean;
   configured: boolean;
   source_online: boolean;
   ready: boolean;
+  /** Rỗng khi `ready`. */
+  reason: QRNotReadyReason | '';
+  /** Hub có tự kiểm ThueAPI không; false thì "ready" mới chỉ biết tới Hub. */
+  bank_checked: boolean;
   auto_confirm: boolean;
   bank: string;
   bank_name: string;

@@ -11,8 +11,10 @@ import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { useAuth } from '@/hooks/business/auth';
 import { coTheHuy, coTheThanhToan, coTheXacNhan, tongTien, useOrderBatch } from '@/hooks/business/order-batch';
 import { usePaymentMethods } from '@/hooks/business/payment-methods';
+import { useQRStatus } from '@/hooks/business/qr-status';
 import { formatPlayed, formatRemainingHMS } from '@/utils/remaining';
 import { formatPrice } from '@/utils/money';
+import QrStatusAlert from '@/components/common/QrStatusAlert.vue';
 import MachineRemoteActions from '../machines/modules/machine-remote-actions.vue';
 import MachineNoteCell from '../machines/modules/machine-note-cell.vue';
 import MachineOpenOrdersTag from '../machines/modules/machine-open-orders-tag.vue';
@@ -28,6 +30,7 @@ const { t: $t } = useI18n();
 // huỷ đơn (orders.cancel), thu tiền đơn (orders.pay).
 const { hasAuth } = useAuth();
 const appStore = useAppStore();
+const { status: qrStatus } = useQRStatus();
 
 // Điện thoại hiện thẻ thay cho bảng; trạng thái, hội viên và nút thao tác viết một
 // lần, dùng ở cả hai nơi.
@@ -353,6 +356,8 @@ onBeforeUnmount(() => {
         </ElButton>
       </div>
     </DefineActions>
+
+    <QrStatusAlert :status="qrStatus" broken-only class="mb-8px shrink-0" />
 
     <!-- Máy đang hoạt động chiếm trọn chiều ngang: đây là bảng nhân viên nhìn
          nhiều nhất, cột hẹp thì mã máy dài như DESKTOP-TA2SVLV bị cắt. -->

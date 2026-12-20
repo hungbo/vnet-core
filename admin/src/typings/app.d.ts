@@ -750,6 +750,7 @@ declare namespace App {
           tab: string;
           hint: string;
           enabled: string;
+          enabledHint: string;
           bank: string;
           accountNo: string;
           accountName: string;
@@ -761,7 +762,23 @@ declare namespace App {
           online: string;
           offline: string;
           methodQr: string;
-          notReady: string;
+          statusReady: string;
+          statusHubOnly: string;
+          statusBroken: string;
+          reasons: {
+            off: string;
+            no_account: string;
+            hub_not_connected: string;
+            hub_key: string;
+            hub_no_source: string;
+            hub_down: string;
+            bank_down: string;
+            bank_denied: string;
+            bank_expired: string;
+            bank_unlinked: string;
+            bank_mismatch: string;
+            save_failed: string;
+          };
           createQr: string;
           scanHint: string;
           content: string;
