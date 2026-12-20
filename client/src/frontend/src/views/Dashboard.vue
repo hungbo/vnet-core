@@ -29,6 +29,8 @@
 			<NotificationList />
 		</main>
 
+		<p v-if="baoGhiWeb && session.role !== 'admin'" class="web-notice">{{ baoGhiWeb }}</p>
+
 		<footer class="dash-footer">
 			<el-button text type="danger" size="small" @click="$emit('logout')">
 				Đăng xuất
@@ -144,8 +146,15 @@ async function taiDuongMang() {
 	} catch { coDuongMang.value = false }
 }
 
+// Dòng báo quán có lưu tên trang web đã mở; rỗng là không lưu.
+const baoGhiWeb = ref('')
+async function taiBaoGhiWeb() {
+	try { baoGhiWeb.value = await (window as any).go?.main?.App?.GetWebHistoryNotice() || '' } catch { baoGhiWeb.value = '' }
+}
+
 onMounted(() => {
 	taiDuongMang()
+	taiBaoGhiWeb()
 	window.addEventListener('blur', thoiQuay)
 	session.loadData()
 	ui.load()
@@ -257,6 +266,15 @@ onUnmounted(() => {
 
 .action-btn.primary :deep(.el-icon) {
 	color: #fff !important;
+}
+
+.web-notice {
+	margin: 0;
+	padding: 8px var(--vnet-gap);
+	border-top: 1px solid var(--vnet-border);
+	font-size: 11px;
+	line-height: 1.5;
+	color: var(--vnet-text-muted);
 }
 
 .dash-footer {

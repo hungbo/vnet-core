@@ -63,6 +63,8 @@ func runAgent(ctx context.Context) {
 
 	go runTelemetry(ctx, cfg)
 	go newWebBlocker(cfg).run(ctx)
+	// Tên các trang web khách đã mở → trang Lịch sử web của admin (webhistory.go).
+	go runWebHistory(ctx, cfg)
 	go runAgentWS(ctx, cfg)
 	go runUILinkServer(ctx, agentSupervisor)
 	go superviseUI(ctx, agentSupervisor)

@@ -85,6 +85,12 @@
 					<el-button :loading="checking" @click="checkUpdate">Kiểm tra cập nhật</el-button>
 				</div>
 			</section>
+
+			<section v-if="section === 'info' && baoGhiWeb" class="settings-card">
+				<h4>Lịch sử web</h4>
+				<p class="update-notes">{{ baoGhiWeb }}</p>
+				<p class="update-notes">Có thắc mắc về phần của bạn, hãy hỏi quầy.</p>
+			</section>
 		</div>
 	</div>
 </template>
@@ -135,6 +141,8 @@ async function checkUpdate() {
 	}
 }
 
+const baoGhiWeb = ref('')
+
 const serverUrl = ref('')
 const maMay = ref('')
 
@@ -174,6 +182,7 @@ onMounted(() => {
 	api().GetServerURL().then((u: string) => { serverUrl.value = u }).catch(() => {})
 	api().GetMachineCode().then((c: string) => { maMay.value = c }).catch(() => {})
 	api().GetVersion().then((v: string) => { version.value = v }).catch(() => {})
+	api().GetWebHistoryNotice().then((s: string) => { baoGhiWeb.value = s }).catch(() => {})
 })
 </script>
 
