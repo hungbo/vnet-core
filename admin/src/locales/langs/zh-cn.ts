@@ -292,7 +292,7 @@ const local: App.I18n.Schema = {
     'vnet_inventory-counts': '库存盘点',
     vnet_attendance: '每日签到',
     'vnet_website-blocking': '网站拦截',
-    'vnet_app-updates': '客户端更新',
+    'vnet_app-updates': 'VNET 更新',
     vnet_games: '游戏更新',
     vnet_hardware: '硬件',
     'vnet_windows-keys': 'Windows 授权',
@@ -961,6 +961,23 @@ const local: App.I18n.Schema = {
       resumeDownload: '继续下载',
       paused: '已暂停下载 {name}，已下载的部分保留在磁盘上',
       resumed: '继续下载 {name}：服务器先校验磁盘上已有的部分，再下载剩余部分'
+    },
+    serverUpdate: {
+      title: 'VNET 服务器',
+      newVersion: '服务器有新版本 {version}',
+      upToDate: '已是最新版本',
+      checkedAt: '检查时间 {time}',
+      check: '立即检查',
+      checkFailed: '无法检查新版本',
+      size: '下载 {size}',
+      publishedAt: '发布于 {time}',
+      whatsNew: '更新内容',
+      noNotes: '此版本没有说明。',
+      needsInstaller: '此版本需要使用完整安装包：下载到服务器后覆盖安装，数据会保留。',
+      downloadSetup: '下载安装包',
+      releasePage: '发布页面',
+      custom_build: '这是自定义构建，不会自动查找新版本。',
+      no_key: '此构建没有签名公钥，不会自动查找新版本。'
     },
     appUpdates: {
       hint: '发布新版本供客户端自行下载',

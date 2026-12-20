@@ -293,7 +293,7 @@ const local: App.I18n.Schema = {
     'vnet_inventory-counts': 'Stock takes',
     vnet_attendance: 'Check-ins',
     'vnet_website-blocking': 'Website blocking',
-    'vnet_app-updates': 'Client updates',
+    'vnet_app-updates': 'VNET updates',
     vnet_games: 'Game updates',
     vnet_hardware: 'Hardware',
     'vnet_windows-keys': 'Windows licenses',
@@ -975,6 +975,24 @@ const local: App.I18n.Schema = {
       resumeDownload: 'Resume',
       paused: 'Paused {name}. What was downloaded stays on disk.',
       resumed: 'Resuming {name}: the server re-checks what is already on disk, then downloads the rest'
+    },
+    serverUpdate: {
+      title: 'VNET server',
+      newVersion: 'Server {version} is available',
+      upToDate: 'Up to date',
+      checkedAt: 'checked {time}',
+      check: 'Check now',
+      checkFailed: 'Could not check for a new version',
+      size: '{size} download',
+      publishedAt: 'released {time}',
+      whatsNew: 'What is new',
+      noNotes: 'This release has no notes.',
+      needsInstaller:
+        'This release needs the full installer: download it to the server and run it over the current version. Data is kept.',
+      downloadSetup: 'Download installer',
+      releasePage: 'Release page',
+      custom_build: 'This is a custom build, so it does not look for new versions.',
+      no_key: 'This build has no signing key, so it does not look for new versions.'
     },
     appUpdates: {
       hint: 'Publish a new version for clients to pull',

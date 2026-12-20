@@ -293,7 +293,7 @@ const local: App.I18n.Schema = {
     'vnet_inventory-counts': 'Kiểm kê kho',
     vnet_attendance: 'Điểm danh',
     'vnet_website-blocking': 'Chặn website',
-    'vnet_app-updates': 'Cập nhật máy khách',
+    'vnet_app-updates': 'Cập nhật VNET',
     vnet_games: 'Cập nhật game',
     vnet_hardware: 'Phần cứng',
     'vnet_windows-keys': 'Bản quyền Windows',
@@ -975,6 +975,23 @@ const local: App.I18n.Schema = {
       resumeDownload: 'Tiếp tục tải',
       paused: 'Đã dừng tải {name}. Phần đã tải vẫn giữ trên ổ.',
       resumed: 'Tiếp tục tải {name}: máy chủ kiểm lại phần đã có trên ổ rồi tải phần còn thiếu'
+    },
+    serverUpdate: {
+      title: 'Máy chủ VNET',
+      newVersion: 'Có bản máy chủ {version}',
+      upToDate: 'Đang ở bản mới nhất',
+      checkedAt: 'kiểm lúc {time}',
+      check: 'Kiểm ngay',
+      checkFailed: 'Chưa kiểm được bản mới',
+      size: 'Tải về {size}',
+      publishedAt: 'phát hành {time}',
+      whatsNew: 'Có gì mới',
+      noNotes: 'Bản này không kèm ghi chú.',
+      needsInstaller: 'Bản này phải cài bằng bộ cài đầy đủ: tải về máy chủ rồi chạy đè lên bản đang dùng, dữ liệu giữ nguyên.',
+      downloadSetup: 'Tải bộ cài',
+      releasePage: 'Trang phát hành',
+      custom_build: 'Đây là bản dựng riêng nên không tự tìm bản mới.',
+      no_key: 'Bản này chưa có khoá kiểm chữ ký nên không tự tìm bản mới.'
     },
     appUpdates: {
       hint: 'Công bố phiên bản mới cho máy trạm tự tải về',

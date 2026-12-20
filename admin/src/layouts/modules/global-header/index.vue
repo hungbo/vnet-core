@@ -9,6 +9,7 @@ import GlobalSearch from '../global-search/index.vue';
 import ThemeButton from './components/theme-button.vue';
 import UserAvatar from './components/user-avatar.vue';
 import ChatIcon from './components/chat-icon.vue';
+import ServerUpdateIcon from './components/server-update-icon.vue';
 
 defineOptions({ name: 'GlobalHeader' });
 
@@ -41,6 +42,7 @@ const { isFullscreen, toggle } = useFullscreen();
       <div>
         <FullScreen v-if="!appStore.isMobile" :full="isFullscreen" @click="toggle" />
       </div>
+      <ServerUpdateIcon />
       <ChatIcon />
       <LangSwitch
         v-if="themeStore.header.multilingual.visible && !appStore.isMobile"
