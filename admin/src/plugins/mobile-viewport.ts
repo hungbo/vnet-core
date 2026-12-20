@@ -16,7 +16,21 @@ export function setupMobileViewport() {
     root.setProperty('--vvt', `${vv.offsetTop}px`);
   };
 
-  vv.addEventListener('resize', update);
+  // Hộp thoại vừa co lại thì ô đang gõ có thể nằm khuất dưới chân hộp thoại: cuộn nó lên, chỉ trong thân hộp thoại.
+  const showFocused = () => {
+    const el = document.activeElement;
+    const body = el?.closest('.el-dialog__body, .el-drawer__body');
+    if (!el || !body) return;
+
+    const field = el.getBoundingClientRect();
+    const box = body.getBoundingClientRect();
+    if (field.top < box.top || field.bottom > box.bottom) body.scrollTop += field.top - box.top - 40;
+  };
+
+  vv.addEventListener('resize', () => {
+    update();
+    showFocused();
+  });
   vv.addEventListener('scroll', update);
   update();
 }

@@ -521,7 +521,6 @@
   /* Cuối trang chừa chỗ cho thông báo "đơn đang chờ duyệt" đứng ở đáy, không thì nó đè lên thẻ cuối. */
   #__SCROLL_EL_ID__ {
     padding-bottom: 72px;
-    -webkit-overflow-scrolling: touch;
   }
 
   /* Thông báo nổi (đơn chờ duyệt…) mặc định nằm đè lên header, che nút menu và tài khoản:
@@ -558,8 +557,10 @@
     right: 8px;
   }
 
-  /* Lớp do base-layout gắn vào body khi ngăn kéo menu đang mở. */
-  .mobile-menu-open .el-notification {
+  /* Ngăn kéo menu đang mở (lớp do base-layout gắn vào body), hoặc hộp thoại đang mở (lớp của Element Plus): ẩn thông
+     báo, không thì nó đè lên nút Lưu ở đáy. Tiếng báo vẫn kêu, đóng hộp thoại là thấy lại. */
+  .mobile-menu-open .el-notification,
+  .el-popup-parent--hidden .el-notification {
     visibility: hidden;
   }
 
