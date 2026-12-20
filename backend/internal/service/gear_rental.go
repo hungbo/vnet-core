@@ -234,7 +234,7 @@ func sanPhamCuaDong(tx *gorm.DB, id string) (*model.Product, error) {
 		return &ps[0], nil
 	}
 	if id != "" {
-		return nil, errors.New("loại gear này mất sản phẩm đi kèm: mở Loại và giá, bấm Lưu lại loại này rồi thử lại")
+		return nil, errors.New("loại gear này mất sản phẩm đi kèm nên không lập được đơn tiền: hãy tạo loại mới và chuyển các món sang đó")
 	}
 	return taoSanPhamAn(tx, tenSanPhamDenGear, moTaSanPhamGear, 0)
 }
