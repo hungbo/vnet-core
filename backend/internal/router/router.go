@@ -114,10 +114,16 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 				})
 				return
 			}
+			// version và schema: lượt tự cập nhật phải biết ai đang trả lời. Chỉ hỏi "có sống không" thì bản cũ còn
+			// chạy cũng qua.
+			schema := "ok"
+			if service.SchemaError != "" {
+				schema = "error"
+			}
 			c.JSON(200, gin.H{
 				"code":    0,
 				"message": "success",
-				"data":    gin.H{"status": "ok"},
+				"data":    gin.H{"status": "ok", "version": service.CoreVersion, "schema": schema},
 			})
 		})
 

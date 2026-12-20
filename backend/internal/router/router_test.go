@@ -405,6 +405,15 @@ func TestHealth_ReflectsDatabase(t *testing.T) {
 	mock.ExpectPing()
 	w := do(r, http.MethodGet, "/api/health", "")
 	assert.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"code":0,"message":"success","data":{"status":"ok","version":"dev","schema":"ok"}}`, w.Body.String())
+
+	service.SchemaError = "bước nào đó hỏng"
+	t.Cleanup(func() { service.SchemaError = "" })
+	mock.ExpectPing()
+	w = do(r, http.MethodGet, "/api/health", "")
+	assert.Equal(t, http.StatusOK, w.Code, "nâng database hỏng thì máy chủ vẫn phục vụ")
+	assert.Contains(t, w.Body.String(), `"schema":"error"`)
+	assert.NotContains(t, w.Body.String(), "bước nào đó hỏng", "endpoint không cần đăng nhập, không lộ chi tiết")
 
 	mock.ExpectPing().WillReturnError(errors.New("connection refused"))
 	w = do(r, http.MethodGet, "/api/health", "")

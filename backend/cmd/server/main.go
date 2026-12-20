@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"sync/atomic"
 	"time"
 
@@ -33,6 +34,7 @@ import (
 	"github.com/vnet/core/internal/database"
 	"github.com/vnet/core/internal/hub"
 	"github.com/vnet/core/internal/middleware"
+	"github.com/vnet/core/internal/migrate"
 	"github.com/vnet/core/internal/model"
 	"github.com/vnet/core/internal/router"
 	"github.com/vnet/core/internal/scheduler"
@@ -45,6 +47,13 @@ import (
 var version = "dev"
 
 func main() {
+	// In số bản rồi thoát, không đụng database: lúc tự cập nhật, bản đang chạy dùng nó để thử xem tệp mới có
+	// chạy nổi trên máy này không trước khi dừng dịch vụ.
+	if len(os.Args) > 1 && os.Args[1] == "--version" {
+		fmt.Println(version)
+		return
+	}
+
 	// Lấy trước mọi thứ khác: chạy dưới dạng dịch vụ Windows thì đây là nơi
 	// log được chuyển sang tệp, và SCM phải nhận được tín hiệu đã chạy trong
 	// vòng 30 giây kể cả khi database còn đang khởi động.
@@ -110,6 +119,12 @@ func main() {
 	// mã mua combo. Câu này chạy lại bao nhiêu lần cũng được.
 	if err := db.Exec(`ALTER TABLE qr_requests ALTER COLUMN order_id DROP NOT NULL`).Error; err != nil {
 		log.Printf("Không gỡ được NOT NULL của qr_requests.order_id (mua combo bằng QR sẽ hỏng): %v", err)
+	}
+	// Hỏng ở đây không tắt máy chủ: quán vẫn phải mở cửa được. /api/health báo schema "error" để lượt tự cập
+	// nhật biết mà quay về bản cũ.
+	if err := migrate.Run(db); err != nil {
+		service.SchemaError = err.Error()
+		log.Printf("[migrate] HỎNG, sẽ làm lại ở lần khởi động sau: %v", err)
 	}
 	log.Println("Database migrations completed")
 
