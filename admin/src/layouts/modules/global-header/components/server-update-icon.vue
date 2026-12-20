@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { ElNotification } from 'element-plus';
+import type { NotificationHandle } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { useWebSocketStore } from '@/store/modules/ws';
 import { useAppStore } from '@/store/modules/app';
@@ -19,17 +20,28 @@ watchServerUpdate();
 
 const version = computed(() => (canView() ? status.value?.available?.version : undefined));
 
+let notice: NotificationHandle | null = null;
+
 // Mọi quầy đều nhận, kể cả nhân viên không thấy nút cập nhật: vài giây tới mọi thao tác của họ sẽ báo lỗi mạng.
 function onRestarting() {
-  ElNotification({
+  notice?.close();
+  notice = ElNotification({
     type: 'warning',
     // Điện thoại: ở trên thì che mất khung tiến độ của chính trang cập nhật.
     position: appStore.isMobile ? 'bottom-right' : 'top-right',
     title: $t('vnetPages.serverUpdate.restartingTitle'),
     message: $t('vnetPages.serverUpdate.restartingBody'),
-    duration: 20000
+    // Lượt xấu nhất khoảng 95 giây. Bình thường nó đóng ngay khi nối lại được, ở dưới.
+    duration: 120000
   });
 }
+
+watch(
+  () => wsStore.connected,
+  connected => {
+    if (connected) notice?.close();
+  }
+);
 
 onMounted(() => wsStore.on('server:restarting', onRestarting));
 onBeforeUnmount(() => wsStore.off('server:restarting', onRestarting));
