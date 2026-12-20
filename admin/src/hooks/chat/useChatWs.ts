@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import client from '@/api/client';
 import { useAuthStore } from '@/store/modules/auth';
 import { chatUnreadCount, isChatOpen } from '@/hooks/chat/chatState';
+import { alertSettings } from '@/hooks/common/alert-settings';
 import { $t } from '@/locales';
 
 /** Tên hiển thị của người gửi. Dùng chung cho khung chat và thông báo nổi. */
@@ -98,7 +99,8 @@ export function useChatWs(
     if (laTinCuaMinh) return;
 
     {
-      playNotificationSound();
+      const coBao = alertSettings.value.enabled.chat;
+      if (coBao) playNotificationSound();
       const room = rooms.value.find((r: any) => r.roomId === msg.room_id);
       if (room) {
         room.unreadCount = (room.unreadCount || 0) + 1;
@@ -109,6 +111,7 @@ export function useChatWs(
         fetchRooms();
       }
 
+      if (!coBao) return;
       // Tiếng chuông và con số trên icon không nói được AI nhắn và nhắn GÌ, nên
       // nhân viên phải mở khung chat mới biết có đáng bỏ việc đang làm không.
       const body = String(msg.message ?? '');

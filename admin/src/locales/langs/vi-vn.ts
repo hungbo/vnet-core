@@ -2098,6 +2098,23 @@ const local: App.I18n.Schema = {
       localAdminUsername: 'Tên tài khoản',
       localAdminPassword: 'Mật khẩu mới',
       localAdminPasswordPlaceholder: 'Để trống nếu không đổi (ít nhất 6 ký tự)',
+      alerts: 'Thông báo',
+      alertsHint:
+        'Thông báo nổi và tiếng chuông ở trang quản trị. Áp dụng chung cho cả quán; các trang quản trị đang mở nhận ngay khi lưu.',
+      alertRepeatCount: 'Số lần báo',
+      alertRepeatCountHint:
+        'Áp dụng cho khách nạp tiền và đơn hàng đang chờ duyệt, tính cả lần đầu lúc đơn vừa tới. Đủ số lần thì chuông dừng, khung thông báo vẫn giữ tới khi xử lý xong. Có đơn mới thì đếm lại từ đầu; duyệt hoặc huỷ thì ngừng báo ngay.',
+      alertRepeatSeconds: 'Cách nhau mỗi lần báo (giây)',
+      alertRepeatSecondsHint: 'Từ {min} đến {max} giây.',
+      alertToggles: 'Bật/tắt từng thông báo',
+      alertTogglesHint:
+        'Tắt loại nào thì loại đó không kêu và không hiện khung thông báo. Đơn hàng, tin nhắn vẫn có trong trang của nó như thường.',
+      alertTopup: 'Khách nạp tiền',
+      alertOrder: 'Đơn hàng',
+      alertUnpaidLeft: 'Khách rời máy chưa trả tiền',
+      alertSessionEnded: 'Phiên chơi tự kết thúc',
+      alertCurfew: 'Giới nghiêm đã trả máy',
+      alertChat: 'Tin nhắn của khách',
       features: 'Tính năng',
       featuresHint:
         'Tắt một tính năng ở đây thì nút tương ứng biến mất khỏi máy trạm, và máy chủ cũng từ chối nếu ai đó gọi thẳng API.',

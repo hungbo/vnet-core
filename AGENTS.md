@@ -146,7 +146,9 @@ so `golangci-lint run` uses defaults.
     dashboard was simply lost. Toasts live in `admin/src/hooks/common/ws-notify.ts` (called from
     `base-layout`) and, for chat, in `useChatWs`; pages keep only their data refresh. Note `wsStore.off`
     requires the handler reference — passing only the event name used to wipe every listener for it,
-    including the global one.
+    including the global one. Every alert type has an on/off switch in the `alerts` settings group
+    (Cài đặt > Thông báo): a new one goes into `ALERT_TYPES` (`admin/src/hooks/common/alert-settings.ts`)
+    and `alertToggleKeys` (`backend/internal/service/alert_settings.go`).
 
 18. **Per-minute billing accrues to a target; it never adds up per tick.** Every minute
     `SessionService.ChargeTick` asks *"how much should have been taken by now?"*

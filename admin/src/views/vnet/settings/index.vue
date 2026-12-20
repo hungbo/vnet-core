@@ -6,6 +6,7 @@ import client from '@/api/client';
 import { type PaymentMethod, usePaymentMethods } from '@/hooks/business/payment-methods';
 import { useAuth } from '@/hooks/business/auth';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
+import { ALERT_LIMITS, ALERT_TYPES, parseAlertSettings } from '@/hooks/common/alert-settings';
 import { moneyInput } from '@/utils/money';
 import ImageUpload from '@/components/common/ImageUpload.vue';
 
@@ -44,6 +45,16 @@ const bonusMethodsModel = computed({
     bonusMethods.value = v;
   }
 });
+
+// Công tắc từng loại thông báo ở tab "Thông báo"; khoá lưu là `<loại>_enabled`.
+const alertLabels = computed(() => ({
+  topup: $t('vnetPages.settings.alertTopup'),
+  order: $t('vnetPages.settings.alertOrder'),
+  unpaid_left: $t('vnetPages.settings.alertUnpaidLeft'),
+  session_ended: $t('vnetPages.settings.alertSessionEnded'),
+  curfew: $t('vnetPages.settings.alertCurfew'),
+  chat: $t('vnetPages.settings.alertChat')
+}));
 
 // Tab "Thanh toán" đọc qua GET /payment-methods thay vì /settings/payment: API
 // đó đã điền sẵn danh sách mặc định khi quán chưa lưu lần nào.
@@ -169,6 +180,7 @@ async function fetchSettings() {
     if (activeTab.value === 'features') applyFeatureDefaults();
     if (activeTab.value === 'client') applyClientDefaults();
     if (activeTab.value === 'qr_payment') applyQRDefaults();
+    if (activeTab.value === 'alerts') applyAlertDefaults();
   } catch (e: any) {
     // A group with no rows yet is a normal first-run state, not an error:
     // the form stays blank and saving creates the rows.
@@ -176,6 +188,7 @@ async function fetchSettings() {
     if (activeTab.value === 'features') applyFeatureDefaults();
     if (activeTab.value === 'client') applyClientDefaults();
     if (activeTab.value === 'qr_payment') applyQRDefaults();
+    if (activeTab.value === 'alerts') applyAlertDefaults();
   } finally {
     loading.value = false;
   }
@@ -246,6 +259,16 @@ function applyQRDefaults() {
   if (!settings.bank) settings.bank = 'mb';
   const m = Number(settings.expire_minutes);
   settings.expire_minutes = Number.isFinite(m) && m >= 3 ? m : 10;
+}
+
+// Nhóm "alerts": điền đúng giá trị mà trang quản trị đang chạy khi quán chưa lưu.
+function applyAlertDefaults() {
+  const a = parseAlertSettings(settings);
+  settings.repeat_count = a.count;
+  settings.repeat_seconds = a.seconds;
+  ALERT_TYPES.forEach(type => {
+    settings[`${type}_enabled`] = String(a.enabled[type]);
+  });
 }
 
 // Hình nền máy trạm lưu thành một chuỗi nhiều dòng (mỗi dòng một đường dẫn /uploads/...); trang giữ nó dạng danh sách để
@@ -558,6 +581,44 @@ onMounted(() => {
             <ElFormItem :label="$t('vnetPages.qrPay.autoConfirm')">
               <ElSwitch v-model="settings.auto_confirm" active-value="true" inactive-value="false" />
               <div class="form-hint">{{ $t('vnetPages.qrPay.autoConfirmHint') }}</div>
+            </ElFormItem>
+          </ElForm>
+        </ElTabPane>
+
+        <ElTabPane :label="$t('vnetPages.settings.alerts')" name="alerts">
+          <ElAlert type="info" :closable="false" show-icon class="mb-16px">
+            {{ $t('vnetPages.settings.alertsHint') }}
+          </ElAlert>
+          <ElForm label-width="260px" label-position="left">
+            <ElFormItem :label="$t('vnetPages.settings.alertRepeatCount')">
+              <ElInputNumber
+                v-model="settings.repeat_count"
+                :min="ALERT_LIMITS.count.min"
+                :max="ALERT_LIMITS.count.max"
+                :precision="0"
+                value-on-clear="min"
+              />
+              <div class="form-hint">{{ $t('vnetPages.settings.alertRepeatCountHint') }}</div>
+            </ElFormItem>
+            <ElFormItem :label="$t('vnetPages.settings.alertRepeatSeconds')">
+              <ElInputNumber
+                v-model="settings.repeat_seconds"
+                :min="ALERT_LIMITS.seconds.min"
+                :max="ALERT_LIMITS.seconds.max"
+                :precision="0"
+                value-on-clear="min"
+              />
+              <div class="form-hint">{{ $t('vnetPages.settings.alertRepeatSecondsHint', ALERT_LIMITS.seconds) }}</div>
+            </ElFormItem>
+            <ElDivider content-position="left">{{ $t('vnetPages.settings.alertToggles') }}</ElDivider>
+            <div class="form-hint mb-12px">{{ $t('vnetPages.settings.alertTogglesHint') }}</div>
+            <ElFormItem v-for="type in ALERT_TYPES" :key="type" :label="alertLabels[type]">
+              <ElSwitch
+                :model-value="settings[`${type}_enabled`] ?? 'true'"
+                active-value="true"
+                inactive-value="false"
+                @update:model-value="(v: any) => (settings[`${type}_enabled`] = v)"
+              />
             </ElFormItem>
           </ElForm>
         </ElTabPane>
