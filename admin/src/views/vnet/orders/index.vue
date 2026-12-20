@@ -861,7 +861,7 @@ watch(
           </TableHeaderOperation>
         </div>
       </template>
-      <div v-if="selectedOrders.length" class="mb-12px flex flex-wrap items-center gap-12px">
+      <div v-if="selectedOrders.length" class="dt-chon mb-12px flex flex-wrap items-center gap-12px">
         <span>
           {{
             $t('vnetPages.orders.selectedSummary', {
@@ -1029,6 +1029,7 @@ watch(
              thấy đúng cột tiền có thẳng hàng hay không. 
 -->
         <pre
+          class="receipt"
           style="
             font-family: ui-monospace, Menlo, Consolas, monospace;
             font-size: 13px;
@@ -1097,7 +1098,7 @@ watch(
           <ElTableColumn :label="$t('vnetPages.orders.unitPrice')" width="120">
             <template #default="{ row }">{{ formatPrice(row.unit_price) }}</template>
           </ElTableColumn>
-          <ElTableColumn :label="$t('vnetPages.orders.subtotal')" width="120">
+          <ElTableColumn :label="$t('vnetPages.orders.subtotal')" class-name="dt-corner" width="120">
             <template #default="{ row }">{{ formatPrice(row.subtotal) }}</template>
           </ElTableColumn>
           <ElTableColumn :label="$t('vnetPages.orders.itemStatus')" width="150">
@@ -1157,9 +1158,10 @@ watch(
               :key="idx"
               style="border: 1px solid #eee; border-radius: 6px; padding: 12px; margin-bottom: 12px"
             >
-              <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px">
+              <div class="dt-toolbar" style="display: flex; gap: 8px; align-items: center; margin-bottom: 8px">
                 <ElSelect
                   v-model="item.product_id"
+                  class="dt-full"
                   filterable
                   :placeholder="$t('vnetPages.orders.selectProduct')"
                   style="flex: 1"
@@ -1277,5 +1279,13 @@ watch(
 
 .mobile-item .order-actions {
   justify-content: flex-start;
+}
+
+/* Điện thoại: hoá đơn 48 ký tự một dòng phải vừa bề ngang, không thì cột tiền bị khuất. */
+@media (max-width: 639.98px) {
+  .receipt {
+    padding: 10px 8px !important;
+    font-size: calc((100vw - 56px) / 29.5) !important;
+  }
 }
 </style>

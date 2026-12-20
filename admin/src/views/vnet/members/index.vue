@@ -514,12 +514,13 @@ onBeforeUnmount(() => {
     </DefineActions>
 
     <ElCard class="fill-card">
-      <div class="flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
+      <div class="dt-toolbar flex flex-wrap items-center justify-between gap-8px" style="margin-bottom: 16px">
         <div class="flex flex-wrap items-center gap-8px">
           <ElInput
             v-model="search"
             :placeholder="$t('vnetPages.members.searchPlaceholder')"
             clearable
+            class="dt-full"
             style="width: 300px"
             @keyup.enter="searchData"
           />

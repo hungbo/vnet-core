@@ -211,7 +211,7 @@ onMounted(() => {
         <ElTabPane :label="$t('vnetPages.members.transactions')" name="transactions">
           <ElTable v-loading="transLoading" :data="transactions" border stripe style="width: 100%">
             <ElTableColumn prop="transaction_type" :label="$t('vnetPages.members.type')" width="100" />
-            <ElTableColumn :label="$t('vnetPages.members.amount')" width="120">
+            <ElTableColumn :label="$t('vnetPages.members.amount')" class-name="dt-corner" width="120">
               <template #default="{ row }">{{ formatAmount(row.amount) }}</template>
             </ElTableColumn>
             <ElTableColumn :label="$t('vnetPages.members.method')" width="120">
@@ -246,7 +246,7 @@ onMounted(() => {
             <ElTableColumn :label="$t('vnetPages.sessions.duration')" width="100">
               <template #default="{ row }">{{ row.duration_minutes }}p</template>
             </ElTableColumn>
-            <ElTableColumn :label="$t('vnetPages.sessions.status')" width="100">
+            <ElTableColumn :label="$t('vnetPages.sessions.status')" class-name="dt-corner" width="100">
               <template #default="{ row }">
                 <ElTag :type="row.is_active ? 'warning' : 'info'" size="small">
                   {{ row.is_active ? $t('vnetPages.sessions.running') : $t('vnetPages.sessions.ended') }}
@@ -275,7 +275,7 @@ onMounted(() => {
             <ElTableColumn :label="$t('vnetPages.combos.paymentMethod')" width="110">
               <template #default="{ row }">{{ paymentLabel(row.payment_method) }}</template>
             </ElTableColumn>
-            <ElTableColumn :label="$t('vnetPages.combos.status')" width="120">
+            <ElTableColumn :label="$t('vnetPages.combos.status')" class-name="dt-corner" width="120">
               <template #default="{ row }">
                 <ElTag :type="row.activated ? 'success' : 'info'" size="small">
                   {{ row.activated ? $t('vnetPages.combos.activated') : $t('vnetPages.combos.pending') }}
