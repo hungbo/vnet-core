@@ -82,6 +82,13 @@ jobs:
           path: ${{ runner.temp }}/vnet-build
           key: vnet-build-${{ hashFiles('scripts/build-server-windows.sh') }}
 
+      # Bản phát hành không mang khoá công khai thì quán cài xong vẫn phải cài tay bản kế tiếp.
+      - name: Nhắc khoá ký
+        if: needs.meta.outputs.kind == 'server'
+        run: |
+          grep -q 'ssh-ed25519 AAAA' backend/internal/serverupdate/keys.go ||
+            echo "::warning::keys.go chưa có khoá công khai: bản này không tự cập nhật được (docs/PHAT-HANH.md, mục Khoá ký)"
+
       - name: Dựng bộ cài
         env:
           VNET_BUILD_CACHE: ${{ runner.temp }}/vnet-build
@@ -93,6 +100,96 @@ jobs:
           path: dist/vnet-server-setup-*.exe
           if-no-files-found: error
           retention-days: 3
+
+  # Thử nút Cập nhật máy chủ trên Windows thật: cài đè, thay exe, quay lui, tắt ngang giữa chừng.
+  # Chỉ chạy ở nhánh ci/**; khoá ký và nguồn tải ở đây là đồ thử, sinh mới mỗi lần.
+  server-update-test:
+    name: Thử tự cập nhật (Windows)
+    needs: [meta, server]
+    if: needs.meta.outputs.kind == 'ci'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: server-setup
+          path: setup
+
+      - name: Test Go trên Windows
+        working-directory: backend
+        run: go test ./internal/serverupdate/... ./internal/migrate/... ./cmd/ky-phat-hanh/...
+
+      - name: Dựng các exe thử
+        shell: bash
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          mkdir -p ../thu
+          ssh-keygen -q -t ed25519 -N '' -C thu -f ../thu/khoa
+          pub=$(cut -d' ' -f1,2 ../thu/khoa.pub | tr ' ' _)
+          pkg=github.com/vnet/core/internal/serverupdate
+          for n in 1 2; do
+            go build -tags timetzdata -ldflags "-X main.version=99.0.$n -X $pkg.testKey=$pub -X $pkg.testFeed=http://127.0.0.1:21990/releases" \
+              -o ../thu/v$n.exe ./cmd/server
+          done
+          mkdir -p ../thu/src
+          cat > ../thu/src/main.go <<'GO'
+          package main
+
+          import (
+          	"fmt"
+          	"os"
+          	"time"
+          )
+
+          var version, mode string
+
+          func main() {
+          	if len(os.Args) > 1 && os.Args[1] == "--version" {
+          		fmt.Println(version)
+          		return
+          	}
+          	if mode == "chet" {
+          		os.Exit(1)
+          	}
+          	time.Sleep(time.Hour)
+          }
+          GO
+          go build -ldflags "-X main.version=99.0.3 -X main.mode=chet" -o ../thu/chet.exe ../thu/src/main.go
+          go build -ldflags "-X main.version=99.0.4 -X main.mode=treo" -o ../thu/treo.exe ../thu/src/main.go
+
+      - name: Tải bộ cài đang phát hành
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$(gh release list --limit 50 --json tagName -q '[.[].tagName | select(startswith("server-"))][0]')
+          echo "Bản đang phát hành: $tag"
+          gh release download "$tag" --dir cu --pattern 'vnet-server-setup-*.exe'
+
+      - name: Thử
+        shell: pwsh
+        run: |
+          $moi = (Get-ChildItem setup -Filter vnet-server-setup-*.exe).FullName
+          $cu = (Get-ChildItem cu -Filter vnet-server-setup-*.exe).FullName
+          python scripts/test-server-update-windows.py --setup $moi --old-setup $cu --bin thu
+          exit $LASTEXITCODE
+
+      - name: Nhật ký máy chủ
+        if: failure()
+        shell: pwsh
+        run: |
+          Get-Content C:\VNET\logs\install.log -Tail 60 -ErrorAction SilentlyContinue
+          Get-Content C:\VNET\logs\server.log -Tail 200 -ErrorAction SilentlyContinue
 
   # ------------------------------------------------------------------ client
   # Hai tệp .exe thô: biên dịch chéo được trên Linux. Bộ cài Inno Setup thì chỉ chạy trên Windows (job sau).

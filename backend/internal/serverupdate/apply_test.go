@@ -27,7 +27,7 @@ type mayGia struct {
 	tinh     map[string]string
 	tacVu    bool
 	ghiBan   string
-	khongTat bool // dịch vụ lì, không dừng được
+	khongTat int // số lần đầu dịch vụ lì, không dừng được
 
 	viec    int
 	tatO    int // tắt ngang ở thao tác thứ mấy (0 = không)
@@ -44,6 +44,7 @@ const (
 	chet  = "chet"  // tắt ngay sau khi bật
 	treo  = "treo"  // chạy mà không trả lời
 	hongB = "hongB" // trả lời nhưng không nâng được database
+	nham  = "nham"  // trả lời mà tự nhận là bản khác
 )
 
 // lam bọc một thao tác: đếm, và tắt điện ngay trước hoặc ngay sau nó.
@@ -66,7 +67,8 @@ func (m *mayGia) exe() string { return filepath.Join(m.root, ExeName) }
 
 func (m *mayGia) stopService(time.Duration) error {
 	return m.lam("dừng", func() error {
-		if m.khongTat {
+		if m.khongTat > 0 {
+			m.khongTat--
 			return errors.New("dịch vụ lì")
 		}
 		m.gio = m.gio.Add(2 * time.Second)
@@ -118,6 +120,8 @@ func (m *mayGia) hoi(context.Context) (*healthInfo, error) {
 		return nil, errors.New("timeout")
 	case m.tinh[m.dangChay] == hongB:
 		return &healthInfo{Version: m.dangChay, Schema: "error"}, nil
+	case m.tinh[m.dangChay] == nham:
+		return &healthInfo{Version: "1.1.35", Schema: "ok"}, nil
 	}
 	return &healthInfo{Version: m.dangChay, Schema: "ok"}, nil
 }
@@ -215,6 +219,7 @@ func TestApply_BanMoiHong_TuVeBanCu(t *testing.T) {
 		chet:  "tắt ngay sau khi bật",
 		treo:  "không trả lời sau 45 giây",
 		hongB: "không nâng được database",
+		nham:  "không trả lời sau 45 giây", // có tiếng trả lời chưa đủ, phải đúng bản mới
 	} {
 		m := mayMoi(t, tinh)
 		xong, err := m.chay()
@@ -258,7 +263,7 @@ func TestApply_TepBiTrao_KhongDungMayChu(t *testing.T) {
 
 func TestApply_KhongDungDuocDichVu(t *testing.T) {
 	m := mayMoi(t, tot)
-	m.khongTat = true
+	m.khongTat = 99
 	_, err := m.chay()
 	assert.ErrorContains(t, err, "dịch vụ lì")
 	assert.Equal(t, PhaseFailed, m.ketQua().Phase)
@@ -268,10 +273,14 @@ func TestApply_KhongDungDuocDichVu(t *testing.T) {
 
 // Một .bak cùng số bản còn lại từ lượt trước không được lấy làm bản để quay lui.
 func TestApply_BakCuCungSoBan(t *testing.T) {
-	m := mayMoi(t, chet)
-	require.NoError(t, os.WriteFile(m.exe()+".bak-1.1.35", []byte("exe 1.1.35 bản dựng khác"), 0o755))
-	_, _ = m.chay()
-	assert.Equal(t, "exe 1.1.35", m.exeTrenDia())
+	for _, li := range []int{0, 1} { // 1: lần dừng đầu hỏng nên chưa kịp cất exe, quay lui thì dừng được
+		m := mayMoi(t, chet)
+		m.khongTat = li
+		require.NoError(t, os.WriteFile(m.exe()+".bak-1.1.35", []byte("exe 1.1.35 bản dựng khác"), 0o755))
+		_, _ = m.chay()
+		assert.Equal(t, PhaseRolledBack, m.ketQua().Phase)
+		assert.Equal(t, "exe 1.1.35", m.exeTrenDia())
+	}
 }
 
 func TestApply_TatMayTruocKhiKipCai(t *testing.T) {
