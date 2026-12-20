@@ -191,12 +191,12 @@ func TestSettingBool(t *testing.T) {
 // phòng máy.
 func TestClientPolicyFrom(t *testing.T) {
 	macDinh := clientPolicyFrom(map[string]string{})
-	assert.Equal(t, ClientPolicy{TamperAction: "restart", OfflineLockSeconds: 60, OfflineRebootSeconds: 300, IdleShutdownMinutes: 5, IdleAction: "shutdown"}, macDinh)
+	assert.Equal(t, ClientPolicy{TamperAction: "restart", OfflineLockSeconds: 60, OfflineRebootSeconds: 300, IdleShutdownMinutes: 5, IdleAction: "shutdown", WebHistoryDays: 30}, macDinh)
 
 	p := clientPolicyFrom(map[string]string{
 		"tamper_action": "shutdown", "offline_lock_seconds": "90", "offline_reboot_seconds": "600", IdleShutdownKey: "15", IdleActionKey: "standby",
 	})
-	assert.Equal(t, ClientPolicy{TamperAction: "shutdown", OfflineLockSeconds: 90, OfflineRebootSeconds: 600, IdleShutdownMinutes: 15, IdleAction: "standby"}, p)
+	assert.Equal(t, ClientPolicy{TamperAction: "shutdown", OfflineLockSeconds: 90, OfflineRebootSeconds: 600, IdleShutdownMinutes: 15, IdleAction: "standby", WebHistoryDays: 30}, p)
 
 	// Tự tắt máy khi không ai đăng nhập: 0 là tắt tính năng, số âm cũng vậy,
 	// quá một ngày thì kẹp lại.

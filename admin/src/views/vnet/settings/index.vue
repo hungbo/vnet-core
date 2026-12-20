@@ -229,6 +229,10 @@ function applyClientDefaults() {
   if (settings.idle_action !== 'shutdown' && settings.idle_action !== 'standby') settings.idle_action = 'shutdown';
   // Phím nóng Alt+K mặc định TẮT; khoảng đổi hình nền là số (cột lưu chuỗi).
   if (settings.close_hotkey !== 'true' && settings.close_hotkey !== 'false') settings.close_hotkey = 'false';
+  // Lịch sử web mặc định BẬT, giữ 30 ngày: khớp webHistoryDays ở máy chủ.
+  if (settings.web_history_enabled !== 'false') settings.web_history_enabled = 'true';
+  const whDays = Number(settings.web_history_days);
+  settings.web_history_days = Number.isFinite(whDays) && whDays >= 1 ? whDays : 30;
   const wp = Number(settings.wallpaper_interval_seconds);
   settings.wallpaper_interval_seconds = Number.isFinite(wp) && wp > 0 ? wp : 0;
   const idle = Number(settings.idle_shutdown_minutes);
@@ -725,6 +729,22 @@ onMounted(() => {
               />
               <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5">
                 {{ $t('vnetPages.settings.closeExcludeHint') }}
+              </div>
+            </ElFormItem>
+            <ElDivider content-position="left">{{ $t('vnetPages.settings.webHistoryTitle') }}</ElDivider>
+            <ElFormItem :label="$t('vnetPages.settings.webHistoryEnabled')">
+              <ElSwitch
+                :model-value="settings.web_history_enabled === 'true'"
+                @update:model-value="(v: any) => (settings.web_history_enabled = v ? 'true' : 'false')"
+              />
+              <div class="text-12px text-[var(--el-text-color-secondary)] leading-normal">
+                {{ $t('vnetPages.settings.webHistoryHint') }}
+              </div>
+            </ElFormItem>
+            <ElFormItem :label="$t('vnetPages.settings.webHistoryDays')">
+              <ElInputNumber v-model="settings.web_history_days" :min="1" :max="365" :step="1" class="w-full" />
+              <div class="text-12px text-[var(--el-text-color-secondary)] leading-normal">
+                {{ $t('vnetPages.settings.webHistoryDaysHint') }}
               </div>
             </ElFormItem>
             <ElDivider content-position="left">{{ $t('vnetPages.settings.networkLinesTitle') }}</ElDivider>

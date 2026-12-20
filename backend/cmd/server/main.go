@@ -106,7 +106,7 @@ func main() {
 		&model.MemberNotification{},
 		&model.BackupLog{}, &model.EInvoiceConfig{}, &model.EInvoice{},
 		&model.WebsiteBlockingRule{}, &model.WebsiteRuleMapping{},
-		&model.WebsiteBlockingSchedule{}, &model.WebsiteBlockingViolation{},
+		&model.WebsiteBlockingSchedule{}, &model.WebsiteBlockingViolation{}, &model.WebVisit{},
 		&model.AppUpdate{},
 		&model.IdempotencyKey{},
 		&model.Game{}, &model.GamePublish{}, &model.GameLaunch{},

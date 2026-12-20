@@ -34,7 +34,9 @@ const actionOptions = [
   'pay',
   'cancel',
   'topup',
-  'refund'
+  'refund',
+  // Xem lịch sử web của khách: lần ĐỌC duy nhất được ghi lại (dữ liệu riêng tư).
+  'view'
 ];
 const entityOptions = [
   'member',
@@ -50,7 +52,8 @@ const entityOptions = [
   'combo',
   // Tương tự: bảng ghi 'machine_booking'.
   'machine_booking',
-  'user'
+  'user',
+  'web_history'
 ];
 
 function formatJson(data: any) {

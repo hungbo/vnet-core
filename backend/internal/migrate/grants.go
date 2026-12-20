@@ -30,6 +30,7 @@ var grants = []grant{
 		"manager": authz.ManagerCodes(),
 		"staff":   authz.StaffCodes(),
 	}},
+	{name: "grant_web_history_v1", roles: map[string][]string{"manager": {"web_history.view"}}},
 }
 
 func capQuyenMotLan(db *gorm.DB, daLam map[string]bool, list []grant) error {

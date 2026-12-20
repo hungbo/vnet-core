@@ -1670,6 +1670,36 @@ def flow_website_block(t: str, ids: dict) -> None:
            bool(hit) and hit[0].get("rule_id"),
            detail_bad="không truy được lần chặn thuộc luật nào")
 
+    # Luật chặn cả tên con: báo về tên con vẫn phải gắn đúng luật, và không giữ địa chỉ đầy đủ.
+    call("POST", "/api/machines/by-code/WB-A1/blocklist/violations",
+         {"domain": "m.tiktok.com", "url": "https://m.tiktok.com/bi-mat"})
+    _, res = call("GET", "/api/website-violations?page_size=20&domain=m.tiktok.com", None, t)
+    hit = items_of(res)
+    expect(area, "vi phạm ở tên con gắn được luật, không lưu địa chỉ đầy đủ",
+           bool(hit) and hit[0].get("rule_id") and not hit[0].get("url"),
+           detail_bad=f"{hit[:1]}")
+
+    # Lịch sử web: chỉ nhận từ đúng IP máy đã báo nhịp tim.
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    lo = {"batch_id": f"wb-{time.time_ns()}", "sent_at": now, "items": [
+        {"domain": "https://www.Tiktok.com/xyz?q=bi-mat", "at": now, "visits": 2},
+        {"domain": "khong hop le", "at": now, "visits": 1}]}
+    st, _ = call("POST", "/api/machines/by-code/WB-A1/web-history", lo)
+    expect(area, "máy chưa báo IP thì lịch sử web bị từ chối", st == 403, detail_bad=f"HTTP {st}")
+    agent_hb("WB-A1", 600)
+    for _ in range(2):  # gửi lại cùng mã lô: máy trạm không nhận được câu trả lời
+        st, _ = call("POST", "/api/machines/by-code/WB-A1/web-history", lo)
+    _, res = call("GET", "/api/web-history?machine=WB-A1", None, t)
+    rows = items_of(res)
+    expect(area, "lịch sử web chỉ lưu tên miền, gửi lại không đếm hai lần",
+           st == 200 and len(rows) == 1 and rows[0].get("domain") == "tiktok.com" and rows[0].get("visits") == 2,
+           detail_bad=f"HTTP {st}, {rows}")
+    expect(area, "lịch sử web hiện trang đã bị chặn",
+           bool(rows) and (rows[0].get("block") or {}).get("scope") == "all", detail_bad=f"{rows}")
+    _, res = call("GET", "/api/web-history/top?machine=WB-A1", None, t)
+    expect(area, "bảng trang vào nhiều nhất", [r.get("visits") for r in items_of(res)] == [2],
+           detail_bad=f"{items_of(res)}")
+
     # Tên miền vô nghĩa bị chặn ngay lúc tạo luật.
     st, _ = call("POST", "/api/website-rules", {"pattern": "khong-phai-ten-mien"}, t)
     expect(area, "từ chối tên miền không hợp lệ", st >= 400, detail_bad=f"HTTP {st}")

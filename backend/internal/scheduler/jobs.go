@@ -68,6 +68,18 @@ func Register(s *Scheduler, db *gorm.DB, wsHub *hub.Hub, sessions *service.Sessi
 		Run:        func(ctx context.Context) error { return pruneHeartbeatAudit(db) },
 	})
 	s.Add(Job{
+		Name:       "web-history:prune",
+		Interval:   time.Hour,
+		RunAtStart: true,
+		Run: func(ctx context.Context) error {
+			n, err := service.PruneWebHistory(db)
+			if n > 0 {
+				log.Printf("[scheduler] đã xoá %d dòng lịch sử web quá hạn", n)
+			}
+			return err
+		},
+	})
+	s.Add(Job{
 		Name:     "idempotency:prune",
 		Interval: time.Hour,
 		Run:      func(ctx context.Context) error { return pruneIdempotencyKeys(db) },
