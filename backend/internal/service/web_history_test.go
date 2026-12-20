@@ -1,6 +1,7 @@
 package service
 
 import (
+	"database/sql/driver"
 	"testing"
 	"time"
 
@@ -43,6 +44,42 @@ func TestWebHistory_Record_TatGhiThiKhongLuu(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, n)
 	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// Khách đang ngồi gửi lượt lùi ngày từ chính máy mình: không được gắn vào hội viên đã ngồi máy đó trước đây.
+func TestWebHistory_Record_KhongGanLuotLuiNgayChoKhachCu(t *testing.T) {
+	now := time.Now()
+	may := func(mock sqlmock.Sqlmock) {
+		mock.ExpectQuery(`FROM "machines"`).WillReturnRows(sqlmock.NewRows([]string{"id", "ip_address"}).AddRow("m1", "10.0.0.5"))
+		mock.ExpectQuery(`FROM "system_settings"`).WillReturnRows(sqlmock.NewRows([]string{"key", "value"}))
+	}
+
+	// Quá một ngày: bỏ hẳn, không tra phiên, không ghi.
+	db, mock := newMockDB(t)
+	may(mock)
+	n, err := NewWebHistoryService(db, NewAuditService(db)).
+		Record("MAY01", "10.0.0.5", loMau(now, WebVisitInput{Domain: "a.vn", At: now.Add(-72 * time.Hour), Visits: 1}))
+	require.NoError(t, err)
+	assert.Zero(t, n)
+	assert.NoError(t, mock.ExpectationsWereMet())
+
+	// Trong ngày: chỉ hỏi phiên đang chạy hoặc kết thúc không quá 10 phút tính từ LÚC NHẬN, không phải từ giờ của lượt.
+	db, mock = newMockDB(t)
+	may(mock)
+	mock.ExpectQuery(`FROM "machine_sessions" WHERE machine_id = \$1 AND started_at <= \$2 AND \(ended_at IS NULL OR ended_at >= \$3\)`).
+		WithArgs("m1", anyTime{}, ganGio{now.Add(-webHistoryEndedSession)}).WillReturnError(assert.AnError)
+	_, err = NewWebHistoryService(db, NewAuditService(db)).
+		Record("MAY01", "10.0.0.5", loMau(now, WebVisitInput{Domain: "a.vn", At: now.Add(-5 * time.Hour), Visits: 1}))
+	assert.ErrorIs(t, err, assert.AnError)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+// ganGio khớp một mốc giờ lệch không quá vài giây.
+type ganGio struct{ t time.Time }
+
+func (g ganGio) Match(v driver.Value) bool {
+	t, ok := v.(time.Time)
+	return ok && t.Sub(g.t).Abs() < 5*time.Second
 }
 
 // Gửi lại cùng một lô (máy trạm không nhận được câu trả lời) không được đếm hai lần, và phải trả lời thành công để máy

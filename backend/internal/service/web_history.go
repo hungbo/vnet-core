@@ -94,6 +94,17 @@ func chuanHoaTenMienVao(raw string) (string, bool) {
 
 const maxVisitsPerItem = 1000
 
+// Giờ của từng lượt do máy trạm khai, mà đúng IP chỉ chứng minh là gửi từ máy đó: khách đang ngồi cũng tự gửi được. Để tự
+// do thì họ gửi lượt lùi ngày và gán trang web cho hội viên đã ngồi máy này tuần trước. Hai mốc chặn việc đó:
+const (
+	// Lượt cũ hơn chừng này thì bỏ. Máy trạm giữ phần chưa gửi trong bộ nhớ, đủ cho một ngày mất mạng.
+	webHistoryMaxAge = 24 * time.Hour
+	// Chỉ gắn hội viên của phiên đang chạy, hoặc phiên vừa kết thúc trong chừng này (lượt cuối gửi sau khi khách trả máy).
+	// Không mất gì khi mất mạng lâu: máy im quá 2 phút là máy chủ đã đóng phiên tại nhịp tim cuối, lượt sau đó vốn không
+	// thuộc phiên nào.
+	webHistoryEndedSession = 10 * time.Minute
+)
+
 // Record ghi một lô của máy mang mã code, gửi từ ip. Trả số dòng đã ghi (0 khi quán tắt ghi lịch sử hoặc lô đã nhận rồi).
 func (s *WebHistoryService) Record(code, ip string, req *WebHistoryReport) (int, error) {
 	var machine model.Machine
@@ -106,14 +117,13 @@ func (s *WebHistoryService) Record(code, ip string, req *WebHistoryReport) (int,
 	if ip == "" || machine.IPAddress != ip {
 		return 0, ErrWebHistoryMayLa
 	}
-	days := webHistoryDays(settingsGroup(s.db, ClientGroup))
-	if days == 0 {
+	if webHistoryDays(settingsGroup(s.db, ClientGroup)) == 0 {
 		return 0, nil
 	}
 
 	now := time.Now()
 	lech := now.Sub(req.SentAt)
-	cutoff := now.AddDate(0, 0, -days)
+	cutoff := now.Add(-webHistoryMaxAge)
 	var items []WebVisitInput
 	for _, it := range req.Items {
 		d, ok := chuanHoaTenMienVao(it.Domain)
@@ -134,7 +144,7 @@ func (s *WebHistoryService) Record(code, ip string, req *WebHistoryReport) (int,
 	var sessions []model.MachineSession
 	if err := s.db.Select("id, member_id, started_at, ended_at").
 		Where("machine_id = ? AND started_at <= ? AND (ended_at IS NULL OR ended_at >= ?)",
-			machine.ID, items[len(items)-1].At, items[0].At).
+			machine.ID, items[len(items)-1].At, now.Add(-webHistoryEndedSession)).
 		Order("started_at desc").Find(&sessions).Error; err != nil {
 		return 0, err
 	}
@@ -170,7 +180,8 @@ func (s *WebHistoryService) Record(code, ip string, req *WebHistoryReport) (int,
 
 // gopLuotVaoWeb gộp các lượt (đã xếp theo giờ) thành dòng của bảng: một dòng cho mỗi phiên + tên miền + giờ.
 //
-// Phiên tìm theo giờ của LƯỢT, không theo phiên đang chạy lúc nhận: lô gửi bù sau khi mất mạng có thể là của khách đã về.
+// Phiên tìm theo giờ của LƯỢT, không theo phiên đang chạy lúc nhận: lượt cuối của khách vừa trả máy hay tới sau khi khách
+// mới đã ngồi vào. sessions chỉ gồm phiên còn được phép gắn (webHistoryEndedSession).
 func gopLuotVaoWeb(machineID string, items []WebVisitInput, sessions []model.MachineSession) []model.WebVisit {
 	var rows []model.WebVisit
 	viTri := map[string]int{}
