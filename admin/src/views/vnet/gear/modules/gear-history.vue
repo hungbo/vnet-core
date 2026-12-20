@@ -121,7 +121,7 @@ const orders = (row: any) =>
 
 <template>
   <div :class="{ 'gear-tab': !memberId }">
-    <div v-if="!memberId" class="mb-12px flex flex-wrap items-center gap-8px">
+    <div v-if="!memberId" class="gear-filters mb-12px flex flex-wrap items-center gap-8px">
       <ElInput
         v-model="search"
         clearable

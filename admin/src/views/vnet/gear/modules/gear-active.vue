@@ -133,7 +133,7 @@ async function handleCancel(row: any) {
       </div>
     </DefineActions>
 
-    <div class="mb-12px flex flex-wrap items-center gap-8px">
+    <div class="gear-filters mb-12px flex flex-wrap items-center gap-8px">
       <ElButton v-if="hasAuth('gear.rent')" type="primary" @click="handoverVisible = true">
         {{ $t('vnetPages.gear.handover') }}
       </ElButton>

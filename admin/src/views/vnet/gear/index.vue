@@ -79,5 +79,16 @@ async function addType() {
     padding: 0 8px;
     font-size: 13px;
   }
+
+  /* Ô lọc có bề rộng cố định cho màn lớn; ở đây cho co giãn để hai ô chọn nằm chung một hàng. */
+  :deep(.gear-filters .el-select) {
+    flex: 1 1 130px;
+    width: auto !important;
+  }
+
+  :deep(.gear-filters > .el-input) {
+    flex: 1 1 200px;
+    width: auto !important;
+  }
 }
 </style>

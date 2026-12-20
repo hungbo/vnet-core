@@ -177,7 +177,7 @@ async function handleDelete(row: any) {
       </div>
     </DefineActions>
 
-    <div class="mb-12px flex flex-wrap items-center gap-8px">
+    <div class="gear-filters mb-12px flex flex-wrap items-center gap-8px">
       <ElButton v-if="hasAuth('gear.manage') && types.length" type="primary" @click="openAdd">
         {{ $t('vnetPages.gear.addItems') }}
       </ElButton>

@@ -4172,6 +4172,8 @@ def flow_gear(t: str, ids: dict, tokens: dict) -> None:
     area = "35. Thuê gear"
     staff = tokens.get("staff", "")
     g = f"KT{int(time.time()) % 100000}"  # tên riêng cho mỗi lần chạy
+    for sid in sql("select id from machine_sessions where is_active").split():
+        call("POST", f"/api/sessions/{sid}/end", token=t)
     sql("update machines set status = 'available' where deleted_at is null")
 
     # --- danh mục ---------------------------------------------------------------
