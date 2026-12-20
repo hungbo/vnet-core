@@ -2200,7 +2200,13 @@ const local: App.I18n.Schema = {
       loadFailed: 'Không đọc được danh mục từ Hub',
       waiting: 'Đang chờ {n} game',
       window: 'Khung giờ',
-      peers: '{n} nguồn',
+      via: {
+        checking: 'Đang kiểm tệp có sẵn trên ổ…',
+        connecting: 'Đang tìm đường tải, có thể mất khoảng 1 phút…',
+        p2p: 'nối thẳng, {n} nguồn',
+        webseed: 'tải từ máy master',
+        relay: 'tải vòng qua Hub'
+      },
       idle: 'Không có game nào đang tải.',
       queueStates: {
         queued: 'Tới lượt khi luồng tải rảnh',

@@ -339,34 +339,6 @@ func (s *GameService) SetLimits(l GameLimits) (*GameLimits, error) {
 	return &l, nil
 }
 
-// ---------------------------------------------------------------- hàng đợi
-
-// rateMeter đo tốc độ giữa hai lần hỏi: tốc độ tức thời trộn với giá trị cũ để số không nhảy lung tung.
-type rateMeter struct {
-	at    time.Time
-	bytes int64
-	bps   int64
-}
-
-func (m *rateMeter) sample(now time.Time, bytes int64) int64 {
-	if m.at.IsZero() || bytes < m.bytes { // lượt tải mới (bộ đếm về 0)
-		m.at, m.bytes, m.bps = now, bytes, 0
-		return 0
-	}
-	dt := now.Sub(m.at)
-	if dt < time.Second {
-		return m.bps
-	}
-	inst := int64(float64(bytes-m.bytes) / dt.Seconds())
-	if m.bps == 0 {
-		m.bps = inst
-	} else {
-		m.bps = (m.bps + inst) / 2
-	}
-	m.at, m.bytes = now, bytes
-	return m.bps
-}
-
 // Trạng thái của một game trong hàng đợi.
 const (
 	QueueDownloading = "downloading" // đang tải
@@ -385,6 +357,7 @@ type QueueEntry struct {
 	Progress    int        `json:"progress"`
 	BytesPerSec int64      `json:"bytes_per_sec"`
 	Peers       int        `json:"peers"`
+	Via         string     `json:"via,omitempty"` // gameupdate.Via, trống khi game không đang tải
 	SizeBytes   int64      `json:"size_bytes"`
 	RetryAt     *time.Time `json:"retry_at,omitempty"`
 	Error       string     `json:"error,omitempty"`
@@ -440,15 +413,7 @@ func (s *GameService) Queue(now time.Time) (*QueueView, error) {
 						entry.Progress = int(p.BytesCompleted * 100 / p.Length)
 						entry.SizeBytes = p.Length
 					}
-					entry.Peers = p.Peers
-					s.mu.Lock()
-					m := s.speeds[g.Name]
-					if m == nil {
-						m = &rateMeter{}
-						s.speeds[g.Name] = m
-					}
-					entry.BytesPerSec = m.sample(now, p.Received)
-					s.mu.Unlock()
+					entry.Peers, entry.BytesPerSec, entry.Via = p.Peers, p.BytesPerSec, string(p.Via)
 				}
 			}
 			view.Current = &entry
@@ -480,13 +445,5 @@ func (s *GameService) Queue(now time.Time) (*QueueView, error) {
 		}
 		view.Waiting = append(view.Waiting, entry)
 	}
-	// Game thôi không tải nữa thì bỏ bộ đo của nó.
-	s.mu.Lock()
-	for name := range s.speeds {
-		if view.Current == nil || view.Current.Name != name {
-			delete(s.speeds, name)
-		}
-	}
-	s.mu.Unlock()
 	return view, nil
 }

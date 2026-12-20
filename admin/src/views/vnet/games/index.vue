@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/business/auth';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { khongDau } from '@/utils/text';
 import HubCatalogDialog from './modules/hub-catalog-dialog.vue';
+import { type DownloadSpeed, downloadText } from './modules/download-text';
 
 const { t: $t } = useI18n();
 const { hasAuth } = useAuth();
@@ -146,14 +147,8 @@ function outdated(row: any) {
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-// Game đang tải ở hàng đợi của quán (cùng nguồn với hộp "Tải game"): tốc độ và số nguồn.
-const speed = ref<{ name: string; bytes_per_sec: number; peers: number } | null>(null);
-
-function bitRate(bps: number) {
-  const bits = bps * 8;
-  if (bits >= 1_000_000) return `${(bits / 1_000_000).toFixed(1)} Mbps`;
-  return `${Math.round(bits / 1000)} kbps`;
-}
+// Game đang tải ở hàng đợi của quán (cùng nguồn với hộp "Tải game"): tốc độ và đường đang tải.
+const speed = ref<({ name: string } & DownloadSpeed) | null>(null);
 
 // Thiếu tốc độ (master, hàng đợi lỗi) thì cột Trạng thái vẫn hiện % như cũ.
 async function loadSpeed() {
@@ -1046,7 +1041,7 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
               v-if="row.status === 'downloading' && speed && speed.name === row.name"
               class="mt-4px text-12px text-[var(--el-text-color-secondary)]"
             >
-              {{ bitRate(speed.bytes_per_sec) }} · {{ $t('vnetPages.hubGames.peers', { n: speed.peers }) }}
+              {{ downloadText(speed) }}
             </div>
             <div
               v-if="row.status === 'error' && row.error"

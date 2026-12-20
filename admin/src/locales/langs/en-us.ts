@@ -2204,7 +2204,13 @@ const local: App.I18n.Schema = {
       loadFailed: 'Could not read the catalog from the Hub',
       waiting: '{n} games waiting',
       window: 'Window',
-      peers: '{n} sources',
+      via: {
+        checking: 'Checking the files already on disk…',
+        connecting: 'Finding a download route, this can take about a minute…',
+        p2p: 'direct, {n} sources',
+        webseed: 'from the master',
+        relay: 'through the Hub'
+      },
       idle: 'No game is downloading.',
       queueStates: {
         queued: 'Next when the download thread is free',
