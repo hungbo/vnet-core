@@ -545,15 +545,18 @@ Muốn gỡ hẳn thì chạy `--uninstall-service`, hoặc gỡ qua Control Pan
 
 ### Khi các lớp trên không cứu được
 
-Dịch vụ nền và giao diện canh lẫn nhau, và hành động cuối cùng là **khởi động lại máy** (đổi thành tắt máy ở **Cài đặt → Máy trạm**):
+Dịch vụ nền và giao diện canh lẫn nhau. Bị can thiệp quá ngưỡng thì máy **phạt**: khởi động lại, hoặc tắt máy nếu chọn vậy ở **Cài đặt → Máy trạm → Khi phần mềm máy trạm bị tắt**:
 
 | Chuyện xảy ra | Máy trạm làm gì |
 |---|---|
-| Dịch vụ nền bị vô hiệu hoá, giao diện không bật lại được nó | Khởi động lại sau khoảng 30 giây |
-| Giao diện treo, không phản hồi 15 giây | Dịch vụ tắt giao diện và bật bản mới; tới lần thứ ba trong 5 phút thì khởi động lại máy |
+| Dịch vụ nền bị vô hiệu hoá, giao diện không bật lại được nó | Phạt sau khoảng 30 giây |
+| Giao diện treo, không phản hồi 15 giây | Dịch vụ tắt giao diện và bật bản mới; tới lần thứ ba trong 5 phút thì phạt |
+| Giao diện bị tắt (Task Manager, vòng lệnh tắt liên tục) | Dịch vụ bật lại ngay; tới lần thứ năm trong 5 phút thì phạt |
 | Phiên kết thúc mà giao diện không về màn hình khoá trong 10 giây | Dịch vụ bật lại giao diện |
 | Mất kết nối máy chủ 60 giây, đang có hội viên đăng nhập | Khoá màn hình "Mất kết nối máy chủ"; có lại thì tự mở nếu phiên còn |
 | Mất kết nối máy chủ 5 phút, đang có hội viên đăng nhập | Khởi động lại |
+
+Hai dòng về giao diện chỉ phạt khi từ lúc bật máy **đã có hội viên đăng nhập** và sau đó chưa có nhân viên hay bảo trì vào máy. Giao diện hỏng ngay từ lúc bật (bản lỗi trong image) thì không ai đăng nhập được, nên máy chỉ bật lại giao diện và gửi một dòng về **Nhật ký lỗi**, không khởi động lại hay tắt máy mãi. VNET client 1.0.35 trở về trước không đếm số lần giao diện bị tắt, và khi giao diện treo thì luôn khởi động lại dù chọn tắt máy.
 
 Hai ngưỡng 60 giây và 5 phút chỉnh được ở **Cài đặt → Máy trạm**. Máy chưa ai đăng nhập, nhân viên đang đăng nhập, và chế độ bảo trì (đăng nhập bằng tài khoản quản trị máy trạm hoặc tệp `maintenance.flag`) thì không bị khoá hay khởi động lại vì mất kết nối.
 
@@ -1267,8 +1270,9 @@ Xem nhanh từ nơi khác: **Quản lý → Máy → Khác → Lịch sử gear*
 
 **Điều dễ nhầm.**
 - **Nợ tối đa** là thứ quyết định khách nợ được bao nhiêu trước khi bị chặn mở máy.
-- **Máy ở màn hình khoá mà không ai đăng nhập quá 5 phút thì tự tắt** — đó là mặc định của tab **Máy trạm**. Đang thử máy trạm mà thấy máy tự tắt thì đây là lý do; đặt `0` ở ô *Không ai đăng nhập bao lâu thì tắt máy (phút)* để không bao giờ tắt.
-- **Chặn ứng dụng** áp cho **mọi** máy, không phải từng máy. Mỗi dòng một tên tiến trình, không cần đuôi `.exe` (xem tên ở mục **Xem ứng dụng** của máy — [Điều khiển máy từ xa](#điều-khiển-máy-từ-xa-nút-khác)). Dịch vụ nền tắt tiến trình trùng tên mỗi vài giây; danh sách được máy trạm giữ lại nên vẫn áp sau khi khởi động lại và cả khi mất mạng. Tiến trình hệ thống của Windows và chính phần mềm VNET không chặn được. Xoá một dòng là bỏ chặn.
+- **Máy ở màn hình khoá mà không ai đăng nhập quá 5 phút thì tự tắt** — đó là mặc định của tab **Máy trạm**. Đang thử máy trạm mà thấy máy tự tắt thì đây là lý do; đặt `0` ở ô *Không ai đăng nhập bao lâu thì tắt máy (phút)* để không bao giờ tắt. Khách đang nạp tiền hay mua combo bằng QR ở màn hình khoá thì máy chờ: tối đa 10 phút lúc đang chọn, hết hạn mã cộng 2 phút khi đã có mã, 5 phút sau khi tiền về. Hết quãng đó máy đếm lại từ đầu rồi mới tắt.
+- **Chặn ứng dụng** áp cho **mọi** máy, không phải từng máy. Mỗi dòng một tên tiến trình, không cần đuôi `.exe` (xem tên ở mục **Xem ứng dụng** của máy — [Điều khiển máy từ xa](#điều-khiển-máy-từ-xa-nút-khác)). Dịch vụ nền tắt tiến trình trùng tên mỗi vài giây; danh sách được máy trạm giữ lại nên vẫn áp sau khi khởi động lại và cả khi mất mạng. Tên có dấu cách, dấu cộng hay chữ có dấu (`Riot Client`, `notepad++`) nhận được, nhưng chỉ chặn trên VNET client mới hơn 1.0.35; client cũ bỏ qua riêng những tên đó. Gõ đường dẫn, ký tự lạ, tiến trình hệ thống của Windows hay chính phần mềm VNET thì trang báo lỗi lúc lưu, kèm số dòng. Xoá một dòng là bỏ chặn.
+- **Hình nền máy trạm** nhận ảnh jpg hoặc png, tới mức `MAX_FILE_SIZE` của máy chủ (mặc định 5 MB). Sai loại hay quá cỡ thì trang báo ngay lúc chọn, kể cả ảnh WebP mang đuôi `.jpg`. Một ảnh tải hỏng thì máy trạm bỏ qua ảnh đó và trình chiếu các ảnh còn lại.
 - **Ẩn lối tắt trên desktop**: ghi tên lối tắt không có đuôi (ví dụ `Game Menu, Teamfight Tactics`), cách nhau bằng dấu phẩy; máy trạm tự xoá các lối tắt đó khỏi desktop của mọi tài khoản Windows. Lối tắt VNET không bao giờ bị xoá. Để trống là tắt.
 - **Thanh toán — Tiền mặt luôn bật.** Công tắc của dòng này xám và không tắt được, vì đối soát két cuối ca đếm theo tiền mặt.
 - **Thanh toán — mã tự sinh khi lưu** từ tên, bỏ dấu, chữ thường, nối bằng dấu gạch dưới (**Quẹt thẻ POS** thành `quet_the_pos`), tối đa 20 ký tự, và không đổi được sau đó. Mấy mã `balance`, `bonus_balance`, `gift_card`, `topup_card` dành riêng cho hệ thống nên không đặt được.

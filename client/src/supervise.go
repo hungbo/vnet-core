@@ -182,6 +182,9 @@ type uiStatus struct {
 
 	// Gateway của đường mạng khách đang muốn dùng (networkline.go); rỗng = đường mặc định.
 	Line string `json:"line,omitempty"`
+
+	// Có khách đang nạp tiền / mua combo bằng QR ở màn hình khoá (kioskhold.go).
+	QR bool `json:"qr,omitempty"`
 }
 
 // uiLinkMsgMax là cỡ bộ đệm đọc một thông điệp trên kênh dịch vụ ↔ giao diện, ở cả hai đầu. Chính sách chạy được tới vài
@@ -206,6 +209,9 @@ const (
 	actShutdown
 	actSleep       // ngủ chờ (S3): máy chưa ai dùng từ lúc bật
 	actIdleRestart // khởi động lại cho sạch rồi mới ngủ chờ: máy đã có người dùng
+	// Phần mềm bị can thiệp, làm theo lựa chọn của quán (tamper_action).
+	actTamperReboot
+	actTamperShutdown
 )
 
 const (
@@ -215,9 +221,14 @@ const (
 	uiStartGrace = 30 * time.Second
 	// Phiên kết thúc thì giao diện phải về màn hình khoá trong quãng này.
 	sessionEndLockLimit = 10 * time.Second
-	// Bật lại giao diện tới lần thứ ba trong quãng này thì khởi động lại máy.
+	// Trong quãng này, giao diện TREO tới lần thứ ba hoặc BIẾN MẤT tới lần thứ năm là
+	// bị can thiệp: làm theo tamper_action (phatLocked).
 	uiRestartWindow = 5 * time.Minute
 	uiRestartMax    = 3
+	// Cao hơn số lần treo: treo thì dịch vụ đã chờ ít nhất 15 giây mới kết luận, còn biến
+	// mất thì một lần khách lỡ tay tắt trong Task Manager cũng tính. Vòng lệnh tắt liên
+	// tục thì năm lần chỉ mất chừng nửa phút (nhipGiamSat bật lại sớm nhất mỗi 5 giây).
+	uiGoneMax = 5
 )
 
 // uiSupervisor gom những gì dịch vụ nền biết về giao diện và về kết nối máy chủ.
@@ -242,8 +253,16 @@ type uiSupervisor struct {
 	// đang mở — nên không được cho ngủ chờ, phải khởi động lại cho sạch.
 	daDung bool
 
-	restarts  []time.Time
+	restarts  []time.Time // các lần dịch vụ phải tắt giao diện vì nó treo hay không chịu khoá
+	gone      []time.Time // các lần giao diện tự biến mất (bị tắt, hoặc sập)
 	rebooting bool
+	// daBat: dịch vụ đã từng thấy hoặc bật được giao diện, nên lần bật kế nghĩa là giao
+	// diện trước đó đã mất. tuTat: mất vì chính dịch vụ bảo tắt (actRestartUI).
+	daBat, tuTat bool
+	// hoiVien: người dùng máy gần nhất trong lần bật máy này là hội viên — điều kiện để
+	// phạt, xem phatLocked.
+	hoiVien bool
+	baoHong bool // đã báo "giao diện hỏng lặp lại" về quầy trong lần bật máy này
 }
 
 func newUISupervisor(now time.Time) *uiSupervisor {
@@ -300,11 +319,19 @@ func (s *uiSupervisor) noteStatus(now time.Time, st uiStatus) (moiDung bool) {
 		s.daDung = true
 		moiDung = true
 	}
+	switch {
+	case st.Admin || st.Maint:
+		// Người đang sửa máy hay tắt giao diện: đừng phạt, và đừng cộng dồn cho người sau.
+		s.hoiVien, s.gone, s.restarts = false, nil, nil
+	case st.Member:
+		s.hoiVien = true
+	}
 	if st.Locked && !s.sessionEndedAt.IsZero() {
 		s.lockedSinceEnd = true
 	}
 	if st.Locked && !st.Member && !st.Admin && !st.Maint {
-		if s.idleSince.IsZero() {
+		// Khách đang trả tiền bằng QR cũng là có người: giữ mốc ở hiện tại, hết giữ thì đếm lại từ đầu.
+		if s.idleSince.IsZero() || st.QR {
 			s.idleSince = now
 		}
 	} else {
@@ -334,7 +361,7 @@ func (s *uiSupervisor) noteUIRunning(now time.Time, running bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !running {
-		// Giao diện mất đi mà bộ giám sát không bảo nó tắt (restartOrRebootLocked xoá
+		// Giao diện mất đi mà bộ giám sát không bảo nó tắt (restartOrPunishLocked xoá
 		// uiSince trước khi tắt): bị ai đó tắt hoặc tự chết, và trong lúc đó desktop
 		// lộ ra. Coi như máy đã có người dùng — đoán nhầm chỉ tốn một lần khởi động lại.
 		if !s.uiSince.IsZero() {
@@ -346,9 +373,89 @@ func (s *uiSupervisor) noteUIRunning(now time.Time, running bool) {
 		s.idleSince = time.Time{}
 		return
 	}
+	s.daBat = true
 	if s.uiSince.IsZero() {
 		s.uiSince = now
 	}
+}
+
+// noteUILaunched: dịch vụ vừa bật được giao diện. Trừ lần đầu tiên, bật lại được nghĩa
+// là giao diện trước đó đã mất.
+//
+// Đếm ở lần BẬT LẠI chứ không ở lần thấy nó biến mất: một vòng lệnh tắt đủ nhanh thì
+// giao diện chết trước cả khi vòng giám sát kịp thấy nó chạy, và không lần chết nào được
+// thấy. Dịch vụ tự bảo giao diện tắt thì không tính: lần đó đã nằm trong số lần treo.
+func (s *uiSupervisor) noteUILaunched(now time.Time, pol clientPolicy, maintFlag bool) superviseAction {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	truoc, tuTat := s.daBat, s.tuTat
+	s.daBat, s.tuTat = true, false
+	if !truoc || tuTat || maintFlag {
+		return actNone
+	}
+	s.gone = append(trongQuang(s.gone, now), now)
+	if len(s.gone) < uiGoneMax {
+		return actNone
+	}
+	return s.phatLocked(pol)
+}
+
+// phatLocked: giao diện hỏng hoặc bị tắt lặp lại quá ngưỡng. Trả hành động theo lựa chọn
+// của quán, hoặc actNone khi không được phạt.
+//
+// Chỉ phạt khi trong lần bật máy này ĐÃ có hội viên đăng nhập và sau đó chưa có nhân viên
+// hay bảo trì. Lý do là lối thoát: giao diện hỏng vì chính phần mềm (bản lỗi trong image,
+// WebView2 không dựng được) thì hỏng ngay từ lúc bật, chưa ai đăng nhập được. Phạt lúc đó
+// là cả phòng máy khởi động lại mãi, hoặc bật lên là tắt và không ai vào sửa được. Máy
+// không ổ cứng mất mọi tệp sau mỗi lần khởi động nên không đếm được số lần đã phạt; còn
+// điều kiện này tự về "không" sau mỗi lần khởi động, nên muốn phạt lần nữa phải có người
+// đăng nhập lần nữa. Không phạt thì dịch vụ vẫn bật lại giao diện như thường.
+func (s *uiSupervisor) phatLocked(pol clientPolicy) superviseAction {
+	if !s.hoiVien {
+		return actNone
+	}
+	// Đếm lại từ đầu và không đặt rebooting: lệnh tắt máy chờ 5 giây, khách huỷ nó
+	// ("shutdown /a") thì giao diện vẫn được giám sát và lần sau vẫn phạt được.
+	s.gone, s.restarts = nil, nil
+	if pol.TamperAction == "shutdown" {
+		return actTamperShutdown
+	}
+	return actTamperReboot
+}
+
+// canBaoHong: giao diện đang hỏng lặp lại mà không được phạt, cần báo về quầy. Trả true
+// một lần cho mỗi lần bật máy.
+func (s *uiSupervisor) canBaoHong(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.baoHong || (len(trongQuang(s.gone, now)) < uiGoneMax && len(trongQuang(s.restarts, now)) < uiRestartMax) {
+		return false
+	}
+	s.baoHong = true
+	return true
+}
+
+// trongQuang giữ các mốc còn nằm trong uiRestartWindow.
+func trongQuang(ts []time.Time, now time.Time) []time.Time {
+	var kept []time.Time
+	for _, t := range ts {
+		if now.Sub(t) < uiRestartWindow {
+			kept = append(kept, t)
+		}
+	}
+	return kept
+}
+
+// dangTraQR: giao diện vừa báo có khách đang trả tiền bằng QR ở màn hình khoá.
+func (s *uiSupervisor) dangTraQR(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.status.QR && now.Sub(s.lastStatusAt) < uiSilentLimit
+}
+
+// khachDangTraQR dùng ở những việc của dịch vụ nền làm mất màn hình của khách.
+func khachDangTraQR() bool {
+	return agentSupervisor != nil && agentSupervisor.dangTraQR(supNow())
 }
 
 // offlineLock: đã mất kết nối máy chủ đủ lâu để phải khoá màn hình chưa. Chỉ
@@ -401,7 +508,7 @@ func (s *uiSupervisor) decide(now time.Time, pol clientPolicy, maintFlag bool) s
 		if maintFlag {
 			return actNone
 		}
-		return s.restartOrRebootLocked(now)
+		return s.restartOrPunishLocked(now, pol)
 	}
 
 	// 2. Phiên đã kết thúc mà giao diện không về màn hình khoá.
@@ -409,7 +516,7 @@ func (s *uiSupervisor) decide(now time.Time, pol clientPolicy, maintFlag bool) s
 		locked := s.lockedSinceEnd
 		s.sessionEndedAt = time.Time{}
 		if !locked && !s.status.Admin && !maint {
-			return s.restartOrRebootLocked(now)
+			return s.restartOrPunishLocked(now, pol)
 		}
 	}
 
@@ -424,8 +531,8 @@ func (s *uiSupervisor) decide(now time.Time, pol clientPolicy, maintFlag bool) s
 
 	// 4. Máy sẵn sàng mà không ai đăng nhập quá lâu: tắt cho đỡ điện. Đồng hồ
 	// chỉ chạy khi giao diện CHÍNH NÓ báo đang ở màn hình khoá và không có ai —
-	// hội viên, nhân viên hay bảo trì đều dừng nó lại, và một lượt im lặng thì
-	// đã bị luật 1 bắt trước khi tới đây.
+	// hội viên, nhân viên, bảo trì hay khách đang trả QR đều dừng nó lại, và một
+	// lượt im lặng thì đã bị luật 1 bắt trước khi tới đây.
 	//
 	// Chế độ "standby" là cho Lightning Boot của Cloud Update. Tắt máy thì Cloud
 	// Update chỉ đưa máy về ngủ chờ sau khoảng offline đặt trên Console, nên VNET tự
@@ -452,16 +559,10 @@ func (s *uiSupervisor) decide(now time.Time, pol clientPolicy, maintFlag bool) s
 	return actNone
 }
 
-// restartOrRebootLocked: bật lại giao diện, nhưng tới lần thứ ba trong năm phút
-// thì khởi động lại máy — bật lại mãi một giao diện cứ treo là vô ích.
-func (s *uiSupervisor) restartOrRebootLocked(now time.Time) superviseAction {
-	kept := s.restarts[:0]
-	for _, t := range s.restarts {
-		if now.Sub(t) < uiRestartWindow {
-			kept = append(kept, t)
-		}
-	}
-	s.restarts = append(kept, now)
+// restartOrPunishLocked: bật lại giao diện, nhưng tới lần thứ ba trong năm phút
+// thì làm theo tamper_action — bật lại mãi một giao diện cứ bị treo là vô ích.
+func (s *uiSupervisor) restartOrPunishLocked(now time.Time, pol clientPolicy) superviseAction {
+	s.restarts = append(trongQuang(s.restarts, now), now)
 
 	// Giao diện sắp bị tắt: quên mọi thứ về nó để lượt sau không chấm lại.
 	s.uiSince = time.Time{}
@@ -471,8 +572,10 @@ func (s *uiSupervisor) restartOrRebootLocked(now time.Time) superviseAction {
 	s.idleSince = time.Time{}
 
 	if len(s.restarts) >= uiRestartMax {
-		s.rebooting = true
-		return actReboot
+		if act := s.phatLocked(pol); act != actNone {
+			return act
+		}
 	}
+	s.tuTat = true
 	return actRestartUI
 }

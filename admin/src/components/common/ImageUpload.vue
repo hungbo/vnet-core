@@ -1,16 +1,28 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ElMessage } from 'element-plus';
+import { useI18n } from 'vue-i18n';
 import { Delete, UploadFilled } from '@element-plus/icons-vue';
 import client from '@/api/client';
+import { ALL_IMAGE_TYPES, type ImageType, imageProblem } from '@/utils/image-file';
 
-const props = defineProps<{ modelValue?: string }>();
+const { t: $t } = useI18n();
+
+// types/maxBytes: nơi dùng chỉ nhận một số loại ảnh hay một cỡ nhất định thì báo ngay lúc
+// chọn tệp. Không truyền thì chỉ có máy chủ kiểm, như trước.
+const props = defineProps<{ modelValue?: string; types?: ImageType[]; maxBytes?: number }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 const uploading = ref(false);
+const accept = computed(() => (props.types || ALL_IMAGE_TYPES).map(t => `image/${t}`).join(','));
 
 async function handleUpload(options: any) {
   if (uploading.value) return;
+  const problem = await imageProblem(options.file, props.types, props.maxBytes);
+  if (problem) {
+    ElMessage.error($t(problem.key, problem.params));
+    return;
+  }
   uploading.value = true;
   try {
     const formData = new FormData();
@@ -41,12 +53,7 @@ function handleRemove() {
         </ElButton>
       </div>
     </div>
-    <ElUpload
-      v-else
-      :http-request="handleUpload"
-      :show-file-list="false"
-      accept="image/jpeg,image/png,image/gif,image/webp"
-    >
+    <ElUpload v-else :http-request="handleUpload" :show-file-list="false" :accept="accept">
       <ElButton type="primary">
         <ElIcon style="margin-right: 4px"><UploadFilled /></ElIcon>
         {{ $t('vnetPages.products.form.uploadImage') }}

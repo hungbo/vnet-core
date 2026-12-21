@@ -239,6 +239,10 @@ func superviseUI(ctx context.Context, sup *uiSupervisor) {
 			lastErr = launchUIInUserSession()
 			switch {
 			case lastErr == nil:
+				if osIsWindows {
+					thiHanhPhat(sup.noteUILaunched(supNow(), currentPolicy(), maintenanceMode()))
+					baoGiaoDienHong(sup)
+				}
 			case errors.Is(lastErr, errChuaCoPhien):
 				// Chưa ai đăng nhập vào Windows là trạng thái bình thường, không
 				// phải lỗi — đừng làm ngập nhật ký ở nhịp 200 ms.
@@ -255,12 +259,15 @@ func superviseUI(ctx context.Context, sup *uiSupervisor) {
 			continue
 		}
 
-		switch sup.decide(supNow(), currentPolicy(), maintenanceMode()) {
+		switch act := sup.decide(supNow(), currentPolicy(), maintenanceMode()); act {
 		case actRestartUI:
 			log.Printf("[giám sát] giao diện không phản hồi hoặc không về màn hình khoá — bật lại")
 			tatGiaoDienCu()
+			baoGiaoDienHong(sup)
+		case actTamperReboot, actTamperShutdown:
+			thiHanhPhat(act)
 		case actReboot:
-			log.Printf("[giám sát] khởi động lại máy: giao diện hỏng lặp lại, hoặc mất kết nối máy chủ quá ngưỡng")
+			log.Printf("[giám sát] khởi động lại máy: mất kết nối máy chủ quá ngưỡng")
 			if err := restartMachine(); err != nil {
 				log.Printf("[giám sát] không khởi động lại được: %v", err)
 			}
@@ -284,6 +291,40 @@ func superviseUI(ctx context.Context, sup *uiSupervisor) {
 				log.Printf("[giám sát] không khởi động lại được: %v", err)
 			}
 		}
+	}
+}
+
+// thiHanhPhat làm theo lựa chọn "khi phần mềm máy trạm bị tắt" của quán: giao diện bị
+// treo hoặc bị tắt lặp lại quá ngưỡng. act khác hai hành động phạt thì không làm gì.
+func thiHanhPhat(act superviseAction) {
+	hanhDong, lam := "khởi động lại", restartMachine
+	switch act {
+	case actTamperReboot:
+	case actTamperShutdown:
+		hanhDong, lam = "tắt", shutdownMachine
+	default:
+		return
+	}
+	log.Printf("[giám sát] giao diện bị treo hoặc bị tắt lặp lại — %s máy", hanhDong)
+	// Gửi thẳng chứ không qua hàng đợi 10 giây của reportError: máy tắt sau 5 giây.
+	go func() {
+		if _, err := sendErrors(LoadConfig(), []errorEvent{{Kind: "error", Location: "ui-tamper", Version: version,
+			Message: "giao diện máy trạm bị treo hoặc bị tắt lặp lại, máy tự " + hanhDong}}); err != nil {
+			log.Printf("[giám sát] không báo được về quầy: %v", err)
+		}
+	}()
+	if err := lam(); err != nil {
+		log.Printf("[giám sát] không %s được máy: %v", hanhDong, err)
+	}
+}
+
+// baoGiaoDienHong: giao diện hỏng lặp lại mà chưa có hội viên nào đăng nhập từ lúc bật máy
+// (uiSupervisor.phatLocked) — nhiều khả năng là lỗi phần mềm. Máy không tắt, dịch vụ vẫn bật
+// lại giao diện; quầy thấy dòng này ở Nhật ký lỗi.
+func baoGiaoDienHong(sup *uiSupervisor) {
+	if sup.canBaoHong(supNow()) {
+		log.Printf("[giám sát] giao diện hỏng lặp lại nhưng chưa có hội viên dùng máy — chỉ bật lại, không tắt máy")
+		reportError("error", "ui-tamper", "giao diện máy trạm hỏng lặp lại, chưa có hội viên đăng nhập nên máy chỉ bật lại giao diện", "")
 	}
 }
 

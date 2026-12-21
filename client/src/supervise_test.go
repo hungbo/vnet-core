@@ -57,7 +57,7 @@ func TestSupervisor_GiaoDienTreoThiBatLaiRoiKhoiDongLai(t *testing.T) {
 		a := s.decide(sec(now+20), pol, false)
 		want := actRestartUI
 		if lan == 3 {
-			want = actReboot
+			want = actTamperReboot
 		}
 		if a != want {
 			t.Fatalf("lần %d: nhận %v, mong %v", lan, a, want)
@@ -449,5 +449,219 @@ func TestSupervisor_NguChoThucDayDemLai(t *testing.T) {
 	s.noteStatus(sec(802), uiStatus{Locked: true})
 	if a := s.decide(sec(802), pol, false); a != actSleep {
 		t.Fatalf("thức đủ 5 phút vẫn không ai đăng nhập: nhận %v, mong ngủ lại", a)
+	}
+}
+
+// Khách đang trả tiền bằng QR ở màn hình khoá (giao diện báo QR): không tắt, không ngủ,
+// không khởi động lại. Hết giữ thì đếm lại từ đầu rồi vẫn tắt.
+func TestSupervisor_DangTraQRThiKhongTatMay(t *testing.T) {
+	for _, c := range []struct {
+		ten      string
+		idle     string
+		daDung   bool
+		cuoiCung superviseAction
+	}{
+		{"tắt máy", "shutdown", false, actShutdown},
+		{"ngủ chờ", "standby", false, actSleep},
+		{"khởi động lại cho sạch", "standby", true, actIdleRestart},
+	} {
+		t.Run(c.ten, func(t *testing.T) {
+			s := newUISupervisor(t0)
+			s.daDung = c.daDung
+			pol := defaultClientPolicy()
+			pol.IdleShutdownMinutes, pol.IdleAction = 5, c.idle
+			s.noteUIRunning(t0, true)
+			// Khách tới ở phút thứ 4 của lượt đếm, màn QR mở tới phút 16.
+			const moQR, hetGiu = 240, 960
+			for i := 0; i <= hetGiu+600; i += 2 {
+				s.noteServerOK(sec(i))
+				s.noteStatus(sec(i), uiStatus{Locked: true, QR: i >= moQR && i < hetGiu})
+				a := s.decide(sec(i), pol, false)
+				if a == actNone {
+					continue
+				}
+				if i < hetGiu+5*60-2 {
+					t.Fatalf("giây %d: %v khi khách còn trả QR hoặc chưa đếm lại đủ 5 phút", i, a)
+				}
+				if a != c.cuoiCung {
+					t.Fatalf("hết giữ: %v, mong %v", a, c.cuoiCung)
+				}
+				return
+			}
+			t.Fatal("bỏ màn QR rồi mà máy không bao giờ tắt")
+		})
+	}
+}
+
+// Giao diện treo lặp lại: làm đúng lựa chọn của quán.
+func TestSupervisor_TreoLapLaiLamTheoLuaChon(t *testing.T) {
+	for chon, want := range map[string]superviseAction{"restart": actTamperReboot, "shutdown": actTamperShutdown} {
+		s := newUISupervisor(t0)
+		pol := defaultClientPolicy()
+		pol.TamperAction = chon
+		var a superviseAction
+		for lan := 0; lan < 3; lan++ {
+			luc := lan * 40
+			s.noteUIRunning(sec(luc), true)
+			s.noteStatus(sec(luc), uiStatus{Member: true})
+			s.noteServerOK(sec(luc))
+			a = s.decide(sec(luc+20), pol, false)
+		}
+		if a != want {
+			t.Errorf("chọn %s: treo lần ba ra %v, mong %v", chon, a, want)
+		}
+	}
+}
+
+// choiTroGiaoDien chạy đúng luồng của superviseUI (nhipGiamSat, noteUIRunning, decide,
+// noteUILaunched) với một vòng lệnh tắt giao diện sau khi nó sống được songMs, trong
+// phut phút. truocDo chạy trước để dựng trạng thái. Trả các hành động và giây xảy ra.
+type suKienPhat struct {
+	giay int
+	act  superviseAction
+}
+
+func choiTroGiaoDien(s *uiSupervisor, pol clientPolicy, maint bool, songMs, phut int) (phat []suKienPhat, lanBat int) {
+	ms := func(n int) time.Time { return t0.Add(time.Duration(n) * time.Millisecond) }
+	const loopMs = 200
+	lanCuoi, batLuc, song := -1<<30, 0, true // đang chạy từ trước
+	for now := 0; now < phut*60000; {
+		if song && now-batLuc >= songMs {
+			song = false
+		}
+		s.noteServerOK(ms(now))
+		s.noteUIRunning(ms(now), song)
+		launch, cho := nhipGiamSat(song, time.Duration(now-lanCuoi)*time.Millisecond, nil)
+		act := actNone
+		if !song {
+			if launch {
+				lanCuoi, batLuc, song = now, now, true
+				lanBat++
+				act = s.noteUILaunched(ms(now), pol, maint)
+			}
+		} else {
+			if now-batLuc > 1500 {
+				s.noteStatus(ms(now), uiStatus{Locked: true})
+			}
+			act = s.decide(ms(now), pol, maint)
+		}
+		if act != actNone {
+			phat = append(phat, suKienPhat{now / 1000, act})
+		}
+		now += max(int(cho/time.Millisecond), loopMs)
+	}
+	return phat, lanBat
+}
+
+// S56: hội viên đăng nhập rồi chạy một vòng lệnh tắt giao diện liên tục. Tắt nhanh hay
+// chậm đều phải bị phạt, đúng lựa chọn của quán.
+func TestSupervisor_TatGiaoDienLienTucThiPhat(t *testing.T) {
+	for chon, want := range map[string]superviseAction{"restart": actTamperReboot, "shutdown": actTamperShutdown} {
+		for _, songMs := range []int{50, 1000, 3000, 20000} {
+			s := newUISupervisor(t0)
+			s.noteUIRunning(t0, true)
+			s.noteStatus(t0, uiStatus{Member: true})
+			pol := defaultClientPolicy()
+			pol.TamperAction = chon
+			phat, _ := choiTroGiaoDien(s, pol, false, songMs, 5)
+			if len(phat) == 0 {
+				t.Errorf("chọn %s, tắt sau %d ms: 5 phút không phạt lần nào", chon, songMs)
+				continue
+			}
+			if phat[0].act != want {
+				t.Errorf("chọn %s, tắt sau %d ms: %v, mong %v", chon, songMs, phat[0].act, want)
+			}
+			if gioi := 60 + 5*songMs/1000; phat[0].giay > gioi {
+				t.Errorf("tắt sau %d ms: tới giây %d mới phạt, mong trong %d giây", songMs, phat[0].giay, gioi)
+			}
+		}
+	}
+}
+
+// Lối thoát: giao diện hỏng ngay từ lúc bật máy (bản lỗi trong image) thì không ai đăng
+// nhập được. Không được khởi động lại hay tắt máy mãi; vẫn bật lại giao diện và báo quầy
+// đúng một lần.
+func TestSupervisor_HongTuLucBatMayThiKhongPhat(t *testing.T) {
+	for _, chon := range []string{"restart", "shutdown"} {
+		pol := defaultClientPolicy()
+		pol.TamperAction, pol.IdleShutdownMinutes = chon, 0
+
+		// Sập liên tục.
+		s := newUISupervisor(t0)
+		phat, lanBat := choiTroGiaoDien(s, pol, false, 1000, 60)
+		if len(phat) != 0 {
+			t.Errorf("chọn %s, sập từ lúc bật: %v", chon, phat[0])
+		}
+		if lanBat < 100 {
+			t.Errorf("phải vẫn bật lại giao diện, chỉ bật %d lần trong 60 phút", lanBat)
+		}
+		cuoi := t0.Add(time.Hour)
+		if !s.canBaoHong(cuoi) || s.canBaoHong(cuoi) {
+			t.Error("phải báo quầy đúng một lần")
+		}
+
+		// Treo liên tục: chạy mà không bao giờ báo cáo.
+		s = newUISupervisor(t0)
+		for i := 0; i < 1800; i += 2 {
+			s.noteServerOK(sec(i))
+			s.noteUIRunning(sec(i), true)
+			if a := s.decide(sec(i), pol, false); a != actNone && a != actRestartUI {
+				t.Fatalf("chọn %s, treo từ lúc bật: giây %d ra %v", chon, i, a)
+			}
+		}
+	}
+}
+
+// Những lần giao diện mất đi mà không phải phá hoại: không phạt.
+func TestSupervisor_KhongPhatOan(t *testing.T) {
+	pol := defaultClientPolicy()
+	moi := func(st uiStatus) *uiSupervisor {
+		s := newUISupervisor(t0)
+		s.noteUIRunning(t0, true)
+		s.noteStatus(t0, uiStatus{Member: true})
+		s.noteStatus(t0, st)
+		return s
+	}
+	// Kỹ thuật viên (tài khoản quản trị máy trạm, hay nhân viên) tắt đi tắt lại để sửa.
+	for ten, st := range map[string]uiStatus{"bảo trì": {Maint: true}, "nhân viên": {Admin: true}} {
+		if phat, _ := choiTroGiaoDien(moi(st), pol, false, 3000, 10); len(phat) != 0 {
+			t.Errorf("%s: %v", ten, phat[0])
+		}
+	}
+	if phat, _ := choiTroGiaoDien(moi(uiStatus{Member: true}), pol, true, 3000, 10); len(phat) != 0 {
+		t.Errorf("có tệp maintenance.flag: %v", phat[0])
+	}
+	// Khách tắt bốn lần trong năm phút: chưa tới ngưỡng.
+	s := moi(uiStatus{Member: true})
+	for i := 1; i <= 4; i++ {
+		s.noteUIRunning(sec(i*60), false)
+		if a := s.noteUILaunched(sec(i*60+1), pol, false); a != actNone {
+			t.Fatalf("lần tắt thứ %d: %v", i, a)
+		}
+		s.noteUIRunning(sec(i*60+2), true)
+	}
+	// Dịch vụ tự tắt giao diện treo thì lần bật lại không tính thêm vào số lần biến mất.
+	s = moi(uiStatus{Member: true})
+	for i := 0; i < 10; i++ {
+		s.tuTat = true
+		if a := s.noteUILaunched(sec(i), pol, false); a != actNone {
+			t.Fatalf("dịch vụ tự tắt, lần %d: %v", i, a)
+		}
+	}
+	// Lần bật đầu tiên của lần bật máy không phải một lần biến mất.
+	s = newUISupervisor(t0)
+	s.noteUILaunched(t0, pol, false)
+	if len(s.gone) != 0 {
+		t.Error("lần bật đầu tiên bị tính là giao diện biến mất")
+	}
+}
+
+// Lệnh tắt máy bị huỷ ("shutdown /a"): vòng tắt tiếp thì phạt lần nữa.
+func TestSupervisor_HuyLenhTatMayThiPhatLai(t *testing.T) {
+	s := newUISupervisor(t0)
+	s.noteUIRunning(t0, true)
+	s.noteStatus(t0, uiStatus{Member: true})
+	if phat, _ := choiTroGiaoDien(s, defaultClientPolicy(), false, 1000, 5); len(phat) < 3 {
+		t.Errorf("phạt %d lần trong 5 phút, mong nhiều lần", len(phat))
 	}
 }

@@ -125,7 +125,7 @@ func chuanHoaUngDungKhoiDong(raw string) []string {
 	return out
 }
 
-// kiemTraCaiDatMayTramThem từ chối giá trị sai của các khoá C1–C2 ngay lúc lưu, kèm số dòng: để quản trị viên sửa chứ
+// kiemTraCaiDatMayTramThem từ chối giá trị sai của các khoá có danh sách ngay lúc lưu, kèm số dòng: để quản trị viên sửa chứ
 // không để dòng sai biến mất lặng lẽ.
 func kiemTraCaiDatMayTramThem(in map[string]interface{}) error {
 	str := func(key string) (string, bool, error) {
@@ -140,6 +140,9 @@ func kiemTraCaiDatMayTramThem(in map[string]interface{}) error {
 		return s, true, nil
 	}
 	if err := kiemTraDuongMang(in); err != nil {
+		return err
+	}
+	if err := kiemTraUngDungChan(in); err != nil {
 		return err
 	}
 	if raw, ok, err := str(StartupAppsKey); err != nil {

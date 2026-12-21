@@ -201,6 +201,7 @@ func Register(r *gin.Engine, db *gorm.DB, jwtManager *jwt.Manager, wsHub *hub.Hu
 		}))
 		{
 			protected.POST("/upload", middleware.StaffOnly(), middleware.PermissionRequired("upload.file"), h.Upload.Upload)
+			protected.GET("/upload/limits", middleware.StaffOnly(), middleware.PermissionRequired("upload.file"), h.Upload.Limits)
 			protectedRoute := protected.Group("/route")
 			{
 				protectedRoute.GET("/getUserRoutes", middleware.StaffOnly(), h.Route.GetUserRoutes)

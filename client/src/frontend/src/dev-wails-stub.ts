@@ -263,6 +263,7 @@ export function installDevWailsStub() {
 						username: devQr.status === 'paid' ? devKiosk?.user : '', new_account: devQr.new_account, combo_name: devQr.combo_name,
 					}))
 				},
+				SetKioskQROpen: (open: boolean) => { console.info('[dev] SetKioskQROpen', open); return ok(undefined) },
 				CancelKioskQR: () => { if (devQr) devQr.status = 'cancelled'; return ok('') },
 				GetQRCombos: () => ok(JSON.stringify({ ready: new URLSearchParams(location.search).get('qr') !== 'off', reason: '', combos: DEV_COMBOS })),
 				RequestComboQR: (id: string) => {

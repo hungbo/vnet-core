@@ -10,6 +10,7 @@ import (
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/text/unicode/norm"
 	"gorm.io/gorm"
 )
 
@@ -225,13 +226,47 @@ func TestChuanHoaUngDungChan(t *testing.T) {
 	assert.Equal(t, "", chuanHoaUngDungChan(""))
 	assert.Equal(t, "chrome,steam", chuanHoaUngDungChan("Chrome.EXE\n steam, ,chrome\r\n"))
 	assert.Equal(t, "leagueclient,valorant", chuanHoaUngDungChan("Valorant; LeagueClient.exe"))
-	// Máy trạm không nhận dấu cách trong tên tiến trình, nên máy chủ cũng không.
-	assert.Equal(t, "", chuanHoaUngDungChan("League of Legends"))
-	// Đường dẫn và ký tự lệnh không phải tên tiến trình.
-	assert.Equal(t, "zalo", chuanHoaUngDungChan("C:\\x\\a.exe, zalo, rm -rf /, a&b"))
+	// Tên nhiều ứng dụng thật có dấu cách, dấu cộng hay chữ có dấu.
+	assert.Equal(t, "league of legends,notepad++,riot client", chuanHoaUngDungChan("League of Legends\nRiot Client.exe\nnotepad++"))
+	assert.Equal(t, "trò chơi", chuanHoaUngDungChan("Trò Chơi.exe"))
+	assert.Equal(t, "trò chơi", chuanHoaUngDungChan(norm.NFD.String("Trò Chơi")), "chữ có dấu tổ hợp phải ra cùng một tên")
+	assert.Equal(t, "riot client", chuanHoaUngDungChan("Riot\u00a0Client"), "dấu cách dán từ trang web")
+	// Đường dẫn không phải tên tiến trình.
+	assert.Equal(t, "a&b,zalo", chuanHoaUngDungChan("C:\\x\\a.exe, zalo, rm -rf /, a&b"))
+	// Tiến trình hệ thống và chính máy trạm.
+	assert.Equal(t, "zalo", chuanHoaUngDungChan("explorer, VNET-Client.exe, zalo, Memory Compression"))
 
 	// Luôn có trong chính sách, kể cả rỗng: rỗng là bỏ chặn hết.
 	assert.Equal(t, "zalo", clientPolicyFrom(map[string]string{BlockedAppsKey: "Zalo.exe"}).BlockedApps)
+}
+
+// Tên không chặn được phải báo lỗi lúc lưu, đúng dòng, chứ không biến mất lặng lẽ.
+func TestKiemTraUngDungChan(t *testing.T) {
+	kiem := func(raw string) error { return kiemTraCaiDatMayTramThem(map[string]interface{}{BlockedAppsKey: raw}) }
+	for _, ok := range []string{"", "\n\n", "chrome", "League of Legends\r\nRiot Client.exe\r\n", "notepad++, Trò chơi; a&b", strings.Repeat("ế", 100)} {
+		assert.NoError(t, kiem(ok), ok)
+	}
+	for raw, can := range map[string]string{
+		"chrome\nC:\\Games\\a.exe": "dòng 2",
+		"chrome\r\nzalo\r\na/b":    "dòng 3",
+		"steam, what?":             `"?"`,
+		"a\u200bb":                 "ký tự ẩn",
+		"chrome\nexplorer.exe":     "không chặn được explorer",
+		"VNET-Client":              "không chặn được vnet-client",
+		".exe":                     "thiếu tên",
+		strings.Repeat("a", 101):   "dài quá",
+	} {
+		err := kiem(raw)
+		if assert.Error(t, err, raw) {
+			assert.Contains(t, err.Error(), can, raw)
+		}
+	}
+	assert.Error(t, kiemTraCaiDatMayTramThem(map[string]interface{}{BlockedAppsKey: 5}))
+	// Lỗi phải chặn cả lần lưu, không ghi gì.
+	db, mock := newMockDB(t)
+	_, err := NewSettingsService(db, NewAuditService(db)).Update(ClientGroup, map[string]interface{}{BlockedAppsKey: "a/b"})
+	assert.Error(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
 }
 
 // Tên lối tắt đi xuống dịch vụ máy trạm để XOÁ FILE: thứ gì giống đường dẫn hay

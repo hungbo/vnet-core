@@ -52,14 +52,22 @@ func (a *App) RequestKioskQR(kind string, amount int64, comboID, username, passw
 	} else {
 		body["amount"] = amount
 	}
-	return a.kiosk("POST", "/api/kiosk/qr", body)
+	out, err := a.kiosk("POST", "/api/kiosk/qr", body)
+	if err == nil {
+		a.qrGiu.taoMa(time.Now(), out)
+	}
+	return out, err
 }
 
 // GetKioskQR đọc trạng thái mã QR của màn hình khoá. Đã trả thì "username" là tài khoản
 // để đăng nhập.
 func (a *App) GetKioskQR(id, token string) (string, error) {
 	q := url.Values{"machine_code": {a.machineCode}, "token": {token}}
-	return a.kiosk("GET", "/api/kiosk/qr/"+url.PathEscape(id)+"?"+q.Encode(), nil)
+	out, err := a.kiosk("GET", "/api/kiosk/qr/"+url.PathEscape(id)+"?"+q.Encode(), nil)
+	if err == nil {
+		a.qrGiu.trangThai(time.Now(), id, out)
+	}
+	return out, err
 }
 
 // CancelKioskQR huỷ mã QR khách ở màn hình khoá không dùng nữa.

@@ -1428,6 +1428,7 @@ declare namespace App {
           tamperAction: string;
           tamperRestart: string;
           tamperShutdown: string;
+          tamperHint: string;
           offlineLockSeconds: string;
           offlineRebootSeconds: string;
           offlineRebootHint: string;

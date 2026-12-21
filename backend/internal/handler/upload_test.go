@@ -99,3 +99,38 @@ func TestUpload_ChanDinhDangLa(t *testing.T) {
 		t.Errorf("nhận .exe: %s", rec.Body.String())
 	}
 }
+
+// Trang quản trị ghi và kiểm đúng mức mà Upload sẽ từ chối.
+func TestUpload_LimitsKhopVoiMucTuChoi(t *testing.T) {
+	const max = 100
+	h := NewUploadHandler(t.TempDir(), max)
+
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodGet, "/api/upload/limits", nil)
+	h.Limits(c)
+	var body struct {
+		Data struct {
+			MaxFileSize int `json:"max_file_size"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Data.MaxFileSize != max {
+		t.Fatalf("limits = %s (%v)", rec.Body.String(), err)
+	}
+
+	for size, want := range map[int]int{max: http.StatusOK, max + 1: http.StatusBadRequest} {
+		var buf bytes.Buffer
+		w := multipart.NewWriter(&buf)
+		part, _ := w.CreateFormFile("file", "a.png")
+		part.Write(make([]byte, size))
+		w.Close()
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, "/api/upload", &buf)
+		c.Request.Header.Set("Content-Type", w.FormDataContentType())
+		h.Upload(c)
+		if rec.Code != want {
+			t.Errorf("tệp %d byte: %d, mong %d", size, rec.Code, want)
+		}
+	}
+}

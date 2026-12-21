@@ -724,6 +724,8 @@ const local: App.I18n.Schema = {
       }
     },
     common: {
+      imageBadType: 'Only {types} images are accepted',
+      imageTooBig: 'The image is {size} MB, over the {max} MB limit',
       search: 'Search',
       searchPlaceholder: 'Search...',
       add: 'Add',
@@ -2265,13 +2267,15 @@ const local: App.I18n.Schema = {
       tamperAction: 'When the client software is stopped',
       tamperRestart: 'Restart the machine',
       tamperShutdown: 'Shut the machine down',
+      tamperHint:
+        'Applies when the background service is stopped for good, or when the UI hangs 3 times or is killed 5 times within 5 minutes after a member has signed in. If the UI breaks before anyone signs in, the machine only restarts the UI and reports it in the Error log.',
       offlineLockSeconds: 'Lock the screen after this long offline (seconds)',
       offlineRebootSeconds: 'Restart after this long offline (seconds)',
       offlineRebootHint:
         '0 means never restart. Applies only to machines with a member signed in. Note: if the server is down for longer than this, every machine with a customer restarts.',
       idleShutdownMinutes: 'Shut down when nobody signs in for (minutes)',
       idleShutdownHint:
-        'A machine sitting on the lock screen with nobody signed in (no member, no staff) for this long powers off. The timer restarts whenever someone signs in. 0 means never.',
+        'A machine sitting on the lock screen with nobody signed in (no member, no staff) for this long powers off. The timer restarts whenever someone signs in or is paying by QR on the lock screen. 0 means never.',
       idleAction: 'When that time is up',
       idleActionShutdown: 'Shut the machine down',
       idleActionStandby: 'Standby (Lightning Boot)',
@@ -2279,8 +2283,8 @@ const local: App.I18n.Schema = {
         "Standby is for rooms using Cloud Update Lightning Boot (pre-boot). A machine nobody has signed in to since it booted goes to sleep right away and wakes in a few seconds when the power button is pressed. A machine someone has used restarts first to wipe the previous customer's data, then sleeps if still nobody signs in. Needs VNET client 1.0.16 or later; older clients keep shutting down.",
       blockedAppsTitle: 'App blocking',
       blockedApps: 'Blocked apps',
-      blockedAppsPlaceholder: 'One process name per line, e.g.:\nchrome\ndiscord',
-      blockedAppsHint: 'Applies to ALL client machines within about 15 seconds of saving. Enter process names (see "View apps" on a machine), without .exe. Windows system processes and the client itself cannot be blocked. Remove a line to unblock that app.',
+      blockedAppsPlaceholder: 'One process name per line, e.g.:\nchrome\nRiot Client',
+      blockedAppsHint: 'Applies to ALL client machines within about 15 seconds of saving. Enter process names (see "View apps" on a machine), without .exe. Names with spaces, plus signs or accents need a VNET client newer than 1.0.35. Windows system processes and the client itself cannot be blocked. Remove a line to unblock that app.',
       hiddenShortcutsTitle: 'Hide desktop shortcuts',
       hiddenShortcuts: 'Shortcuts to hide on the desktop',
       hiddenShortcutsPlaceholder: 'e.g. Game Menu, Teamfight Tactics',
@@ -2290,7 +2294,7 @@ const local: App.I18n.Schema = {
       menuLogoHint: 'Shown next to the cafe name at the top of the workstation game menu. Square or wide image under 1 MB (jpg, png, gif, webp).',
       wallpaperTitle: 'Workstation wallpaper',
       wallpapers: 'Wallpaper images',
-      wallpaperHint: 'Set for the customer every time the workstation UI starts (a diskless PC returns to its original wallpaper on reboot). Empty leaves everyone\'s wallpaper alone. jpg or png, up to 20 images, under 25 MB each.',
+      wallpaperHint: 'Set for the customer every time the workstation UI starts (a diskless PC returns to its original wallpaper on reboot). Empty leaves everyone\'s wallpaper alone. jpg or png, up to 20 images, {mb} MB each at most.',
       wallpaperInterval: 'Change image every (seconds)',
       wallpaperIntervalHint: '0 uses the first image only. With two or more images and 10 or more here, the workstation cycles through them.',
       startupTitle: 'Startup apps',

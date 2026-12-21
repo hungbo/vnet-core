@@ -408,3 +408,30 @@ tìm ra nguyên nhân.
    bật lại trong vài giây.
 8. Đặt biến môi trường người dùng `VNET_SERVER_URL` trỏ đi nơi khác rồi tắt giao
    diện cho nó bật lại: đăng nhập vẫn phải được (bản phát hành bỏ qua biến này).
+
+## 11. Bốn mục ở Cài đặt → Máy trạm (client mới hơn 1.0.35)
+
+Khoảng 25 phút trên một máy không có khách. Ghi lại giá trị đang đặt trước khi đổi,
+xong thì trả lại.
+
+1. **Trả QR ở màn hình khoá.** Đặt *Không ai đăng nhập bao lâu thì tắt máy* = 1 phút.
+   Để máy ở màn hình khoá, mở **Nạp tiền / Mua combo bằng QR** trước khi hết phút,
+   tạo mã cho **Khách mới** rồi để yên 3 phút: máy không được tắt. Huỷ mã, bấm
+   **Quay lại đăng nhập**: máy tắt sau khoảng 1 phút.
+2. **Bỏ màn QR rồi đi.** Vẫn 1 phút: mở màn QR, không tạo mã, không chạm máy. Máy phải
+   tự tắt sau khoảng 11 phút.
+3. **Chặn ứng dụng.** Thêm `notepad++` và `Riot Client` (hoặc đổi tên một tệp `.exe`
+   thành tên có dấu cách, có dấu). Trong khoảng 15 giây mở lên là bị tắt; `service.log`
+   có `[chặn ứng dụng] đã tắt ...`. Thêm `C:\a.exe`: trang báo lỗi đúng số dòng.
+4. **Tắt giao diện liên tục.** Đăng nhập một hội viên, chọn *Tắt máy* ở *Khi phần mềm
+   máy trạm bị tắt*, rồi chạy trong cửa sổ lệnh của khách:
+   `for /l %i in (1,0,2) do @taskkill /f /im vnet-client.exe & @timeout /t 1 >nul`.
+   Máy phải **tắt** trong khoảng một phút; Nhật ký lỗi có dòng `ui-tamper`. Chọn
+   *Khởi động lại* rồi làm lại: máy phải khởi động lại.
+   (Lệnh của khách không tắt được dịch vụ nền, chỉ tắt được giao diện.)
+5. **Lối thoát.** Khởi động lại, **không đăng nhập hội viên nào**, mở máy bằng tài khoản
+   quản trị máy trạm rồi chạy lệnh trên 3 phút: máy không được tắt hay khởi động lại,
+   giao diện vẫn được bật lại.
+6. **Hình nền.** Đặt ba ảnh, *Đổi ảnh sau* 120 giây, xoá tệp của ảnh thứ hai trong thư
+   mục `uploads` của máy chủ, khởi động lại máy trạm: ảnh thứ nhất và thứ ba phải thay
+   phiên nhau. `ui.log` có `[hình nền] không tải được ...` mỗi phút.

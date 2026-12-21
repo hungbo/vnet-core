@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -325,30 +323,6 @@ const IdleShutdownKey = "idle_shutdown_minutes"
 
 // IdleActionKey: hết thời gian IdleShutdownKey thì "shutdown" hay "standby".
 const IdleActionKey = "idle_action"
-
-// BlockedAppsKey là danh sách ứng dụng bị chặn trong nhóm cài đặt máy trạm,
-// mỗi dòng (hoặc mỗi dấu phẩy) một tên.
-const BlockedAppsKey = "blocked_apps"
-
-// tenUngDungHopLe: chỉ tên tiến trình, không đường dẫn, không ký tự lệnh — cùng
-// luật với safeProcessName ở máy trạm, nơi kiểm lại trước khi tắt bất cứ thứ gì.
-var tenUngDungHopLe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,63}$`)
-
-// chuanHoaUngDungChan: "Chrome.EXE\n steam, ,chrome" → "chrome,steam".
-func chuanHoaUngDungChan(raw string) string {
-	seen := map[string]bool{}
-	out := []string{}
-	for _, part := range strings.FieldsFunc(raw, func(r rune) bool { return r == '\n' || r == '\r' || r == ',' || r == ';' }) {
-		name := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(part)), ".exe")
-		if !tenUngDungHopLe.MatchString(name) || seen[name] {
-			continue
-		}
-		seen[name] = true
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return strings.Join(out, ",")
-}
 
 // chuanHoaNguonRiot: chỉ nhận đường dẫn ổ đĩa tuyệt đối ("D:\Games\_riot"). Máy
 // trạm đem đường dẫn này đi đọc bằng quyền SYSTEM nên tương đối, UNC, ký tự điều

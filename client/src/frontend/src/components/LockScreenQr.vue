@@ -207,6 +207,7 @@ function veChon(hetHan: boolean) {
 	if (hetHan) pass.value = ''
 	qr.value = null
 	buoc.value = 'chon'
+	api()?.SetKioskQROpen?.(true) // khách còn đây, đang chọn lại: máy đợi thêm
 }
 
 // Tiền đã về. Tài khoản để đăng nhập là tên máy chủ trả (tài khoản cũ: tên chuẩn của nó;
