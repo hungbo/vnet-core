@@ -358,7 +358,7 @@ func (h *GameHandler) Publish(c *gin.Context) {
 // Sync
 // @Summary      Tải ngay một game từ master (chỉ máy chủ quán)
 // @Tags         Games
-// @Description  Thân tuỳ chọn {"drive": "E:"}: ổ quán chọn, game lưu ở E:\\Games (công cụ ở E:\\Tools). Hoặc {"install_root": "E:\\Games"}: thư mục lưu đầy đủ (tự tạo nếu chưa có). Bỏ trống là giữ thư mục game đã có.
+// @Description  Thân tuỳ chọn {"drive": "E:"}: ổ quán chọn, game lưu ở E:\\Games (công cụ ở E:\\Tools). Hoặc {"install_root": "E:\\Games"}: thư mục lưu đầy đủ (tự tạo nếu chưa có). Bỏ trống là giữ thư mục game đã có. "use_existing": true nhận thư mục game đã có dữ liệu (băm lại, chỉ tải phần lệch, xoá tệp không thuộc game).
 // @Param        id  path  string  true  "Game ID"
 // @Success      200  {object}  response.Response
 // @Router       /api/games/{id}/sync [post]
@@ -366,6 +366,7 @@ func (h *GameHandler) Sync(c *gin.Context) {
 	var req struct {
 		Drive       string `json:"drive"`
 		InstallRoot string `json:"install_root"`
+		UseExisting bool   `json:"use_existing"`
 	}
 	if c.Request.ContentLength != 0 {
 		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
@@ -377,7 +378,7 @@ func (h *GameHandler) Sync(c *gin.Context) {
 	if req.Drive != "" {
 		root = req.Drive
 	}
-	if err := h.svc.SyncNowTo(c.Param("id"), root); err != nil {
+	if err := h.svc.SyncNowWith(c.Param("id"), root, req.UseExisting); err != nil {
 		gameError(c, err)
 		return
 	}
@@ -416,7 +417,7 @@ func (h *GameHandler) HubCatalog(c *gin.Context) {
 
 // DownloadHubGame
 // @Summary      Tải một game của Hub vào thư mục quán chọn (chỉ máy chủ quán)
-// @Description  Game quán chưa nhận từ Hub thì chọn nó trên Hub trước. drive là ổ quán chọn (game lưu ở <ổ>\\Games, công cụ ở <ổ>\\Tools); install_root là thư mục đầy đủ trên máy chủ (game nằm ở install_root\\name); game đã tải bỏ trống cả hai để tải tiếp vào chỗ cũ.
+// @Description  Game quán chưa nhận từ Hub thì chọn nó trên Hub trước. drive là ổ quán chọn (game lưu ở <ổ>\\Games, công cụ ở <ổ>\\Tools); install_root là thư mục đầy đủ trên máy chủ (game nằm ở install_root\\name); game đã tải bỏ trống cả hai để tải tiếp vào chỗ cũ. use_existing: true nhận thư mục game đã có dữ liệu (băm lại, chỉ tải phần lệch).
 // @Tags         Games
 // @Accept       json
 // @Produce      json
@@ -427,6 +428,7 @@ func (h *GameHandler) DownloadHubGame(c *gin.Context) {
 		Name        string `json:"name" binding:"required"`
 		Drive       string `json:"drive"`
 		InstallRoot string `json:"install_root"`
+		UseExisting bool   `json:"use_existing"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		handleValidationError(c, err)
@@ -436,7 +438,7 @@ func (h *GameHandler) DownloadHubGame(c *gin.Context) {
 	if req.Drive != "" {
 		root = req.Drive
 	}
-	if err := h.svc.DownloadHubGame(c.Request.Context(), req.Name, root); err != nil {
+	if err := h.svc.DownloadHubGame(c.Request.Context(), req.Name, root, req.UseExisting); err != nil {
 		gameError(c, err)
 		return
 	}

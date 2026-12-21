@@ -220,7 +220,7 @@ async function publish(row: any) {
   }
 }
 
-async function syncNow(row: any, body: Record<string, string> = {}) {
+async function syncNow(row: any, body: Record<string, string | boolean> = {}) {
   try {
     await client.post(`/games/${row.id}/sync`, body);
     ElMessage.success($t('vnetPages.games.queued', { name: row.display_name }));
@@ -265,6 +265,8 @@ const downloadRow = ref<any>(null);
 const downloadRoot = ref('');
 const downloadDrive = ref('');
 const downloadCustom = ref(false);
+// "Dùng dữ liệu có sẵn": thư mục game đã có bản của chính game này (dời từ gói Riot cũ...), máy chủ băm lại và chỉ tải phần lệch.
+const downloadExisting = ref(false);
 const downloading = ref(false);
 // Dung lượng game (đã biết hoặc ước lượng của Hub) để báo ổ không đủ chỗ.
 const downloadNeed = computed(() => Number(downloadRow.value?.size_bytes) || 0);
@@ -324,6 +326,7 @@ function suggestRoots(_q: string, cb: (items: { value: string }[]) => void) {
 // chỗ cũ: tải tiếp ở đó thay vì sang chỗ mới.
 function prepareDownload(row: any, installRoot: string) {
   downloadRow.value = row;
+  downloadExisting.value = false;
   downloadRoot.value = installRoot || usedRoots.value[0] || '';
   downloadDrive.value = defaultDrive(installRoot);
   downloadCustom.value =
@@ -354,9 +357,11 @@ function openHubDownload(row: any) {
   );
 }
 // Thân gửi máy chủ: ổ (máy chủ ghép thư mục theo loại) hoặc thư mục đầy đủ khi chọn "Thư mục khác".
-const downloadBody = (): Record<string, string> =>
-  downloadCustom.value ? { install_root: downloadRoot.value.trim() } : { drive: downloadDrive.value };
-async function hubDownload(row: any, body: Record<string, string>) {
+const downloadBody = (): Record<string, string | boolean> => ({
+  ...(downloadCustom.value ? { install_root: downloadRoot.value.trim() } : { drive: downloadDrive.value }),
+  ...(downloadExisting.value ? { use_existing: true } : {})
+});
+async function hubDownload(row: any, body: Record<string, string | boolean>) {
   try {
     await client.post('/games/hub-download', { name: row.name, ...body });
     ElMessage.success($t('vnetPages.games.queued', { name: row.display_name }));
@@ -1339,6 +1344,10 @@ useRealtimeRefresh(['games', 'settings'], () => load(true));
           <ElButton link type="primary" size="small" @click="downloadCustom = false">
             {{ $t('vnetPages.games.downloadDriveOnly') }}
           </ElButton>
+        </ElFormItem>
+        <ElFormItem>
+          <ElCheckbox v-model="downloadExisting">{{ $t('vnetPages.games.downloadExisting') }}</ElCheckbox>
+          <div class="w-full text-12px text-gray-500">{{ $t('vnetPages.games.downloadExistingHint') }}</div>
         </ElFormItem>
       </ElForm>
       <template #footer>

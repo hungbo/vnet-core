@@ -1104,6 +1104,9 @@ const local: App.I18n.Schema = {
       driveHint:
         'Game lưu ở <ổ>\\Games, công cụ ở <ổ>\\Tools; chưa có thì máy chủ tự tạo. Máy trạm phải thấy ổ này dưới cùng chữ ổ.',
       downloadOther: 'Thư mục khác',
+      downloadExisting: 'Dùng dữ liệu có sẵn trong thư mục game',
+      downloadExistingHint:
+        'Chỉ tích khi thư mục game đã chứa bản của chính game này (dời từ gói cũ, chép từ quán khác): máy chủ băm lại, chỉ tải phần lệch và xoá tệp không thuộc game.',
       downloadDriveOnly: 'Chỉ chọn ổ',
       publishing: 'Đang băm {name} để publish, sẽ xong sau ít phút',
       queued: 'Đã xếp {name} vào hàng tải',

@@ -162,6 +162,41 @@ func TestInstall_UpdatesInPlaceAndOnlyFetchesChanges(t *testing.T) {
 	assert.Equal(t, p.Length, p.BytesCompleted)
 }
 
+// Tách gói Riot ở quán tải qua relay: quán dời VALORANT của gói cũ "Riot Games" sang thư mục của gói mới rồi tích "Dùng dữ liệu
+// có sẵn" (GameService.SyncNowWith). Một engine mới (máy chủ khởi động lại, không nhớ gì) chỉ tải phần gói cũ không có (bản chép
+// Riot Client, bản chụp _vnet) và xoá tệp không thuộc gói mới.
+func TestInstall_AdoptsDataMovedFromAnotherPackage(t *testing.T) {
+	masterRoot := t.TempDir()
+	src := filepath.Join(masterRoot, "VALORANT")
+	game := randomBytes(t, 8<<20)
+	paks := randomBytes(t, 5<<20)
+	writeFile(t, filepath.Join(src, "VALORANT", "live", "VALORANT.exe"), game)
+	writeFile(t, filepath.Join(src, "VALORANT", "live", "Paks", "a.pak"), paks)
+	writeFile(t, filepath.Join(src, "Riot Client", "RiotClientServices.exe"), randomBytes(t, 1<<20))
+	writeFile(t, filepath.Join(src, "_vnet", "ProgramData", "Riot Games", "RiotClientInstalls.json"), []byte(`{"rc_default": "x"}`))
+
+	seed := &countingSeed{root: masterRoot}
+	srv := httptest.NewServer(seed)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	// Ở quán: thư mục gói mới chỉ có phần dời từ gói cũ, cùng nội dung, và một tệp lạ của gói cũ.
+	dest := filepath.Join(t.TempDir(), "Games", "VALORANT")
+	writeFile(t, filepath.Join(dest, "VALORANT", "live", "VALORANT.exe"), game)
+	writeFile(t, filepath.Join(dest, "VALORANT", "live", "Paks", "a.pak"), paks)
+	writeFile(t, filepath.Join(dest, "VALORANT", "live", "cu.log"), []byte("tệp của gói cũ"))
+
+	job := publish(t, src)
+	job.Dest, job.Webseeds = dest, []string{srv.URL + "/"}
+	require.NoError(t, newTestEngine(t).Install(ctx, job))
+	served := seed.served.Load()
+	t.Logf("served %d bytes of a %d-byte package", served, 14<<20)
+	// Phần mới khoảng 1 MB, cộng tối đa một piece chồng lên dữ liệu đã có ở mỗi đầu.
+	assert.Less(t, served, int64(4<<20), "tải lại phần đã dời sang")
+	assertSameTree(t, src, dest)
+}
+
 func TestInstall_RepairsCorruptedFile(t *testing.T) {
 	masterRoot := t.TempDir()
 	src := filepath.Join(masterRoot, "LoL")

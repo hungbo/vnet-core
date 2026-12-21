@@ -1087,6 +1087,8 @@ const local: App.I18n.Schema = {
       driveHint:
         '游戏保存在 <盘符>\\Games，工具保存在 <盘符>\\Tools；不存在时服务器会自动创建。工作站必须以相同盘符看到此磁盘。',
       downloadOther: '其他目录',
+      downloadExisting: '使用游戏目录中已有的数据',
+      downloadExistingHint: '仅当游戏目录中已是该游戏本身（从旧包移来、从其他网吧复制）时勾选：服务器重新校验，只下载不同的部分，并删除不属于游戏的文件。',
       downloadDriveOnly: '只选磁盘',
       publishing: '正在为 {name} 计算哈希并发布，需要几分钟',
       queued: '{name} 已加入下载队列',

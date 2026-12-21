@@ -435,3 +435,31 @@ xong thì trả lại.
 6. **Hình nền.** Đặt ba ảnh, *Đổi ảnh sau* 120 giây, xoá tệp của ảnh thứ hai trong thư
    mục `uploads` của máy chủ, khởi động lại máy trạm: ảnh thứ nhất và thứ ba phải thay
    phiên nhau. `ui.log` có `[hình nền] không tải được ...` mỗi phút.
+
+## 12. Tách gói Riot: máy chủ gộp metadata, nhận thư mục có sẵn (CHƯA ai thử trên Windows thật)
+
+Kế hoạch và quyết định: `research/tach-riot-plan.md` (thư mục gốc, ngoài repo). Cần máy chủ quán có bản này và gamemaster 0.1.35
+đã phát hai gói "Lien Minh Huyen Thoai" (LMHT + ĐTCL) và "VALORANT". Làm ban đêm (giới nghiêm 22:00–06:00), trên một máy trạm
+không có khách.
+
+1. **Trước khi tải gói mới** (chỉ có "Riot Games"): trang Game vẫn như cũ; nhịp tim gửi
+   `riot_metadata_source = E:\Games\Riot Games\_vnet\ProgramData\Riot Games` (xem `policy.json` cạnh `vnet-client.exe` trên
+   máy trạm hay `logs\service.log`). Không có thư mục `E:\Games\.vnet-riot`.
+2. **Tải gói mới lần đầu.** Bấm Tải "Lien Minh Huyen Thoai": suốt lúc tải lần đầu, nguồn metadata vẫn là gói cũ (gói chưa xong bản
+   đầu thì không được dùng).
+3. **Hai gói xong, gói cũ còn bật.** `server.log` có `[game] gộp metadata Riot của 3 gói vào E:\Games\.vnet-riot\...`.
+   Gói có priority cao nhất thắng phần chung (`RiotClientInstalls.json`, `Metadata\Riot Client`) và mỗi sản phẩm nó có.
+4. **Tắt dòng "Riot Games" ở quán.** Trong vòng 1 phút: `E:\Games\.vnet-riot\_vnet\ProgramData\Riot Games\RiotClientInstalls.json` có
+   `rc_default` = `E:/Games/Lien Minh Huyen Thoai/Riot Client/RiotClientServices.exe`; `Metadata\league_of_legends.live\*.product_settings.yaml`
+   trỏ `E:/Games/Lien Minh Huyen Thoai/League of Legends`; `Metadata\valorant.live\*.product_settings.yaml` trỏ
+   `E:/Games/VALORANT/VALORANT/live`. Không còn đường dẫn `D:/` nào (`findstr /s /i "D:/" *.json *.yaml`).
+5. **Máy trạm.** Khởi động lại máy thử. `service.log`: `[riot] đã chép N tệp metadata từ E:\Games\.vnet-riot\...`.
+   Bấm lần lượt ô LMHT, ĐTCL, VALORANT: Riot Client lên, không đòi Install/Update/Repair, vào được màn đăng nhập.
+   Đặc biệt ô VALORANT: nó chạy Riot Client trong gói VALORANT trong khi `rc_default` là bản trong gói LMHT — chưa ai thử.
+   Không được thì bật lại dòng "Riot Games" ở quán (quay lui ngay) và báo lại.
+6. **Gói đang cập nhật.** Khi một gói tải bản mới, `E:\Games\.vnet-riot` giữ nguyên tới khi gói đó READY, rồi mới gộp lại.
+7. **Nhận thư mục có sẵn** (quán tải qua relay). Ở máy chủ: dời `E:\Games\Riot Games\VALORANT` thành
+   `E:\Games\VALORANT\VALORANT` (cùng ổ: đổi tên). Trang Game → Tải game → VALORANT → tích **Dùng dữ liệu có sẵn trong thư mục
+   game** → Tải. Game qua bước băm lại (vài phút với 33 GB), tốc độ tải chỉ chạy cho phần thiếu (Riot Client, `_vnet`), rồi READY.
+   Không tích thì phải báo "đã có dữ liệu … tích Dùng dữ liệu có sẵn". Một thư mục mà game cục bộ đang dùng thì vẫn bị từ chối.
+
