@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/shirou/gopsutil/v3/process"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Chặn ứng dụng trên máy trạm.
@@ -34,23 +35,25 @@ type appBlocker struct {
 var appBlock *appBlocker
 
 // Những tiến trình không bao giờ được tắt: tắt chúng là treo hoặc sập Windows,
-// hoặc tự tắt chính máy trạm.
+// hoặc tự tắt chính máy trạm. Máy chủ từ chối cùng danh sách này lúc lưu (service/blocked_apps.go).
 var khongDuocChan = map[string]bool{
 	"vnet-client": true, "explorer": true, "csrss": true, "winlogon": true,
 	"wininit": true, "lsass": true, "services": true, "smss": true,
 	"svchost": true, "dwm": true, "system": true, "registry": true,
 	"fontdrvhost": true, "logonui": true, "sihost": true, "ctfmon": true,
-	"msedgewebview2": true,
+	"msedgewebview2": true, "memory compression": true, "system idle process": true,
+	"secure system": true,
 }
 
 func newAppBlocker() *appBlocker {
 	return &appBlocker{names: map[string]bool{}}
 }
 
-// chuanHoaTenApp: "Chrome.EXE " → "chrome". So khớp không phân biệt hoa thường.
+// chuanHoaTenApp: "Chrome.EXE " → "chrome". So khớp không phân biệt hoa thường, và không
+// phân biệt chữ có dấu dựng sẵn với tổ hợp: bộ gõ tiếng Việt ra được cả hai dạng.
 func chuanHoaTenApp(raw string) string {
-	name := strings.ToLower(strings.TrimSpace(raw))
-	return strings.TrimSuffix(name, ".exe")
+	name := strings.ToLower(strings.TrimSpace(norm.NFC.String(raw)))
+	return strings.TrimSpace(strings.TrimSuffix(name, ".exe"))
 }
 
 // setAll thay toàn bộ danh sách bằng csv ("chrome,steam") từ chính sách. Tên
@@ -67,7 +70,6 @@ func (b *appBlocker) setAll(csv string) {
 			log.Printf("[chặn ứng dụng] bỏ qua %q: %v", raw, err)
 			continue
 		}
-		name = chuanHoaTenApp(name)
 		if khongDuocChan[name] {
 			log.Printf("[chặn ứng dụng] bỏ qua %q: tiến trình hệ thống hoặc chính máy trạm", name)
 			continue

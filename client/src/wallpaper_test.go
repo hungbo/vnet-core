@@ -122,6 +122,72 @@ func TestWallpaperRunner_AnhLoiThiBoQuaVaThuLai(t *testing.T) {
 	}
 }
 
+// Một ảnh trong danh sách tải hỏng mãi (tệp đã mất trên máy chủ): các ảnh còn lại vẫn phải
+// thay phiên nhau. Trước đây mỗi lượt thử lại (một phút) quay về ảnh đầu.
+func TestWallpaperRunner_MotAnhHongKhongKetTrinhChieu(t *testing.T) {
+	for _, hong := range []string{"/uploads/a.jpg", "/uploads/b.jpg", "/uploads/c.jpg"} {
+		w, set, _ := newTestRunner(t)
+		w.fetch = func(u, dest string) error {
+			if u == hong {
+				return errors.New("404")
+			}
+			return os.WriteFile(dest, jpegHead, 0o644)
+		}
+		p := clientPolicy{Wallpapers: "/uploads/a.jpg\n/uploads/b.jpg\n/uploads/c.jpg", WallpaperIntervalSeconds: 300}
+		now := time.Now()
+		for i := 0; i < 3600; i += 5 {
+			w.tick(p, now.Add(time.Duration(i)*time.Second))
+		}
+		dem := map[string]int{}
+		for _, f := range *set {
+			dem[f]++
+		}
+		if len(*set) != 12 || len(dem) != 2 {
+			t.Errorf("ảnh hỏng %s: một giờ đổi mỗi 5 phút phải đặt 12 lần, hai ảnh thay phiên; được %d lần, %v", hong, len(*set), dem)
+		}
+	}
+}
+
+// Ảnh tải được nhưng Windows không đặt được (tệp hỏng bên trong) cũng không giữ chân trình chiếu.
+func TestWallpaperRunner_AnhDauKhongDatDuocThiSangAnhKe(t *testing.T) {
+	w, set, _ := newTestRunner(t)
+	dat := w.set
+	w.set = func(f string) error {
+		if filepath.Base(f) == wallpaperFileName("/uploads/a.jpg") {
+			return errors.New("SystemParametersInfo")
+		}
+		return dat(f)
+	}
+	p := clientPolicy{Wallpapers: "/uploads/a.jpg\n/uploads/b.jpg", WallpaperIntervalSeconds: 300}
+	now := time.Now()
+	for i := 0; i < 900; i += 5 {
+		w.tick(p, now.Add(time.Duration(i)*time.Second))
+	}
+	if len(*set) == 0 {
+		t.Fatal("ảnh b không bao giờ được đặt")
+	}
+}
+
+// Không trình chiếu: ảnh đầu tới muộn vẫn phải thay ảnh đang tạm hiện.
+func TestWallpaperRunner_KhongTrinhChieuThiVeAnhDau(t *testing.T) {
+	w, set, _ := newTestRunner(t)
+	fail := true
+	w.fetch = func(u, dest string) error {
+		if strings.HasSuffix(u, "a.jpg") && fail {
+			return errors.New("mất mạng")
+		}
+		return os.WriteFile(dest, jpegHead, 0o644)
+	}
+	p := clientPolicy{Wallpapers: "/uploads/a.jpg\n/uploads/b.jpg"}
+	now := time.Now()
+	w.tick(p, now)
+	fail = false
+	w.tick(p, now.Add(70*time.Second))
+	if want := []string{wallpaperFileName("/uploads/b.jpg"), wallpaperFileName("/uploads/a.jpg")}; !sameStrings(*set, want) {
+		t.Errorf("đã đặt %v, mong %v", *set, want)
+	}
+}
+
 func TestFetchWallpaper(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

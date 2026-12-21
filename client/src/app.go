@@ -129,6 +129,8 @@ type App struct {
 	// domSan: trang của thanh điều khiển đã nạp xong ít nhất một lần (OnDomReady). Nút QR
 	// của màn khoá native chờ nó trước khi trao khoá cho màn hình khoá web (kioskqr.go).
 	domSan atomic.Bool
+	// qrGiu: khách đang nạp/mua bằng QR ở màn hình khoá thì máy chưa được tự tắt (kioskhold.go).
+	qrGiu giuMayQR
 	// startupDone đóng ở cuối Startup. chinhSachSan đóng ở lượt trả lời đầu tiên của
 	// dịch vụ nền, chậm nhất nativeChoChinhSach sau Startup. nativeSubmit chờ cả hai.
 	startupDone  chan struct{}
@@ -595,6 +597,7 @@ func (a *App) Login(username, password string) (string, error) {
 	}
 
 	a.verified.Store(true)
+	a.qrGiu.dong()
 	a.connectWS()
 	a.refreshGameShortcuts()
 
@@ -901,6 +904,7 @@ func (a *App) linkStatus() uiStatus {
 		st.App = &app
 	}
 	st.Line = duongMangMuon()
+	st.QR = !dangNhap && a.qrGiu.dangGiu(time.Now())
 	return st
 }
 

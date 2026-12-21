@@ -703,6 +703,8 @@ const local: App.I18n.Schema = {
       }
     },
     common: {
+      imageBadType: '仅接受 {types} 图片',
+      imageTooBig: '图片大小为 {size} MB，超过 {max} MB 上限',
       search: '搜索',
       searchPlaceholder: '搜索...',
       add: '新增',
@@ -2208,13 +2210,15 @@ const local: App.I18n.Schema = {
       tamperAction: '客户机软件被关闭时',
       tamperRestart: '重启机器',
       tamperShutdown: '关机',
+      tamperHint:
+        '适用于后台服务被彻底停止，或在会员登录之后，界面 5 分钟内卡死 3 次或被关闭 5 次。若无人登录时界面就出错，机器只会重新启动界面，并记录到错误日志。',
       offlineLockSeconds: '断开多久后锁定屏幕（秒）',
       offlineRebootSeconds: '断开多久后重启（秒）',
       offlineRebootHint:
         '0 表示不重启。仅对有会员登录的机器生效。注意：服务器停机超过该时长时，所有有顾客的机器都会重启。',
       idleShutdownMinutes: '无人登录多久后关机（分钟）',
       idleShutdownHint:
-        '机器停留在锁屏且无人登录（会员或员工）达到该时长即自动关机。有人登录后重新计时。0 表示从不关机。',
+        '机器停留在锁屏且无人登录（会员或员工）达到该时长即自动关机。有人登录，或正在锁屏界面扫码付款时，重新计时。0 表示从不关机。',
       idleAction: '到时后',
       idleActionShutdown: '关机',
       idleActionStandby: '待机（闪电开机）',
@@ -2222,8 +2226,8 @@ const local: App.I18n.Schema = {
         '待机适用于开启云更新闪电开机（pre-boot）的网吧。开机后无人登录过的机器直接睡眠，按电源键几秒即可唤醒。有人用过的机器先重启以清除上一位顾客的数据，若仍无人登录再睡眠。需要 VNET 客户端 1.0.16 及以上；更旧的客户端仍会关机。',
       blockedAppsTitle: '应用拦截',
       blockedApps: '被拦截的应用',
-      blockedAppsPlaceholder: '每行一个进程名，例如：\nchrome\ndiscord',
-      blockedAppsHint: '保存后约 15 秒内对所有客户机生效。填写进程名（可在机器的“查看应用”中查看），无需 .exe。Windows 系统进程和客户端本身无法拦截。删除一行即解除对该应用的拦截。',
+      blockedAppsPlaceholder: '每行一个进程名，例如：\nchrome\nRiot Client',
+      blockedAppsHint: '保存后约 15 秒内对所有客户机生效。填写进程名（可在机器的“查看应用”中查看），无需 .exe。名称含空格、加号或带声调字母时，需要高于 1.0.35 的 VNET 客户机版本。Windows 系统进程和客户端本身无法拦截。删除一行即解除对该应用的拦截。',
       hiddenShortcutsTitle: '隐藏桌面快捷方式',
       hiddenShortcuts: '需在桌面隐藏的快捷方式',
       hiddenShortcutsPlaceholder: '例如：Game Menu, Teamfight Tactics',
@@ -2233,7 +2237,7 @@ const local: App.I18n.Schema = {
       menuLogoHint: '显示在客户机游戏菜单顶部的网吧名称旁。方形或横向图片，小于 1 MB（jpg、png、gif、webp）。',
       wallpaperTitle: '客户机壁纸',
       wallpapers: '壁纸图片',
-      wallpaperHint: '每次客户机界面启动时为顾客设置（无盘机重启后会恢复原壁纸）。留空则不改任何人的壁纸。jpg 或 png，最多 20 张，每张小于 25 MB。',
+      wallpaperHint: '每次客户机界面启动时为顾客设置（无盘机重启后会恢复原壁纸）。留空则不改任何人的壁纸。jpg 或 png，最多 20 张，每张不超过 {mb} MB。',
       wallpaperInterval: '切换间隔（秒）',
       wallpaperIntervalHint: '0 表示只用第一张。有两张及以上且此值不小于 10 时，客户机轮播。',
       startupTitle: '自动运行的程序',

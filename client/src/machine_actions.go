@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Những việc tác động lên chính cỗ máy, viết dưới dạng hàm tự do vì có HAI nơi
@@ -19,17 +21,23 @@ func restartMachine() error {
 	return exec.Command("shutdown", "/r", "/t", "5").Run()
 }
 
-// safeProcessName chặn những ký tự có thể lái tên thành đường dẫn hoặc tham số
-// khác. Tên tiến trình tới từ máy chủ, nên không được tin nó là lành.
+// maxTenUngDung: tên dài hơn chắc là dán nhầm. Cùng mức với máy chủ.
+const maxTenUngDung = 100
+
+// safeProcessName nhận mọi tên tệp Windows ("League of Legends", "notepad++", "Trò chơi")
+// và từ chối thứ không phải tên tệp: đường dẫn, ký tự Windows cấm, ký tự điều khiển hay
+// ký tự ẩn. Tên chỉ đem so với tên tiến trình đang chạy, không bao giờ vào dòng lệnh.
+// Cùng luật với chuanHoaTenUngDung ở máy chủ (service/blocked_apps.go).
 func safeProcessName(raw string) (string, error) {
-	name := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(raw), ".exe"))
-	if name == "" {
+	name := chuanHoaTenApp(raw)
+	if strings.Trim(name, ". ") == "" {
 		return "", errors.New("thiếu tên ứng dụng")
 	}
+	if utf8.RuneCountInString(name) > maxTenUngDung {
+		return "", fmt.Errorf("tên ứng dụng dài quá %d ký tự", maxTenUngDung)
+	}
 	for _, r := range name {
-		ok := r == '-' || r == '_' || r == '.' ||
-			(r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
-		if !ok {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || strings.ContainsRune(`\/:*?"<>|`, r) {
 			return "", fmt.Errorf("tên ứng dụng %q có ký tự không hợp lệ", raw)
 		}
 	}

@@ -242,6 +242,10 @@ export function SendScreenshotMessage(arg1, arg2) {
   return window['go']['main']['App']['SendScreenshotMessage'](arg1, arg2);
 }
 
+export function SetKioskQROpen(arg1) {
+  return window['go']['main']['App']['SetKioskQROpen'](arg1);
+}
+
 export function SetLoggedIn(arg1) {
   return window['go']['main']['App']['SetLoggedIn'](arg1);
 }

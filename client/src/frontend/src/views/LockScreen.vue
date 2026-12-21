@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { EventsOn } from '../../wailsjs/runtime/runtime'
 import vnetLogo from '../assets/vnet-logo.svg'
@@ -126,6 +126,8 @@ const qrOptions = ref<any>(null)
 const qrMo = ref(false)
 // Mỗi lần mở là một lượt mới: không giữ mã, số tiền hay mật khẩu của lần trước.
 const lanMoQR = ref(0)
+// Chưa ai đăng nhập nên dịch vụ nền đang đếm giờ để tắt máy: báo nó có khách ở màn QR.
+watch(qrMo, mo => { api()?.SetKioskQROpen?.(mo) })
 let hoiQR: number | undefined
 let huyNghe: (() => void) | undefined
 

@@ -58,7 +58,7 @@ func thuTuCapNhat(cfg *Config) error {
 	if err != nil || info == nil || !info.HasUpdate {
 		return err
 	}
-	if info.MachineInUse {
+	if info.MachineInUse || khachDangTraQR() {
 		log.Printf("[cập nhật] có bản %s nhưng máy đang có khách — để lần sau", info.Version)
 		return nil
 	}
@@ -69,7 +69,7 @@ func thuTuCapNhat(cfg *Config) error {
 	// Hỏi lại ngay trước khi đổi tệp: tải mất vài chục giây, khách có thể đã
 	// ngồi vào trong lúc đó.
 	lai, err := checkUpdate(cfg)
-	if err != nil || lai == nil || lai.MachineInUse || lai.Version != info.Version || vuaThucDay(autoUpdateAfterResume) {
+	if err != nil || lai == nil || lai.MachineInUse || lai.Version != info.Version || vuaThucDay(autoUpdateAfterResume) || khachDangTraQR() {
 		return fmt.Errorf("hoãn cài bản %s: máy vừa có khách hoặc bản phát hành đổi", info.Version)
 	}
 	return apDungBanMoi(path, info.Version)

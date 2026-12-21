@@ -8,6 +8,7 @@ import { useAuth } from '@/hooks/business/auth';
 import { useRealtimeRefresh } from '@/hooks/common/realtime';
 import { ALERT_LIMITS, ALERT_TYPES, parseAlertSettings } from '@/hooks/common/alert-settings';
 import { moneyInput } from '@/utils/money';
+import { MB, toMB } from '@/utils/image-file';
 import ImageUpload from '@/components/common/ImageUpload.vue';
 
 const { t: $t } = useI18n();
@@ -284,6 +285,16 @@ const wallpaperList = computed(() =>
     .filter(Boolean)
 );
 const newWallpaper = ref('');
+// Mức thật do máy chủ đặt (MAX_FILE_SIZE, mặc định 5 MB); máy trạm chỉ tải ảnh tới 25 MB (client/src/wallpaper.go).
+const wallpaperMaxBytes = ref(5 * MB);
+async function fetchWallpaperLimit() {
+  try {
+    const res: any = await client.get('/upload/limits');
+    if (res?.max_file_size > 0) wallpaperMaxBytes.value = Math.min(res.max_file_size, 25 * MB);
+  } catch {
+    // Không đọc được thì giữ mức mặc định; máy chủ vẫn từ chối tệp quá cỡ.
+  }
+}
 watch(newWallpaper, url => {
   if (!url) return;
   settings.wallpaper_urls = [...wallpaperList.value, url].join('\n');
@@ -342,6 +353,7 @@ async function handleSave() {
 
 onMounted(() => {
   fetchSettings();
+  fetchWallpaperLimit();
 });
 </script>
 
@@ -688,6 +700,9 @@ onMounted(() => {
                 <ElRadio value="restart">{{ $t('vnetPages.settings.tamperRestart') }}</ElRadio>
                 <ElRadio value="shutdown">{{ $t('vnetPages.settings.tamperShutdown') }}</ElRadio>
               </ElRadioGroup>
+              <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5">
+                {{ $t('vnetPages.settings.tamperHint') }}
+              </div>
             </ElFormItem>
             <ElFormItem :label="$t('vnetPages.settings.offlineLockSeconds')">
               <ElInputNumber v-model="settings.offline_lock_seconds" :min="30" :step="10" style="width: 100%" />
@@ -747,10 +762,15 @@ onMounted(() => {
                   <ElImage :src="url" fit="cover" style="width: 120px; height: 68px; border-radius: 6px" />
                   <ElButton size="small" type="danger" circle class="wallpaper-remove" @click="removeWallpaper(i)">×</ElButton>
                 </div>
-                <ImageUpload v-if="wallpaperList.length < 20" v-model="newWallpaper" />
+                <ImageUpload
+                  v-if="wallpaperList.length < 20"
+                  v-model="newWallpaper"
+                  :types="['jpeg', 'png']"
+                  :max-bytes="wallpaperMaxBytes"
+                />
               </div>
               <div style="color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5">
-                {{ $t('vnetPages.settings.wallpaperHint') }}
+                {{ $t('vnetPages.settings.wallpaperHint', { mb: toMB(wallpaperMaxBytes) }) }}
               </div>
             </ElFormItem>
             <ElFormItem :label="$t('vnetPages.settings.wallpaperInterval')">

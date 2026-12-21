@@ -122,6 +122,8 @@ export function SendRoomMessage(arg1:string,arg2:string):Promise<string>;
 
 export function SendScreenshotMessage(arg1:string,arg2:string):Promise<string>;
 
+export function SetKioskQROpen(arg1:boolean):Promise<void>;
+
 export function SetLoggedIn(arg1:boolean):Promise<void>;
 
 export function SetMousePrecision(arg1:boolean):Promise<void>;

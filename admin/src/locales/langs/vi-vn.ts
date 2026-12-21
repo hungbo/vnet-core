@@ -705,6 +705,8 @@ const local: App.I18n.Schema = {
       }
     },
     common: {
+      imageBadType: 'Chỉ nhận ảnh {types}',
+      imageTooBig: 'Ảnh nặng {size} MB, quá mức {max} MB',
       search: 'Tìm kiếm',
       searchPlaceholder: 'Tìm kiếm...',
       add: 'Thêm',
@@ -2240,13 +2242,15 @@ const local: App.I18n.Schema = {
       tamperAction: 'Khi phần mềm máy trạm bị tắt',
       tamperRestart: 'Khởi động lại máy',
       tamperShutdown: 'Tắt máy',
+      tamperHint:
+        'Áp dụng khi dịch vụ nền bị tắt hẳn, hoặc khi giao diện treo 3 lần hay bị tắt 5 lần trong 5 phút sau khi đã có hội viên đăng nhập. Giao diện hỏng lúc chưa ai đăng nhập thì máy chỉ bật lại giao diện và báo ở Nhật ký lỗi.',
       offlineLockSeconds: 'Mất kết nối bao lâu thì khoá màn hình (giây)',
       offlineRebootSeconds: 'Mất kết nối bao lâu thì khởi động lại (giây)',
       offlineRebootHint:
         '0 là không khởi động lại. Chỉ áp cho máy đang có hội viên đăng nhập. Lưu ý: máy chủ tắt lâu hơn mức này thì mọi máy đang có khách sẽ khởi động lại.',
       idleShutdownMinutes: 'Không ai đăng nhập bao lâu thì tắt máy (phút)',
       idleShutdownHint:
-        'Máy đang ở màn hình khoá mà không có ai đăng nhập (hội viên hay nhân viên) đủ thời gian này thì tự tắt. Có người đăng nhập là đếm lại từ đầu. 0 là không bao giờ tắt.',
+        'Máy đang ở màn hình khoá mà không có ai đăng nhập (hội viên hay nhân viên) đủ thời gian này thì tự tắt. Có người đăng nhập, hay đang nạp tiền bằng QR ở màn hình khoá, là đếm lại từ đầu. 0 là không bao giờ tắt.',
       idleAction: 'Hết thời gian trên thì',
       idleActionShutdown: 'Tắt máy',
       idleActionStandby: 'Ngủ chờ (Lightning Boot)',
@@ -2254,8 +2258,8 @@ const local: App.I18n.Schema = {
         'Ngủ chờ dành cho phòng máy bật Lightning Boot (pre-boot) của Cloud Update. Máy chưa ai đăng nhập từ lúc bật thì ngủ luôn, khách bấm nút nguồn là thức sau vài giây. Máy đã có người dùng thì khởi động lại để xoá dữ liệu của khách trước, rồi ngủ nếu vẫn không ai đăng nhập. Cần VNET client từ bản 1.0.16; máy trạm cũ hơn vẫn tắt máy.',
       blockedAppsTitle: 'Chặn ứng dụng',
       blockedApps: 'Ứng dụng bị chặn',
-      blockedAppsPlaceholder: 'Mỗi dòng một tên tiến trình, ví dụ:\nchrome\ndiscord',
-      blockedAppsHint: 'Áp dụng cho TẤT CẢ máy trạm, trong khoảng 15 giây sau khi lưu. Ghi tên tiến trình (xem trong "Xem ứng dụng" của máy), không cần đuôi .exe. Tiến trình hệ thống của Windows và chính phần mềm máy trạm không chặn được. Xoá một dòng là bỏ chặn ứng dụng đó.',
+      blockedAppsPlaceholder: 'Mỗi dòng một tên tiến trình, ví dụ:\nchrome\nRiot Client',
+      blockedAppsHint: 'Áp dụng cho TẤT CẢ máy trạm, trong khoảng 15 giây sau khi lưu. Ghi tên tiến trình (xem trong "Xem ứng dụng" của máy), không cần đuôi .exe. Tên có dấu cách, dấu cộng hay chữ có dấu chỉ chặn được trên VNET client mới hơn 1.0.35. Tiến trình hệ thống của Windows và chính phần mềm máy trạm không chặn được. Xoá một dòng là bỏ chặn ứng dụng đó.',
       hiddenShortcutsTitle: 'Ẩn lối tắt trên desktop',
       hiddenShortcuts: 'Lối tắt cần ẩn trên màn hình desktop',
       hiddenShortcutsPlaceholder: 'Ví dụ: Game Menu, Teamfight Tactics',
@@ -2265,7 +2269,7 @@ const local: App.I18n.Schema = {
       menuLogoHint: 'Hiện cạnh tên quán ở đầu menu game trên máy trạm. Ảnh vuông hoặc ngang, dưới 1 MB (jpg, png, gif, webp).',
       wallpaperTitle: 'Hình nền máy trạm',
       wallpapers: 'Ảnh hình nền',
-      wallpaperHint: 'Đặt cho khách mỗi khi giao diện máy trạm lên (máy diskless khởi động lại là về hình nền gốc). Để trống là không đổi hình nền của ai. Ảnh jpg hoặc png, tối đa 20 ảnh, dưới 25 MB mỗi ảnh.',
+      wallpaperHint: 'Đặt cho khách mỗi khi giao diện máy trạm lên (máy diskless khởi động lại là về hình nền gốc). Để trống là không đổi hình nền của ai. Ảnh jpg hoặc png, tối đa 20 ảnh, tối đa {mb} MB mỗi ảnh.',
       wallpaperInterval: 'Đổi ảnh sau (giây)',
       wallpaperIntervalHint: '0 là chỉ dùng ảnh đầu tiên. Có từ hai ảnh và số này từ 10 trở lên thì máy trạm trình chiếu quay vòng.',
       startupTitle: 'Ứng dụng tự chạy',

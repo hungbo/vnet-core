@@ -22,6 +22,12 @@ func NewUploadHandler(uploadDir string, maxFileSize int64) *UploadHandler {
 	return &UploadHandler{uploadDir: uploadDir, maxFileSize: maxFileSize}
 }
 
+// Limits cho trang quản trị biết trần dung lượng thật (MAX_FILE_SIZE) để ghi đúng số đó và
+// báo ngay lúc chọn tệp, thay vì tải lên xong mới bị từ chối.
+func (h *UploadHandler) Limits(c *gin.Context) {
+	response.Success(c, gin.H{"max_file_size": h.maxFileSize})
+}
+
 func (h *UploadHandler) Upload(c *gin.Context) {
 	file, err := c.FormFile("file")
 	if err != nil {

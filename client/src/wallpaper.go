@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -51,7 +52,7 @@ type wallpaperRunner struct {
 	key     string // danh sách ảnh đang chạy, nối lại: đổi là làm lại từ đầu
 	files   []string
 	idx     int
-	applied bool
+	applied bool // đã đặt ảnh đầu (hoặc đã bỏ qua nó vì hỏng); từ đó trình chiếu chạy theo nextAt
 	nextAt  time.Time
 	retryAt time.Time
 }
@@ -67,6 +68,7 @@ func (w *wallpaperRunner) tick(p clientPolicy, now time.Time) {
 		w.key, w.files, w.idx, w.applied, w.retryAt = key, nil, 0, false, time.Time{}
 		log.Printf("[hình nền] chính sách có %d ảnh, bắt đầu tải về %s", len(urls), w.dir)
 	}
+	interval := time.Duration(khoangTrinhChieuMay(p.WallpaperIntervalSeconds)) * time.Second
 	// Tải ảnh còn thiếu. Một ảnh lỗi thì bỏ qua và thử lại sau một phút; các ảnh khác vẫn chạy.
 	if len(w.files) < len(urls) && !now.Before(w.retryAt) {
 		var files []string
@@ -82,17 +84,14 @@ func (w *wallpaperRunner) tick(p clientPolicy, now time.Time) {
 			}
 			files = append(files, dest)
 		}
-		w.files = files
+		w.nhanAnh(files, interval > 0)
 		if failed {
 			w.retryAt = now.Add(wallpaperRetryAfter)
 		}
-		// Có ảnh mới tới thì đặt lại từ ảnh đầu.
-		w.applied = false
 	}
 	if len(w.files) == 0 {
 		return
 	}
-	interval := time.Duration(khoangTrinhChieuMay(p.WallpaperIntervalSeconds)) * time.Second
 	switch {
 	case !w.applied:
 		w.idx = 0
@@ -103,10 +102,32 @@ func (w *wallpaperRunner) tick(p clientPolicy, now time.Time) {
 	}
 }
 
+// nhanAnh nhận danh sách ảnh đã có trên đĩa sau một lượt tải.
+//
+// Đang trình chiếu thì đi tiếp từ ảnh đang hiện: lượt thử lại ảnh hỏng chạy mỗi phút, làm
+// lại từ ảnh đầu ở mỗi lượt là một ảnh hỏng giữ cả quán ở ảnh đầu tiên. Không trình chiếu
+// thì hình nền là ảnh đầu danh sách, nên ảnh đầu vừa tải được phải thay ảnh đang hiện.
+func (w *wallpaperRunner) nhanAnh(files []string, trinhChieu bool) {
+	dangHien := ""
+	if w.applied && w.idx < len(w.files) {
+		dangHien = w.files[w.idx]
+	}
+	w.files = files
+	if i := slices.Index(files, dangHien); i >= 0 && (trinhChieu || i == 0) {
+		w.idx = i
+		return
+	}
+	w.applied = false
+}
+
 func (w *wallpaperRunner) apply(now time.Time, interval time.Duration) {
 	if err := w.set(w.files[w.idx]); err != nil {
 		log.Printf("[hình nền] không đặt được %s: %v", filepath.Base(w.files[w.idx]), err)
 		w.nextAt = now.Add(wallpaperRetryAfter)
+		// Đang trình chiếu thì sang ảnh kế ở lượt sau chứ không thử mãi ảnh này.
+		if interval > 0 && len(w.files) > 1 {
+			w.applied = true
+		}
 		return
 	}
 	w.applied = true
