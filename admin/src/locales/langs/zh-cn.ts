@@ -2539,6 +2539,7 @@ const local: App.I18n.Schema = {
       },
       kinds: {
         error: '错误',
+        warn: '警告',
         panic: '崩溃（处理）',
         crash: '崩溃（程序）'
       }

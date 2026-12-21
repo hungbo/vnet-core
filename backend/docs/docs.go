@@ -13542,6 +13542,7 @@ const docTemplate = `{
                     "type": "string",
                     "enum": [
                         "error",
+                        "warn",
                         "panic",
                         "crash"
                     ]

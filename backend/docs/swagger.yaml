@@ -1237,6 +1237,7 @@ definitions:
       kind:
         enum:
         - error
+        - warn
         - panic
         - crash
         type: string

@@ -2581,6 +2581,7 @@ const local: App.I18n.Schema = {
       },
       kinds: {
         error: 'Lỗi',
+        warn: 'Cảnh báo',
         panic: 'Sập xử lý',
         crash: 'Sập chương trình'
       }

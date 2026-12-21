@@ -37,8 +37,11 @@ const (
 
 // ErrorReportInput là một lần gặp lỗi. Source/Reporter/RequestID do server
 // điền, không nhận từ thân yêu cầu.
+//
+// Máy trạm gửi lỗi theo lô (MachineErrorReportRequest) và một loại lạ làm hỏng CẢ lô, nên mọi loại máy trạm
+// dùng phải có ở đây: "warn" là của ứng dụng tự chạy (client/src/startupapps.go).
 type ErrorReportInput struct {
-	Kind     string `json:"kind" binding:"omitempty,oneof=error panic crash"`
+	Kind     string `json:"kind" binding:"omitempty,oneof=error warn panic crash"`
 	Location string `json:"location"`
 	Message  string `json:"message" binding:"required"`
 	Detail   string `json:"detail"`

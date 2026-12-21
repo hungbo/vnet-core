@@ -2588,6 +2588,7 @@ const local: App.I18n.Schema = {
       },
       kinds: {
         error: 'Error',
+        warn: 'Warning',
         panic: 'Panic',
         crash: 'Crash'
       }

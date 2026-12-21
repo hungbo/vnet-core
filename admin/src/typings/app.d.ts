@@ -1536,7 +1536,7 @@ declare namespace App {
           resolvedAt: string;
           statuses: { open: string; resolved: string; all: string };
           sources: { server: string; admin: string; client: string };
-          kinds: { error: string; panic: string; crash: string };
+          kinds: { error: string; warn: string; panic: string; crash: string };
         };
         audit: {
           title: string;
