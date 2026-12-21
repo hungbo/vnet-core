@@ -171,7 +171,8 @@ func TestGameService_Menu_RongVaMacDinh(t *testing.T) {
 
 // Quán tự điền nguồn metadata Riot: client_root của quán + game đầu tiên có bản chụp trên GAME_ROOT của chính nó.
 func TestGameService_RiotMetadataSource(t *testing.T) {
-	const pluckSQL = `SELECT "name","install_root","custom" FROM "games" WHERE enabled = \$1 ORDER BY name`
+	const pluckSQL = `SELECT "name","origin","install_root","custom","priority","status","infohash" FROM "games" WHERE enabled = \$1 ORDER BY priority DESC, name`
+	cols := []string{"name", "origin", "install_root", "custom", "priority", "status", "infohash"}
 	snapshot := func(root, game string) string { return filepath.Join(root, game, "_vnet", "ProgramData", "Riot Games") }
 	cafeRoot := func(t *testing.T) string {
 		root := t.TempDir()
@@ -182,8 +183,9 @@ func TestGameService_RiotMetadataSource(t *testing.T) {
 	}
 	expectNames := func(mock sqlmock.Sqlmock) {
 		mock.ExpectQuery(pluckSQL).WithArgs(true).
-			WillReturnRows(sqlmock.NewRows([]string{"name", "install_root", "custom"}).
-				AddRow("Audition", "", nil).AddRow("Game.", "", nil).AddRow("Riot Games", "", nil))
+			WillReturnRows(sqlmock.NewRows(cols).
+				AddRow("Audition", "local", "", nil, 0, "ready", "").AddRow("Game.", "hub", "", nil, 0, "ready", "ab").
+				AddRow("Riot Games", "hub", "", nil, 198, "ready", "ab"))
 	}
 	expectClientRoot := func(mock sqlmock.Sqlmock, stored string) {
 		rows := sqlmock.NewRows([]string{"group_name", "key", "value"})
@@ -255,9 +257,9 @@ func TestGameService_RiotMetadataSource(t *testing.T) {
 	t.Run("không có GAME_ROOT: game tải vào thư mục quán chọn", func(t *testing.T) {
 		got := run(t, config.GameConfig{Role: config.GameRoleCafe}, func(mock sqlmock.Sqlmock) {
 			mock.ExpectQuery(pluckSQL).WithArgs(true).
-				WillReturnRows(sqlmock.NewRows([]string{"name", "install_root", "custom"}).
-					AddRow("Audition", "", nil).
-					AddRow("Riot Games", cafeRoot(t), `{"client_root":"F:\\Games"}`))
+				WillReturnRows(sqlmock.NewRows(cols).
+					AddRow("Audition", "local", "", nil, 0, "ready", "").
+					AddRow("Riot Games", "hub", cafeRoot(t), `{"client_root":"F:\\Games"}`, 198, "ready", "ab"))
 		})
 		assert.Equal(t, `F:\Games\Riot Games\_vnet\ProgramData\Riot Games`, got, "máy trạm thấy theo gốc riêng của game")
 	})
@@ -267,6 +269,90 @@ func TestGameService_RiotMetadataSource(t *testing.T) {
 		})
 		assert.Empty(t, got)
 	})
+	// Gói mới tải lần đầu chưa xong (bản chụp _vnet đã có vì torrent ghi tệp từ đầu): chưa dùng, gói cũ giữ metadata.
+	t.Run("game Hub chưa tải xong bản đầu: bỏ", func(t *testing.T) {
+		db, mock := newMockDB(t)
+		mock.ExpectQuery(pluckSQL).WithArgs(true).WillReturnRows(sqlmock.NewRows(cols).
+			AddRow("Lien Minh Huyen Thoai", "hub", "", nil, 198, "downloading", "").
+			AddRow("Riot Games", "hub", "", nil, 0, "ready", "ab"))
+		expectClientRoot(mock, `"E:\\Games"`)
+		root := cafeRoot(t)
+		require.NoError(t, os.MkdirAll(snapshot(root, "Lien Minh Huyen Thoai"), 0o755))
+		got := NewGameService(db, config.GameConfig{Role: config.GameRoleCafe, Root: root}).RiotMetadataSource()
+		assert.Equal(t, `E:\Games\Riot Games\_vnet\ProgramData\Riot Games`, got)
+	})
+}
+
+// Tách gói Riot: quán có "Lien Minh Huyen Thoai" (LMHT + ĐTCL) và "VALORANT", mỗi gói một bản chụp. Máy chủ gộp hai bản chụp,
+// đã đổi đường dẫn master sang thư mục máy trạm thấy, vào <gốc>\.vnet-riot và gửi thư mục đó cho máy trạm.
+func TestGameService_RiotMetadataSource_MergesPackages(t *testing.T) {
+	root := t.TempDir()
+	put := func(game, rel, data string) {
+		p := filepath.Join(root, game, filepath.FromSlash(rel))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(data), 0o644))
+	}
+	const meta = "_vnet/ProgramData/Riot Games/"
+	put("Lien Minh Huyen Thoai", "_vnet/master_game_dir.txt", `D:\Lien Minh Huyen Thoai`)
+	put("Lien Minh Huyen Thoai", meta+"RiotClientInstalls.json", `{"rc_default": "D:/Lien Minh Huyen Thoai/Riot Client/RiotClientServices.exe"}`)
+	put("Lien Minh Huyen Thoai", meta+"Metadata/Riot Client/Riot Client.ok", "rc-lol")
+	put("Lien Minh Huyen Thoai", meta+"Metadata/league_of_legends.live/league_of_legends.live.product_settings.yaml",
+		"product_install_full_path: \"D:/Lien Minh Huyen Thoai/League of Legends\"\n")
+	put("VALORANT", "_vnet/master_game_dir.txt", `D:\VALORANT`)
+	put("VALORANT", meta+"RiotClientInstalls.json", `{"rc_default": "D:/VALORANT/Riot Client/RiotClientServices.exe"}`)
+	put("VALORANT", meta+"Metadata/Riot Client/Riot Client.ok", "rc-val")
+	put("VALORANT", meta+"Metadata/valorant.live/valorant.live.product_settings.yaml", "product_install_full_path: \"D:/VALORANT/VALORANT/live\"\n")
+	put("VALORANT", meta+"Metadata/valorant.live/valorant.live.db", "SQLite\x00D:/VALORANT\x00")
+
+	expect := func(mock sqlmock.Sqlmock, valStatus string) {
+		mock.ExpectQuery(`SELECT "name","origin","install_root","custom","priority","status","infohash" FROM "games"`).WithArgs(true).
+			WillReturnRows(sqlmock.NewRows([]string{"name", "origin", "install_root", "custom", "priority", "status", "infohash"}).
+				AddRow("Lien Minh Huyen Thoai", "hub", "", nil, 198, "ready", "a1").
+				AddRow("VALORANT", "hub", "", `{"client_root":"F:\\Games"}`, 192, valStatus, "b1"))
+		mock.ExpectQuery(`SELECT \* FROM "system_settings" WHERE group_name = \$1`).WithArgs(GamesGroup).
+			WillReturnRows(sqlmock.NewRows([]string{"group_name", "key", "value"}).AddRow(GamesGroup, GameClientRootKey, `"E:\\Games"`))
+	}
+	db, mock := newMockDB(t)
+	svc := NewGameService(db, config.GameConfig{Role: config.GameRoleCafe, Root: root})
+	expect(mock, "ready")
+	got := svc.RiotMetadataSource()
+	require.NoError(t, mock.ExpectationsWereMet())
+	assert.Equal(t, `E:\Games\.vnet-riot\_vnet\ProgramData\Riot Games`, got)
+
+	merged := filepath.Join(root, ".vnet-riot", "_vnet", "ProgramData", "Riot Games")
+	read := func(rel string) string {
+		b, err := os.ReadFile(filepath.Join(merged, filepath.FromSlash(rel)))
+		require.NoError(t, err, rel)
+		return string(b)
+	}
+	assert.Equal(t, `{"rc_default": "E:/Games/Lien Minh Huyen Thoai/Riot Client/RiotClientServices.exe"}`, read("RiotClientInstalls.json"),
+		"Riot Client của gói đầu (priority cao hơn), đã đổi sang đường dẫn máy trạm")
+	assert.Equal(t, "rc-lol", read("Metadata/Riot Client/Riot Client.ok"))
+	assert.Contains(t, read("Metadata/league_of_legends.live/league_of_legends.live.product_settings.yaml"), `"E:/Games/Lien Minh Huyen Thoai/League of Legends"`)
+	assert.Contains(t, read("Metadata/valorant.live/valorant.live.product_settings.yaml"), `"F:/Games/VALORANT/VALORANT/live"`,
+		"VALORANT theo gốc máy trạm riêng của nó")
+	assert.Equal(t, "SQLite\x00D:/VALORANT\x00", read("Metadata/valorant.live/valorant.live.db"), "tệp nhị phân chép nguyên")
+	assert.NoFileExists(t, filepath.Join(root, ".vnet-riot", "_vnet", "master_game_dir.txt"), "máy trạm không đổi đường dẫn lần nữa")
+
+	// Nhịp tim kế tiếp trong riotMergeEvery: không đọc lại đĩa, cùng giá trị.
+	expect(mock, "ready")
+	require.NoError(t, os.WriteFile(filepath.Join(root, "VALORANT", "_vnet", "ProgramData", "Riot Games", "Metadata", "valorant.live", "valorant.live.ok"), []byte("moi"), 0o644))
+	assert.Equal(t, got, svc.RiotMetadataSource())
+	assert.NoFileExists(t, filepath.Join(merged, "Metadata", "valorant.live", "valorant.live.ok"))
+
+	// Gói VALORANT đang tải bản mới: giữ bản gộp như cũ dù đã quá hạn.
+	old := riotMergeEvery
+	riotMergeEvery = 0
+	t.Cleanup(func() { riotMergeEvery = old })
+	expect(mock, "downloading")
+	assert.Equal(t, got, svc.RiotMetadataSource())
+	assert.NoFileExists(t, filepath.Join(merged, "Metadata", "valorant.live", "valorant.live.ok"))
+
+	// Tải xong: gộp lại.
+	expect(mock, "ready")
+	assert.Equal(t, got, svc.RiotMetadataSource())
+	assert.Equal(t, "moi", read("Metadata/valorant.live/valorant.live.ok"))
+	require.NoError(t, mock.ExpectationsWereMet())
 }
 
 // ---------------------------------------------------------------- vòng tải game ở quán
@@ -872,6 +958,41 @@ func TestSyncNowTo_ThuMucLuu(t *testing.T) {
 		svc, mock := cafe("")
 		game(mock, "h", real(t.TempDir()))
 		assert.ErrorContains(t, svc.SyncNowTo(id, t.TempDir()), "không dời")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+	// Tách gói Riot ở quán tải qua relay: quán dời thư mục VALORANT của gói cũ sang E:\Games\VALORANT rồi tích "Dùng dữ liệu có
+	// sẵn". Engine băm lại và chỉ tải phần lệch.
+	const localSQL = `SELECT "name","custom" FROM "games" WHERE origin = \$1`
+	t.Run("đã có dữ liệu, tích Dùng dữ liệu có sẵn: nhận", func(t *testing.T) {
+		svc, mock := cafe("")
+		root := real(t.TempDir())
+		writeEmpty(t, root, "Dota 2/game/dota.exe")
+		game(mock, "", "")
+		mock.ExpectQuery(localSQL).WithArgs(model.GameOriginLocal).WillReturnRows(sqlmock.NewRows([]string{"name", "custom"}).
+			AddRow("Audition", `{"folder":"Audition VN"}`))
+		expectGameUpdate(mock, syncSQL, root, model.GameStatusQueued, anyTime{}, id, model.GameStatusDownloading)
+		require.NoError(t, svc.SyncNowWith(id, root, true))
+		assert.NoError(t, mock.ExpectationsWereMet())
+		assert.FileExists(t, filepath.Join(root, "Dota 2", "game", "dota.exe"), "không xoá gì lúc nhận")
+	})
+	t.Run("thư mục của game cục bộ: từ chối dù đã tích", func(t *testing.T) {
+		svc, mock := cafe("")
+		root := real(t.TempDir())
+		writeEmpty(t, root, "Dota 2/_kz/KZ_Dota2.exe")
+		game(mock, "", "")
+		mock.ExpectQuery(localSQL).WithArgs(model.GameOriginLocal).WillReturnRows(sqlmock.NewRows([]string{"name", "custom"}).
+			AddRow("Dota 2 KZ", `{"folder":"dota 2"}`))
+		assert.ErrorContains(t, svc.SyncNowWith(id, root, true), "game cục bộ Dota 2 KZ")
+		assert.NoError(t, mock.ExpectationsWereMet(), "không được xếp hàng")
+	})
+	t.Run("liên kết: từ chối dù đã tích", func(t *testing.T) {
+		svc, mock := cafe("")
+		root, kz := t.TempDir(), t.TempDir()
+		if err := os.Symlink(kz, filepath.Join(root, "Dota 2")); err != nil {
+			t.Skipf("không tạo được liên kết: %v", err)
+		}
+		game(mock, "", "")
+		assert.ErrorContains(t, svc.SyncNowWith(id, root, true), "không phải thư mục thường")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

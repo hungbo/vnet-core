@@ -174,6 +174,7 @@ type GameService struct {
 	retry       map[string]*retryInfo // game tải lỗi: bao giờ được thử lại
 	riotLogged  map[string]bool       // game Riot đã báo "Riot chạy từ thư mục khác" trong nhật ký; giữ pubMu
 	riotBroken  map[string]bool       // thư mục game Riot có lần chụp gần nhất lỗi, bản chụp có thể dở; giữ pubMu
+	riotMerge   riotMergeState        // bản gộp metadata của nhiều gói Riot (quán); xem riotMerged
 }
 
 // installJob là lượt tải đang chạy, để lượt đọc catalog sau hủy được khi master đã có bản mới hơn, và để người quản trị
@@ -824,36 +825,55 @@ func MenuChoMayTramCu(items []GameMenuItem) []GameMenuItem {
 	return out
 }
 
-// RiotMetadataSource: riot_metadata_source gửi cho máy trạm:
-// <client_root>\<game>\_vnet\ProgramData\Riot Games của game bật đầu tiên (theo tên) mà thư mục trên
-// GAME_ROOT CỦA QUÁN NÀY có bản chụp. "" nếu không phải quán hoặc chưa có.
+// RiotMetadataSource: riot_metadata_source gửi cho máy trạm, gọi ở mỗi nhịp tim.
+//
+// Một gói Riot (game bật mà thư mục trên GAME_ROOT CỦA QUÁN NÀY có bản chụp _vnet): đúng
+// <client_root>\<game>\_vnet\ProgramData\Riot Games của nó. Từ hai gói trở lên (tách gói Riot, gamemaster
+// 0.1.35: "Lien Minh Huyen Thoai" và "VALORANT", mỗi gói mang bản chụp các sản phẩm của nó) thì máy chủ gộp
+// các bản chụp vào <gốc lưu của gói đầu>\.vnet-riot\_vnet\ProgramData\Riot Games (riotMerged) và trả thư mục đó
+// theo cách máy trạm thấy. "" nếu không phải quán hoặc chưa có.
 //
 // Không lọc theo trạng thái: giá trị đổi qua lại suốt mấy giờ tải lại game thì mỗi lần đổi máy trạm
-// lại ghi policy.json và chép lại metadata. Bản chụp là liên kết (Lstat) thì bỏ, như máy trạm từ chối.
+// lại ghi policy.json và chép lại metadata. Chỉ bỏ game Hub chưa tải xong bản đầu tiên (gói mới đang tải
+// lần đầu không được giành metadata của gói cũ). Bản chụp là liên kết (Lstat) thì bỏ, như máy trạm từ chối.
 func (s *GameService) RiotMetadataSource() string {
 	if s.conf().Role != config.GameRoleCafe {
 		return ""
 	}
 	var games []model.Game
-	if s.db.Select("name", "install_root", "custom").Where("enabled = ?", true).Order("name").Find(&games).Error != nil {
+	if s.db.Select("name", "origin", "install_root", "custom", "priority", "status", "infohash").
+		Where("enabled = ?", true).Order("priority DESC, name").Find(&games).Error != nil {
 		return ""
 	}
+	var pkgs []riotPkg
 	for i := range games {
 		g := &games[i]
 		dir := s.gameDir(g)
-		if !tenGameDungDuoc(g.Name) || dir == "" {
+		if !tenGameDungDuoc(g.Name) || dir == "" || g.Origin == model.GameOriginHub && g.Infohash == "" {
 			continue
 		}
-		if fi, err := os.Lstat(filepath.Join(dir, "_vnet", "ProgramData", "Riot Games")); err != nil || !fi.IsDir() {
+		snap := filepath.Join(dir, "_vnet", "ProgramData", "Riot Games")
+		if fi, err := os.Lstat(snap); err != nil || !fi.IsDir() {
 			continue
 		}
-		root := s.gocMayTram(g)
-		if root == "" {
-			root = normalizeGameClientRoot(settingsGroup(s.db, GamesGroup)[GameClientRootKey])
-		}
-		return chuanHoaNguonRiot(root + `\` + g.Name + `\_vnet\ProgramData\Riot Games`)
+		pkgs = append(pkgs, riotPkg{name: g.Name, dir: dir, snapshot: snap, wsRoot: s.gocMayTram(g), ready: g.Status == model.GameStatusReady})
 	}
-	return ""
+	if len(pkgs) == 0 {
+		return ""
+	}
+	var clientRoot string
+	for i := range pkgs {
+		if pkgs[i].wsRoot == "" {
+			if clientRoot == "" {
+				clientRoot = normalizeGameClientRoot(settingsGroup(s.db, GamesGroup)[GameClientRootKey])
+			}
+			pkgs[i].wsRoot = clientRoot
+		}
+	}
+	if len(pkgs) == 1 {
+		return chuanHoaNguonRiot(pkgs[0].wsRoot + `\` + pkgs[0].name + `\_vnet\ProgramData\Riot Games`)
+	}
+	return s.riotMerged(pkgs)
 }
 
 func checkLauncher(l string) error { return checkGamePath("launcher", l) }
@@ -1460,7 +1480,12 @@ func (s *GameService) SyncNow(id string) error { return s.SyncNowTo(id, "") }
 
 // SyncNowTo là SyncNow kèm thư mục lưu quán chọn ở hộp thoại Tải (rỗng là giữ thư mục đã có; game chưa có thì lỗi).
 // installRoot là chữ ổ trần ("E:" hay "E:\") thì lưu vào thư mục theo loại game trong ổ đó: E:\Games hay E:\Tools.
-func (s *GameService) SyncNowTo(id, installRoot string) error {
+func (s *GameService) SyncNowTo(id, installRoot string) error { return s.SyncNowWith(id, installRoot, false) }
+
+// SyncNowWith là SyncNowTo, kèm coSan: quán tích "Dùng dữ liệu có sẵn" ở hộp thoại Tải, nhận thư mục <gốc>\<tên game> đã có dữ
+// liệu (ví dụ dời từ gói Riot cũ sang gói mới, hay chép từ quán khác) thay vì từ chối. Engine băm lại mọi tệp, chỉ tải phần lệch
+// và xoá tệp không thuộc game (Engine.Install), nên quán tải qua relay chậm khỏi tải lại hàng chục GB.
+func (s *GameService) SyncNowWith(id, installRoot string, coSan bool) error {
 	if s.conf().Role != config.GameRoleCafe {
 		return ErrGameCafeOnly
 	}
@@ -1479,7 +1504,7 @@ func (s *GameService) SyncNowTo(id, installRoot string) error {
 		installRoot = goc
 	}
 	if strings.TrimSpace(installRoot) != "" {
-		root, err := s.chonThuMucLuu(&g, installRoot)
+		root, err := s.chonThuMucLuu(&g, installRoot, coSan)
 		if err != nil {
 			return err
 		}
@@ -1538,9 +1563,10 @@ func (s *GameService) PauseDownload(id string) error {
 }
 
 // chonThuMucLuu kiểm thư mục lưu quán chọn cho g lúc bấm Tải, tạo nếu chưa có, trả đường dẫn đã giải liên kết. Game đã tải
-// xong một bản thì không dời sang thư mục khác. Ở chỗ mới mà thư mục game đã có dữ liệu hay là một liên kết thì từ chối:
-// engine xoá mọi tệp không thuộc game, tải vào bản Kzone hay thư mục của phần mềm khác là mất dữ liệu của chúng.
-func (s *GameService) chonThuMucLuu(g *model.Game, raw string) (string, error) {
+// xong một bản thì không dời sang thư mục khác. Ở chỗ mới mà thư mục game là một liên kết thì từ chối; đã có dữ liệu thì từ chối
+// trừ khi quán tích "Dùng dữ liệu có sẵn" (coSan): engine xoá mọi tệp không thuộc game, tải vào bản Kzone hay thư mục của phần
+// mềm khác là mất dữ liệu của chúng. Thư mục mà một game cục bộ đang dùng thì luôn từ chối.
+func (s *GameService) chonThuMucLuu(g *model.Game, raw string, coSan bool) (string, error) {
 	p := filepath.Clean(strings.TrimSpace(raw))
 	if !filepath.IsAbs(p) {
 		return "", errors.New(`thư mục lưu phải là đường dẫn đầy đủ trên máy chủ, ví dụ E:\Games`)
@@ -1577,11 +1603,32 @@ func (s *GameService) chonThuMucLuu(g *model.Game, raw string) (string, error) {
 		if !fi.IsDir() || fi.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
 			return "", fmt.Errorf("%s đã có nhưng không phải thư mục thường (liên kết tới chỗ khác?): chọn thư mục lưu khác", dir)
 		}
-		if entries, err := os.ReadDir(dir); err != nil || len(entries) > 0 {
-			return "", fmt.Errorf("%s đã có dữ liệu: chọn ổ hay thư mục lưu khác (tải vào đó sẽ xoá các tệp không thuộc game). Nếu đó chỉ là phần tải dở của chính game này thì xoá thư mục rồi tải lại", dir)
+		entries, err := os.ReadDir(dir)
+		if err != nil || len(entries) > 0 && !coSan {
+			return "", fmt.Errorf("%s đã có dữ liệu: chọn ổ hay thư mục lưu khác (tải vào đó sẽ xoá các tệp không thuộc game). Nếu đó là bản của chính game này (phần tải dở, dời từ chỗ khác) thì tích \"Dùng dữ liệu có sẵn\": máy chủ băm lại, chỉ tải phần lệch", dir)
+		}
+		if len(entries) > 0 {
+			if err := s.thuMucGameCucBo(g.Name); err != nil {
+				return "", err
+			}
+			log.Printf("[game] %s: quán chọn dùng dữ liệu có sẵn ở %s: băm lại, chỉ tải phần lệch, xoá tệp không thuộc game", g.Name, dir)
 		}
 	}
 	return root, nil
+}
+
+// thuMucGameCucBo: một game cục bộ đang dùng thư mục tên name (tên hay Folder của nó) thì từ chối nhận dữ liệu có sẵn ở đó.
+func (s *GameService) thuMucGameCucBo(name string) error {
+	var local []model.Game
+	if err := s.db.Select("name", "custom").Where("origin = ?", model.GameOriginLocal).Find(&local).Error; err != nil {
+		return err
+	}
+	for _, l := range local {
+		if strings.EqualFold(l.Name, name) || strings.EqualFold(l.Custom.Folder, name) {
+			return fmt.Errorf("thư mục %s là của game cục bộ %s: không nhận làm dữ liệu của game Hub", name, l.Name)
+		}
+	}
+	return nil
 }
 
 // Tải game ở quán gồm hai việc chạy tách rời:

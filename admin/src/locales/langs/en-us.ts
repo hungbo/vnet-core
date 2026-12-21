@@ -1105,6 +1105,9 @@ const local: App.I18n.Schema = {
       driveHint:
         'Games go to <drive>\\Games and tools to <drive>\\Tools; the server creates them if missing. Workstations must see this drive under the same letter.',
       downloadOther: 'Other folder',
+      downloadExisting: 'Use the data already in the game folder',
+      downloadExistingHint:
+        'Tick only when the game folder already holds this very game (moved from an old package, copied from another shop): the server re-hashes it, downloads only what differs and deletes files that are not part of the game.',
       downloadDriveOnly: 'Pick a drive only',
       publishing: 'Hashing {name} for publishing; this takes a few minutes',
       queued: '{name} queued for download',

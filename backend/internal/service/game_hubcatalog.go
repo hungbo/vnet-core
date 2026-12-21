@@ -196,7 +196,7 @@ func (s *GameService) SelectHubGames(ctx context.Context, req HubSelectionReques
 
 // DownloadHubGame là nút Tải của hộp "Tải game": game quán chưa nhận từ Hub (quán đang "chỉ nhận game đã chọn") thì chọn
 // nó trên Hub và đọc lại catalog cho có bản ghi, rồi xếp tải vào thư mục quán chọn (SyncNowTo).
-func (s *GameService) DownloadHubGame(ctx context.Context, name, installRoot string) error {
+func (s *GameService) DownloadHubGame(ctx context.Context, name, installRoot string, coSan bool) error {
 	if err := s.requireCafe(); err != nil {
 		return err
 	}
@@ -236,7 +236,7 @@ func (s *GameService) DownloadHubGame(ctx context.Context, name, installRoot str
 	if g.Origin == model.GameOriginLocal {
 		return fmt.Errorf("quán đã có game cục bộ tên %s: xoá hoặc đổi tên game đó trước", name)
 	}
-	return s.SyncNowTo(g.ID, installRoot)
+	return s.SyncNowWith(g.ID, installRoot, coSan)
 }
 
 // queueByNames xếp các game Hub (đã có bản master) vào hàng đợi "tải ngay". Game đang tải không bị đụng; game chưa có
