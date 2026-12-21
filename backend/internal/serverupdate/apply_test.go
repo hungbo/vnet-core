@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -379,10 +380,14 @@ func TestTaskXML(t *testing.T) {
 }
 
 func TestTryExe(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "gia")
+	// Tệp chạy giả là một tập lệnh: sh, còn trên Windows là .cmd vì Windows không chạy tệp không có đuôi.
+	p, dau, cuoi := filepath.Join(t.TempDir(), "gia"), "#!/bin/sh\n", "\n"
+	if runtime.GOOS == "windows" {
+		p, dau, cuoi = p+".cmd", "@echo off\r\n", "\r\n"
+	}
 	viet := func(s string) {
 		t.Helper()
-		require.NoError(t, os.WriteFile(p, []byte("#!/bin/sh\n"+s+"\n"), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(dau+s+cuoi), 0o755))
 	}
 	viet("echo 1.1.36")
 	assert.NoError(t, TryExe(context.Background(), p, "1.1.36"))
