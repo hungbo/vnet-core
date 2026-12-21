@@ -7,7 +7,10 @@ import "strings"
 // để mất khoá chính vẫn phát hành được bản tiếp theo mà không phải đi cài tay từng quán.
 //
 // Cách tạo khoá: docs/PHAT-HANH.md, mục "Khoá ký". Khoá RIÊNG không bao giờ được nằm trong repo.
-var publicKeys = []string{}
+var publicKeys = []string{
+	"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH86td55fWhBQDO2qMioDNAazPxocV2TUTm7AuKQbtFO VNET phat hanh", // phat-hanh: khoá chính
+	"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJrj3MUoIQnX/dRRgCGu7im95ymSAOapGOUdckaKJPiT VNET du phong", // du-phong: cất riêng, chỉ dùng khi mất khoá chính
+}
 
 // Hai biến dưới chỉ để thử, gán lúc biên dịch bằng -ldflags "-X …/serverupdate.testKey=… -X …testFeed=…".
 // cmd/ky-phat-hanh từ chối ký exe được dựng với chúng.
