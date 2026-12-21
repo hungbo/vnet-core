@@ -19,6 +19,7 @@ PORT = 20800
 FEED_PORT = 21990  # khớp -X serverupdate.testFeed lúc dựng
 FEED = os.path.abspath("feed-thu")
 failures = []
+PHASES = ["ready", "swapping", "verifying", "rolling_back", "done", "rolled_back", "failed"]  # thứ tự của serverupdate/state.go
 
 
 def pipe_timeout():
@@ -308,7 +309,10 @@ def main():
         t = login()
         publish(version, b(exe), key)
         start_update(version, t)
-        wait_for(lambda: state().get("phase") == phase, 120, f"tới bước {phase}")
+        # Chờ tới bước này HOẶC một bước sau nó: chet.exe chết ngay khi bật nên bước verifying chỉ dài vài mili giây,
+        # ngắn hơn nhịp hỏi 0,2 giây. Khi đó điện bị cắt ở bước kế tiếp (rolling_back), vẫn là một kịch bản đáng thử.
+        sau = PHASES[PHASES.index(phase):]
+        wait_for(lambda: state().get("phase") in sau, 120, f"tới bước {phase}")
         time.sleep(delay)
         at = state().get("phase")
         power_cut()
