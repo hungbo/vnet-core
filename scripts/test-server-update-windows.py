@@ -21,6 +21,16 @@ FEED = os.path.abspath("feed-thu")
 failures = []
 
 
+def pipe_timeout():
+    """Windows chờ một dịch vụ không trả lời bao lâu (giây) rồi mới báo lỗi: mặc định 30, máy GitHub đặt 120."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control") as k:
+            return winreg.QueryValueEx(k, "ServicesPipeTimeout")[0] / 1000
+    except OSError:
+        return 30
+
+
 def run(*args, ok=True, timeout=600):
     p = subprocess.run(args, capture_output=True, text=True, errors="replace", timeout=timeout)
     if ok and p.returncode != 0:
@@ -279,7 +289,9 @@ def main():
         check(not task_exists(), "tác vụ đã tự xoá")
 
     scenario("Bản tắt ngay sau khi bật", lambda: (publish("99.0.3", b("chet.exe"), key), back_to("99.0.3", 40)))
-    scenario("Bản treo, không bao giờ trả lời", lambda: (publish("99.0.4", b("treo.exe"), key), back_to("99.0.4", 100)))
+    # Bản treo làm Windows chờ hết ServicesPipeTimeout rồi mới chịu báo lỗi; phần còn lại (dừng, trả bản cũ) tối đa 70 giây.
+    treo_max = pipe_timeout() + 70
+    scenario(f"Bản treo, không bao giờ trả lời (Windows chờ dịch vụ {pipe_timeout():.0f} giây)", lambda: (publish("99.0.4", b("treo.exe"), key), back_to("99.0.4", treo_max)))
 
     def tampered():
         publish("99.0.5", b("v1.exe"), key, tamper=True)

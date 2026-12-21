@@ -134,6 +134,9 @@ jobs:
         working-directory: backend
         run: |
           set -euo pipefail
+          # Như bản phát hành thật (scripts/build-server-windows.sh). Máy GitHub có gcc nên mặc định bật cgo, kéo theo
+          # go-libutp và sqlite C cần DLL mingw: exe chạy nơi này mà không chạy nơi khác (0xc0000139).
+          export CGO_ENABLED=0
           mkdir -p ../thu
           ssh-keygen -q -t ed25519 -N '' -C thu -f ../thu/khoa
           pub=$(cut -d' ' -f1,2 ../thu/khoa.pub | tr ' ' _)
