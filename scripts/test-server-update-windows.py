@@ -230,6 +230,9 @@ def main():
     a = p.parse_args()
     b = lambda n: os.path.join(os.path.abspath(a.bin), n)
     key, old_exe = b("khoa"), b("cu.exe")
+    # OpenSSH của Windows bỏ qua khoá riêng mà người khác đọc được ("UNPROTECTED PRIVATE KEY FILE"). Khoá thử do
+    # ssh-keygen của Git Bash tạo nên mang quyền thừa kế từ thư mục, trong đó có nhóm Users: chỉ để lại người đang chạy.
+    run("icacls", key, "/inheritance:r", "/grant:r", os.environ["USERNAME"] + ":F")
     os.makedirs(FEED, exist_ok=True)
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", FEED_PORT), Feed).serve_forever, daemon=True).start()
 
@@ -310,7 +313,10 @@ def main():
             scenario(f"Mất điện: {exe} ở bước {phase} +{delay}s", lambda e=exe, v=version, ph=phase, d=delay: cut(e, v, ph, d))
 
     print("\n== update.log")
-    print(open(ROOT + r"\logs\update.log", encoding="utf-8", errors="replace").read()[-6000:])
+    try:
+        print(open(ROOT + r"\logs\update.log", encoding="utf-8", errors="replace").read()[-6000:])
+    except FileNotFoundError:
+        print("(chưa có: chưa lượt cập nhật nào chạy)")
     if failures:
         print("\nHỎNG:\n  " + "\n  ".join(failures))
         sys.exit(1)
